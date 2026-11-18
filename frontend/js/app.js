@@ -9,6 +9,23 @@ let config; let account; let forecast; let deployment; let pendingApply; let edi
 let pendingRun;
 const date = value => value ? new Date(value).toLocaleString() : '—';
 const json = value => e(JSON.stringify(value, null, 2));
+// devicebasedauth.org redirects back to /auth/dba/callback (which serves this page). Move the
+// one-time code out of the address bar and history at once; it is redeemed after sign-in.
+const DBA_CALLBACK = 'cronly-dba-callback';
+if (location.pathname === '/auth/dba/callback') {
+  const query = new URLSearchParams(location.search);
+  sessionStorage.setItem(DBA_CALLBACK, JSON.stringify({ code: query.get('code'), state: query.get('state'), error: query.get('error') }));
+  history.replaceState(null, '', '/app.html#account');
+}
+const DBA_SDK_SNIPPET = `import { DBA } from 'https://devicebasedauth.org/sdk/dba.js';
+
+const dba = new DBA();
+button.onclick = async () => {
+  if (!await dba.ready()) {
+    await dba.enroll({ aud: ['cronly.org'], grants: [{ actions: ['cronly:read', 'cronly:run'], limits: { spend_usd_per_month: 1 } }] });
+  }
+  const response = await dba.fetch('https://cronly.org/api/jobs/nightly/run', { method: 'POST', body: '{}' });
+};`;
 function notify(message, error = false) { $('#notice').hidden = false; $('#notice').className = `notice${error ? ' error' : ''}`; $('#notice').textContent = message; }
 function clearNotice() { $('#notice').hidden = true; }
 function empty(message) { return `<p class="empty">${e(message)}</p>`; }
@@ -259,10 +276,28 @@ async function pageTransactions(button, cursor) {
   } catch (error) { if (history.isConnected) throw error; }
   finally { for (const control of controls) control.disabled = false; }
 }
+function dbaSection(link) {
+  const status = link.linked
+    ? `<p>Linked to devicebasedauth.org account <strong>${e(link.dba_account)}</strong> since ${e(date(link.linked_at))}. Device credentials it issues for <code>cronly.org</code> can use this account with the scopes their grants allow.</p><button class="secondary" id="dba-unlink">Unlink devicebasedauth.org</button>`
+    : `<p>${link.superseded ? 'This devicebasedauth.org account is now linked to another cronly account. ' : ''}Not linked. Link once to let device-bound keys from your devicebasedauth.org account call this account. One devicebasedauth.org account links to one cronly account; linking is free.</p><button id="dba-link">Link devicebasedauth.org</button>`;
+  const credentials = link.credentials.length
+    ? `<ul class="list">${link.credentials.map(c => `<li><div><strong>${e(c.device_name || c.device_id)}</strong><br><span class="small">${e(c.id)} · ${c.monthly_spend_microdollars === null ? 'no monthly cap' : `${e(usd(c.monthly_spend_microdollars))} per UTC month`} · expires ${e(date(c.expires_at))}</span></div></li>`).join('')}</ul><p class="note">Revoke a device at devicebasedauth.org; cronly refuses it within five minutes.</p>`
+    : '<p class="note">No device credentials have been used with this account yet.</p>';
+  return `<section class="section" id="dba"><h2>devicebasedauth.org</h2>${status}<h3>Device-bound keys</h3><p class="note">A device key never leaves its device and every request carries a fresh signed proof, so a copied credential is useless. Grants map to cronly scopes (<code>cronly:read</code>, <code>cronly:run</code>, <code>cronly:change</code>, <code>cronly:prose</code>, <code>cronly:secrets:write</code>); <code>spend_usd_per_month</code> becomes the credential's monthly cap. Device keys cannot manage API keys, payments or this link. API reads are metered like API keys.</p><p>From a terminal, scripts or agents:</p><pre>${e('dba enroll --aud cronly.org --action cronly:run\ndba curl -X POST https://cronly.org/api/jobs/nightly/run -d {}\ncurl -H "Authorization: Bearer $(dba token --aud cronly.org)" https://cronly.org/api/runs')}</pre><p>From a browser (the key is non-extractable WebCrypto):</p><pre>${e(DBA_SDK_SNIPPET)}</pre><h3>Credentials used here</h3>${credentials}</section>`;
+}
+async function finishDbaLink() {
+  const pending = sessionStorage.getItem(DBA_CALLBACK); if (!pending) return;
+  sessionStorage.removeItem(DBA_CALLBACK);
+  const { code, state, error } = JSON.parse(pending);
+  if (error || !code || !state) { notify(`devicebasedauth.org did not link your account${error ? ` (${error})` : ''}.`, true); return; }
+  const result = await api('/api/dba/link/finish', 'POST', { code, state });
+  if (location.hash !== '#account') location.hash = 'account'; else await render();
+  notify(`Linked devicebasedauth.org account ${result.dba_account}.`);
+}
 async function accountPage() {
-  const [transactions, keys] = await Promise.all([api('/api/transactions'), api('/api/keys')]);
+  const [transactions, keys, dba] = await Promise.all([api('/api/transactions'), api('/api/keys'), api('/api/dba/link')]);
   if (currentPage() !== 'account') return;
-  content.innerHTML = `<h1 class="app-title">Account</h1><p class="muted">${e(account.id)}</p><div class="grid"><section class="panel"><h2>Add credit</h2><p>Credit never expires while your account exists. Card payment costs are itemized on top.</p><form id="deposit-form"><label>Credit / USD<input name="amount" type="number" min="5" max="1000" step="1" value="5" required></label><button>Review deposit</button></form>${deployment.local ? '<p class="note">Local mode: this adds development credit without a payment.</p>' : ''}<h2>Account as code</h2><button id="export-config" class="secondary">Export config JSON</button><form id="config-form"><label>Import config JSON<textarea name="config" rows="6" required placeholder="Paste an exported account configuration"></textarea></label><button>Review import diff</button></form></section><section class="panel"><h2>API keys</h2><p class="note">Shown only when created. Never put an API key in a public web page; use a job trigger token.</p><ul class="list">${keys.items.map(k => `<li><div><strong>${e(k.name || k.id)}</strong><br><span class="small">${e(k.scopes.join(', '))} · ${k.revoked ? 'revoked' : `expires ${e(date(k.expires_at))}`}</span></div>${k.revoked ? '' : `<button class="secondary" data-revoke-key="${e(k.id)}">Revoke</button>`}</li>`).join('')}</ul><form id="key-form"><label>Name<input name="name" maxlength="64" required></label><label>Scopes<select name="scopes" multiple size="5">${['read', 'run', 'change', 'prose', 'secrets:write'].map(s => `<option value="${s}" ${s === 'read' ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label>Daily spend cap / µ$<input name="daily_spend_microdollars" type="number" min="0" placeholder="No additional cap"></label><button>Review new key</button></form><div id="new-key-result"></div></section></div><section class="section"><h2>Transactions</h2><div id="transaction-history">${transactionHistory(transactions)}</div></section>`;
+  content.innerHTML = `<h1 class="app-title">Account</h1><p class="muted">${e(account.id)}</p><div class="grid"><section class="panel"><h2>Add credit</h2><p>Credit never expires while your account exists. Card payment costs are itemized on top.</p><form id="deposit-form"><label>Credit / USD<input name="amount" type="number" min="5" max="1000" step="1" value="5" required></label><button>Review deposit</button></form>${deployment.local ? '<p class="note">Local mode: this adds development credit without a payment.</p>' : ''}<h2>Account as code</h2><button id="export-config" class="secondary">Export config JSON</button><form id="config-form"><label>Import config JSON<textarea name="config" rows="6" required placeholder="Paste an exported account configuration"></textarea></label><button>Review import diff</button></form></section><section class="panel"><h2>API keys</h2><p class="note">Shown only when created. Never put an API key in a public web page; use a job trigger token.</p><ul class="list">${keys.items.map(k => `<li><div><strong>${e(k.name || k.id)}</strong><br><span class="small">${e(k.scopes.join(', '))} · ${k.revoked ? 'revoked' : `expires ${e(date(k.expires_at))}`}</span></div>${k.revoked ? '' : `<button class="secondary" data-revoke-key="${e(k.id)}">Revoke</button>`}</li>`).join('')}</ul><form id="key-form"><label>Name<input name="name" maxlength="64" required></label><label>Scopes<select name="scopes" multiple size="5">${['read', 'run', 'change', 'prose', 'secrets:write'].map(s => `<option value="${s}" ${s === 'read' ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label>Daily spend cap / µ$<input name="daily_spend_microdollars" type="number" min="0" placeholder="No additional cap"></label><button>Review new key</button></form><div id="new-key-result"></div></section></div>${dbaSection(dba)}<section class="section"><h2>Transactions</h2><div id="transaction-history">${transactionHistory(transactions)}</div></section>`;
 }
 async function render() {
   const version = ++renderVersion; content.setAttribute('aria-busy', 'true');
@@ -322,6 +357,12 @@ content.addEventListener('click', async event => {
     if (button.id === 'create-trigger') await reviewed(`/api/jobs/${editing}/triggers`, 'POST', {}, async result => { await render(); notify('Trigger created. Copy its URL now.'); review('Trigger URL — keep it private', 0, result.url, async () => {}, 'Close'); });
     if (button.dataset.revokeTrigger) await reviewed(`/api/jobs/${editing}/triggers/${button.dataset.revokeTrigger}`, 'DELETE');
     if (button.dataset.revokeKey) await reviewed(`/api/keys/${button.dataset.revokeKey}`, 'DELETE');
+    if (button.id === 'dba-link') {
+      button.disabled = true; const { url } = await api('/api/dba/link/start', 'POST');
+      const target = new URL(url); if (!['https:', 'http:'].includes(target.protocol)) throw new Error('Unexpected devicebasedauth.org address');
+      location.assign(target.href);
+    }
+    if (button.id === 'dba-unlink' && confirm('Unlink devicebasedauth.org? Device keys from that account stop working here immediately.')) { await api('/api/dba/link', 'DELETE'); await render(); notify('devicebasedauth.org unlinked.'); }
     if (button.id === 'test-action') {
       runInput(`/api/actions/${editing}/test`, `Test ${editing}`, 'Test');
     }
@@ -363,7 +404,10 @@ content.addEventListener('submit', async event => {
 });
 $('#workspace-nav').addEventListener('click', event => { const link = event.target.closest('a'); if (link && link.hash !== location.hash) { content.innerHTML = '<p class="muted">Loading workspace…</p>'; content.setAttribute('aria-busy', 'true'); } });
 window.addEventListener('hashchange', () => { editing = null; render(); });
-async function signedIn() { $('#workspace-nav').hidden = false; $('#sign-out').hidden = false; await render(); }
+async function signedIn() {
+  $('#workspace-nav').hidden = false; $('#sign-out').hidden = false; await render();
+  try { await finishDbaLink(); } catch (error) { notify(error.message, true); }
+}
 async function boot() {
   deployment = await settings();
   if (deployment.local) {
