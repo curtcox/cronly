@@ -13,6 +13,7 @@ import { rotateSecret } from './executor/rotate-secret.js';
 import { definitions, keys } from './api/definitions.js';
 import { clerkWebhook } from './auth/clerk-webhook.js';
 import { checkout, stripeWebhook } from './api/payments.js';
+import { dbaLink } from './api/dba.js';
 import { explainCron } from './services/cron.js';
 import { PUBLIC, SESSION, USER_SCOPES, canAccess } from './auth/scopes.js';
 import { authenticate } from './auth/middleware.js';
@@ -23,6 +24,7 @@ import { price, PRICES } from './utils/pricing.js';
 export { SafetyDO } from './durable-objects/safety-do.js';
 export { AccountDO } from './durable-objects/account-do.js';
 export { JobDO } from './durable-objects/job-do.js';
+export { DbaLinkDO } from './durable-objects/dba-link-do.js';
 
 // Routes are the sole dispatch source: an undeclared endpoint cannot execute.
 export const API_ROUTES = [
@@ -54,6 +56,10 @@ export const API_ROUTES = [
   { method: 'GET', path: '/api/keys', access: SESSION, handler: 'keys' },
   { method: 'POST', path: '/api/keys', access: SESSION, handler: 'keys' },
   { method: 'DELETE', path: '/api/keys/:id', access: SESSION, handler: 'keys' },
+  { method: 'GET', path: '/api/dba/link', access: SESSION, handler: 'dba-link-status' },
+  { method: 'POST', path: '/api/dba/link/start', access: SESSION, handler: 'dba-link-start' },
+  { method: 'POST', path: '/api/dba/link/finish', access: SESSION, handler: 'dba-link-finish' },
+  { method: 'DELETE', path: '/api/dba/link', access: SESSION, handler: 'dba-link-delete' },
   { method: 'POST', path: '/api/cron/explain', access: PUBLIC, handler: 'cron-explain' },
   ...['variables', 'secrets', 'actions', 'jobs'].flatMap(kind => ['GET', 'PUT', 'DELETE'].map(method => ({ method, path: `/api/${kind}/:name`, access: method === 'GET' ? 'read' : kind === 'secrets' ? 'secrets:write' : 'change', handler: 'definitions', kind })))
 ];
@@ -83,6 +89,7 @@ async function handle(route, request, env, auth) {
     case 'rotate-secret': return rotateSecret(request, env, auth, route.params.name);
     case 'definitions': return definitions(route, request, env, auth);
     case 'keys': return keys(route, request, env, auth);
+    case 'dba-link-status': case 'dba-link-start': case 'dba-link-finish': case 'dba-link-delete': return dbaLink(route, request, env, auth);
     case 'clerk-webhook': return clerkWebhook(request, env);
     case 'stripe-webhook': return stripeWebhook(request, env);
     case 'checkout': return checkout(request, env, auth, dryRun);
@@ -130,6 +137,8 @@ const worker = {
         // indexes internally so the home page and docs retain their public URLs.
         const assetUrl = new URL(request.url);
         if (path.endsWith('/')) assetUrl.pathname += 'index.html';
+        // The registered devicebasedauth.org redirect URI is extensionless; the workspace handles it.
+        if (path === '/auth/dba/callback') assetUrl.pathname = '/app.html';
         return env.ASSETS.fetch(new Request(assetUrl, request));
       }
       assert(route, 'not_found', 'Not found', 404);

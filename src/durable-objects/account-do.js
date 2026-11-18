@@ -11,6 +11,7 @@ import { accountMoney, accountMetric } from './account-money.js';
 import { listLedger } from './ledger-history.js';
 import { getHold, listHolds, putHold } from './hold-storage.js';
 import { runActivity } from './run-activity.js';
+import { dbaAccountOp } from './dba-account.js';
 
 /** Account definitions and money share one transactional, SQLite-backed object. */
 export class AccountDO {
@@ -65,7 +66,7 @@ export class AccountDO {
       }
       case 'maintenance': {
         const now = Date.now();
-        for (const prefix of ['activation:', 'proposal:', 'rate:']) for (const [key, record] of await tx.list({ prefix })) {
+        for (const prefix of ['activation:', 'proposal:', 'rate:', 'dba-oidc:', 'dba-key:']) for (const [key, record] of await tx.list({ prefix })) {
           // Applications are permanent receipts, even when the original proposal
           // has expired. Compact legacy proposals without losing their response.
           if (prefix === 'proposal:' && record.applied) {
@@ -226,6 +227,7 @@ export class AccountDO {
         assert(key && !key.revoked && key.hash === args.hash && key.expires_at > Date.now(), 'invalid_auth', 'Invalid API key', 401);
         return { scopes: key.scopes };
       }
+      case 'dba-link-begin': case 'dba-link-take': case 'dba-link-set': case 'dba-unlink': case 'dba-link-status': return dbaAccountOp(tx, args);
       default: assert(false, 'unknown_operation', 'Unknown internal operation', 404);
     }
   }

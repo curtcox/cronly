@@ -15,6 +15,8 @@ html_handling = "none"
 [vars]
 ENVIRONMENT = "production"
 APP_ORIGIN = "https://cronly.org"
+# devicebasedauth.org issuer for device credentials and account linking (S5).
+DBA_ISSUER = "https://devicebasedauth.org"
 
 # Required secrets, uploaded by CI before deployment:
 # CLERK_SECRET_KEY, CLERK_PUBLISHABLE_KEY, CLERK_WEBHOOK_SECRET,
@@ -69,6 +71,14 @@ class_name = "SafetyDO"
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["SafetyDO"]
+
+[[durable_objects.bindings]]
+name = "DBA_LINKS"
+class_name = "DbaLinkDO"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["DbaLinkDO"]
 
 [[ratelimits]]
 name = "PUBLIC_LIMITER"
