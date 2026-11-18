@@ -3,6 +3,18 @@ import { assert } from '../utils/errors.js';
 /** OIDC link requests expire quickly; the user is waiting at devicebasedauth.org meanwhile. */
 export const DBA_STATE_TTL_MS = 10 * 60000;
 const MAX_PENDING_STATES = 10;
+const MAX_CREDENTIALS = 1000;
+
+/** True for a DBA credential id used as a key id; cronly API-key ids are hex digests. */
+export function isDbaKeyId(id) { return typeof id === 'string' && id.startsWith('crd_'); }
+
+/** The per-key budget for a DBA credential: its grant's monthly cap, in µ$ per UTC month. */
+export async function dbaKeyBudget(tx, id) {
+  const key = await tx.get(`dba-key:${id}`);
+  // Unlinking deletes the row, so queued work started by the credential is refused too.
+  assert(key && key.expires_at > Date.now(), 'invalid_auth', 'devicebasedauth.org credential expired or account unlinked', 401);
+  return { key_id: id, key_budget: key.monthly_spend_microdollars === null ? {} : { month: key.monthly_spend_microdollars } };
+}
 
 /**
  * The account half of a devicebasedauth.org link, run inside the AccountDO transaction.
@@ -49,6 +61,17 @@ export async function dbaAccountOp(tx, args) {
       const link = await tx.get('dba-link');
       const credentials = [...(await tx.list({ prefix: 'dba-key:' })).values()].filter(row => row.expires_at > now);
       return { linked: Boolean(link), dba_account: link?.dba_account || null, linked_at: link?.linked_at || null, credentials };
+    }
+    case 'dba-authenticate': {
+      const link = await tx.get('dba-link');
+      assert(link?.dba_account === args.dba_account, 'account_not_linked', `Link devicebasedauth.org account ${args.dba_account} to your cronly account first`, 403, { dba_account: args.dba_account });
+      const key = `dba-key:${args.credential_id}`; const prior = await tx.get(key);
+      if (!prior) assert((await tx.list({ prefix: 'dba-key:', limit: MAX_CREDENTIALS })).size < MAX_CREDENTIALS, 'dba_credential_limit', `At most ${MAX_CREDENTIALS} devicebasedauth.org credentials per account`, 403);
+      // Renewals share the credential id; keep the latest expiry and the presented cap.
+      const record = { id: args.credential_id, dba_account: args.dba_account, device_id: args.device_id, device_name: args.device_name, monthly_spend_microdollars: args.monthly_spend_microdollars, expires_at: Math.max(prior?.expires_at || 0, args.expires_at), first_used_at: prior?.first_used_at || now };
+      // Write only when something changed: this runs on every DBA-authenticated request.
+      if (JSON.stringify(prior) !== JSON.stringify(record)) await tx.put(key, record);
+      return {};
     }
     default: assert(false, 'unknown_operation', 'Unknown internal operation', 404);
   }

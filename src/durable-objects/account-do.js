@@ -227,7 +227,7 @@ export class AccountDO {
         assert(key && !key.revoked && key.hash === args.hash && key.expires_at > Date.now(), 'invalid_auth', 'Invalid API key', 401);
         return { scopes: key.scopes };
       }
-      case 'dba-link-begin': case 'dba-link-take': case 'dba-link-set': case 'dba-unlink': case 'dba-link-status': return dbaAccountOp(tx, args);
+      case 'dba-link-begin': case 'dba-link-take': case 'dba-link-set': case 'dba-unlink': case 'dba-link-status': case 'dba-authenticate': return dbaAccountOp(tx, args);
       default: assert(false, 'unknown_operation', 'Unknown internal operation', 404);
     }
   }

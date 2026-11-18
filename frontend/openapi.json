@@ -159,6 +159,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -276,6 +279,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -327,6 +333,9 @@
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
           },
           {
             "ClerkSession": []
@@ -444,6 +453,9 @@
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
           },
           {
             "ClerkSession": []
@@ -565,6 +577,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -625,6 +640,9 @@
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
           },
           {
             "ClerkSession": []
@@ -716,6 +734,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -805,6 +826,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -884,6 +908,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -935,6 +962,9 @@
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
           },
           {
             "ClerkSession": []
@@ -1324,6 +1354,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -1377,6 +1410,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -1428,6 +1464,9 @@
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
           },
           {
             "ClerkSession": []
@@ -1488,6 +1527,9 @@
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
           },
           {
             "ClerkSession": []
@@ -1577,6 +1619,9 @@
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
           },
           {
             "ClerkSession": []
@@ -1784,6 +1829,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -1871,6 +1919,9 @@
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
           },
           {
             "ClerkSession": []
@@ -1962,6 +2013,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -2051,6 +2105,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -2138,6 +2195,9 @@
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
           },
           {
             "ClerkSession": []
@@ -2779,6 +2839,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -2837,6 +2900,9 @@
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
           },
           {
             "ClerkSession": []
@@ -2926,6 +2992,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -3006,6 +3075,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -3064,6 +3136,9 @@
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
           },
           {
             "ClerkSession": []
@@ -3153,6 +3228,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -3233,6 +3311,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -3291,6 +3372,9 @@
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
           },
           {
             "ClerkSession": []
@@ -3380,6 +3464,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -3460,6 +3547,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -3518,6 +3608,9 @@
         "security": [
           {
             "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
           },
           {
             "ClerkSession": []
@@ -3607,6 +3700,9 @@
             "ApiKey": []
           },
           {
+            "DeviceCredential": []
+          },
+          {
             "ClerkSession": []
           }
         ],
@@ -3690,6 +3786,12 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "Clerk JWT"
+      },
+      "DeviceCredential": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "Authorization",
+        "description": "devicebasedauth.org device credential: `DBA <credential>` plus a `DPoP: <proof>` header signed by the device key, or a short-lived `Bearer <token>` whose JWS typ is dba-access+jwt. Granted actions cronly:<scope> become scopes; reads are metered like API keys; the grant's spend_usd_per_month is a UTC-month cap. The DBA account must be linked (POST /api/dba/link/start)."
       }
     },
     "schemas": {

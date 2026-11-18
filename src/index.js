@@ -16,7 +16,7 @@ import { checkout, stripeWebhook } from './api/payments.js';
 import { dbaLink } from './api/dba.js';
 import { explainCron } from './services/cron.js';
 import { PUBLIC, SESSION, USER_SCOPES, canAccess } from './auth/scopes.js';
-import { authenticate } from './auth/middleware.js';
+import { authenticate, forwardAuth } from './auth/middleware.js';
 import { money } from './durable-objects/ledger.js';
 import { errorResponse, assert, readJson } from './utils/errors.js';
 import { rpc } from './utils/rpc.js';
@@ -144,7 +144,11 @@ const worker = {
       assert(route, 'not_found', 'Not found', 404);
       auth = route.access === PUBLIC ? null : await authenticate(request, env);
       assert(canAccess(auth, route.access), 'insufficient_scope', 'Credential does not allow this operation', 403);
-      if (route.handler === 'mcp') return mcp(request, env, auth, (path, method, body) => worker.fetch(new Request(new URL(path, request.url), { method, headers: { Authorization: request.headers.get('Authorization'), 'Content-Type': 'application/json', 'Idempotency-Key': request.headers.get('Idempotency-Key') || crypto.randomUUID() }, body: method === 'GET' ? undefined : JSON.stringify(body) }), env));
+      if (route.handler === 'mcp') return mcp(request, env, auth, (path, method, body) => {
+        const inner = new Request(new URL(path, request.url), { method, headers: { Authorization: request.headers.get('Authorization'), 'Content-Type': 'application/json', 'Idempotency-Key': request.headers.get('Idempotency-Key') || crypto.randomUUID() }, body: method === 'GET' ? undefined : JSON.stringify(body) });
+        // A device credential's DPoP proof was spent on /mcp; tool calls reuse its verified identity.
+        return worker.fetch(auth.dba ? forwardAuth(inner, auth) : inner, env);
+      });
       if (auth) await rpc(env.ACCOUNTS, auth.account, 'rate-limit', { id: 'api', limit: 120 });
       if (auth?.key_id && request.method === 'GET') {
         const metered = await rpc(env.ACCOUNTS, auth.account, 'meter-read', { id: `read:${crypto.randomUUID()}`, key_id: auth.key_id, resource: route.handler === 'runs' ? 'runs' : null, job: new URL(request.url).searchParams.get('job') }); cost = metered.cost_microdollars; auth.read_names = metered.names;
