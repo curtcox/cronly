@@ -2,6 +2,11 @@
 
 Written to be picked up cold. Status lives in [`STATUS.md`](../STATUS.md) row S5.
 
+## Progress
+
+All code steps are done and tested (see STATUS S5 and its acceptance record); the owner steps
+below and the follow-ups remain. When both are done, `git mv` this file to `done/`.
+
 ## Intent
 
 [devicebasedauth.org](https://devicebasedauth.org) ("DBA") issues revocable, device-bound
@@ -79,6 +84,13 @@ per minute. If the owner prefers, bill them as a change (100 µ$) through `bill-
    and confirm 401 within the status-list TTL (≤ 5 minutes).
 
 ## Follow-ups
+
+- Upstream (devicebasedauth.org `packages/verify`, fix there and re-vendor): `createOidcClient`
+  caches the discovery and JWKS response bodies without checking `response.ok`, so one error
+  response poisons a long-lived client (cronly builds one per link request to avoid it);
+  `createSiteAuth` takes the tightest `spend_usd_per_month` of *every* grant in a credential,
+  including grants for other audiences' namespaces (conservative, but a hashbin cap can cap
+  cronly); `inflate` checks its size bound only after decompressing the whole status list.
 
 - Mark a `dba-key:` row revoked when the verifier reports `revoked`, so queued retries stop
   immediately rather than at credential expiry or unlink.

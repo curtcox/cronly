@@ -14,7 +14,7 @@ constants as the API; historical numbers in the master plan are superseded here.
 | HTTP run | 85 µ$ | ceil(policy run bound), currently 52 µ$ |
 | Webhook run | HTTP/JS price + 5 µ$ | run bound + 2 µ$ |
 | Change: action, variable, secret (including key rotation), job, key, trigger | 100 µ$ | 20 µ$ |
-| API-key read | 21 µ$ base + 2 µ$ per job scanned for aggregate history | ceil(12 µ$ base + 1.2 µ$/job) |
+| API-key or devicebasedauth.org credential read | 21 µ$ base + 2 µ$ per job scanned for aggregate history | ceil(12 µ$ base + 1.2 µ$/job) |
 | Web session reads, cron explain, quotes, mutation dry runs | Free, rate-limited | Bounded fixed operating cost |
 | JavaScript run | 85 µ$ + ceil(0.05 × CPU-ms limit) + 5 µ$ × allowed subrequests | base + configured CPU + counted gateway |
 | JS daily activation | 3,300 µ$ on first invocation of each action version per UTC day | 2,000 µ$ provider activation |
@@ -46,7 +46,8 @@ Internal money is integer micro-dollars: $1 = 1,000,000 µ$; 1¢ = 10,000 µ$.
 Round charges and costs up. A balance cannot go negative; every billable operation
 reserves its maximum before external work, and settles no more than that hold.
 Lost or uncertain results expire against the held maximum. Outstanding holds count
-against account availability, job UTC daily/monthly budgets and key UTC daily caps.
+against account availability, job UTC daily/monthly budgets, key UTC daily caps and
+devicebasedauth.org credentials' UTC monthly caps (a grant's `spend_usd_per_month`, in µ$).
 
 Minimum credit: $5. The card payment cost is itemized on top, using hashbin's grossUp:
 `ceil((creditCents + 30) / (1 - 0.029))`. A $5 credit costs $5.46, including $0.46 of
