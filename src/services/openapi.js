@@ -1,4 +1,4 @@
-import { PUBLIC, SESSION } from '../auth/scopes.js';
+import { PUBLIC, SESSION, ACCOUNT_SESSION } from '../auth/scopes.js';
 const integerMoney = { type: 'integer', minimum: 0, description: 'Integer micro-dollars (1 USD = 1,000,000).' };
 const schemas = {
   Error: { type: 'object', required: ['error', 'code'], properties: { error: { type: 'string' }, code: { type: 'string' } } },
@@ -16,7 +16,7 @@ export function openapi(routes) {
     if (route.path === '/mcp') continue;
     const path = route.path.replace(/:([a-z_]+)/g, '{$1}');
     const operation = { operationId: `${route.method.toLowerCase()}_${route.path.replace(/[^a-z0-9]/gi, '_')}`, summary: route.handler, 'x-access': route.access,
-      security: route.access === PUBLIC ? [] : route.access === SESSION ? [{ ClerkSession: [] }] : [{ ApiKey: [] }, { DeviceCredential: [] }, { ClerkSession: [] }],
+      security: route.access === PUBLIC ? [] : route.access === ACCOUNT_SESSION ? [{ ClerkSession: [] }] : route.access === SESSION ? [{ ClerkSession: [] }, { DeviceCredential: [] }] : [{ ApiKey: [] }, { DeviceCredential: [] }, { ClerkSession: [] }],
       parameters: [...route.path.matchAll(/:([a-z_]+)/g)].map(([, name]) => ({ name, in: 'path', required: true, schema: { type: 'string' } })),
       responses: { 200: { description: 'Successful result; money is integer micro-dollars.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Response' } } } }, 400: { description: 'Validation error', content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } } }, 401: { description: 'Invalid credential' }, 403: { description: 'Insufficient scope' }, 402: { description: 'Insufficient balance or budget' }, 409: { description: 'Stale proposal, overlap or idempotency conflict' }, 429: { description: 'Rate limit exceeded' } } };
     if (['PUT', 'POST', 'DELETE'].includes(route.method) && route.path.startsWith('/api/')) operation.parameters.push({ name: 'dry_run', in: 'query', schema: { enum: ['1'] }, description: 'Validate and quote without applying or charging.' }, { name: 'Idempotency-Key', in: 'header', schema: { type: 'string', maxLength: 128 } });

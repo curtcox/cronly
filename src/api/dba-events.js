@@ -3,6 +3,7 @@ import { ApiError } from '../utils/errors.js';
 import { rpc } from '../utils/rpc.js';
 
 const MAX_EVENT_BYTES = 64 * 1024;
+const MAX_STATUS_URI = 2048;
 
 /**
  * `POST /api/dba/events`: devicebasedauth.org's revocation webhook (spec/events.md there),
@@ -26,8 +27,11 @@ export async function dbaEvent(request, env) {
   // to record it, and recording the same entries again is harmless.
   if (result.type === 'credentials.revoked') {
     if (!env.DBA_REVOCATIONS) throw new ApiError(503, 'not_configured', 'DBA_REVOCATIONS is not bound');
+    // DbaRevocationsDO takes 100 entries per call. A status URI longer than it stores is skipped
+    // rather than failing the delivery forever; DBA's status list still revokes that credential.
+    const credentials = result.payload.credentials.filter(c => c.status.uri.length <= MAX_STATUS_URI).map(({ cid, exp, status }) => ({ cid, exp, status }));
     try {
-      await rpc(env.DBA_REVOCATIONS, 'global', 'revoke', { credentials: result.payload.credentials.map(({ cid, exp, status }) => ({ cid, exp, status })) });
+      for (let i = 0; i < credentials.length; i += 100) await rpc(env.DBA_REVOCATIONS, 'global', 'revoke', { credentials: credentials.slice(i, i + 100) });
     } catch { throw new ApiError(503, 'unavailable', 'Could not record the revocation; retry'); }
     forgetPushedDbaRevocations();
   }

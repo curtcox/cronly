@@ -53,7 +53,8 @@ the credential's cap, then asks DBA (`POST /api/v1/authorize`, which DBA bills t
 | `403 gate_pending` with `gate_request` | The grant's gates have not approved yet. Retry with a fresh proof (DBA's `fetchWithGates()` and `dba curl --dba-wait` do this) | decision |
 | `403 dba_denied` with `dba_code` and `reasons` | DBA refused | decision |
 | `401 invalid_auth` with `dba_code` | DBA refused the credential itself | decision |
-| `503 dba_unavailable` | DBA could not decide (5xx, unfunded operator account, unreachable) | nothing |
+| `503 dba_unavailable` | DBA could not decide (5xx, 429, other 4xx, unfunded operator account, unreachable) | nothing |
+| `403 online_decision_required` | A dry run needed an online decision; dry runs never ask DBA | nothing |
 | `403 online_required` | cronly has no `DBA_API_KEY`, so these grants cannot be used | nothing |
 | `402 key_budget_month` | The decision would pass the credential's cap; DBA is not asked | nothing |
 

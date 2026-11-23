@@ -35,6 +35,9 @@ export async function authorizeDbaOnline(request, env, auth, access) {
   const scope = onlineScopeFor(auth, access);
   if (!scope) return 0;
   const action = `${DBA_NAMESPACE}:${scope}`;
+  // Dry runs are free and change nothing, so they never buy a decision; they also must not
+  // reveal anything the grant's gates have not approved.
+  if (new URL(request.url).searchParams.get('dry_run') === '1') throw new ApiError(403, 'online_decision_required', `${action} needs a devicebasedauth.org decision, which dry runs do not make; send the request without dry_run`);
   if (!env.DBA_API_KEY) throw new ApiError(403, 'online_required', `This devicebasedauth.org grant for ${action} needs an online check, which cronly.org has not enabled`);
   const id = `dba-decision:${crypto.randomUUID()}`; const amount = price('dba_decision');
   await rpc(env.ACCOUNTS, auth.account, 'reserve', { id, amount, kind: 'dba_decision', key_id: auth.key_id, ttl_ms: 60000 });
@@ -44,8 +47,10 @@ export async function authorizeDbaOnline(request, env, auth, access) {
     await rpc(env.ACCOUNTS, auth.account, 'settle', { id, actual: 0 });
     throw new ApiError(503, 'dba_unavailable', 'Could not reach devicebasedauth.org for an online check');
   }
-  // 5xx (and DBA's 402, which the verifier reports as 503) mean DBA made no decision.
-  const charged = (await rpc(env.ACCOUNTS, auth.account, 'settle', { id, actual: result.status < 500 ? amount : 0 })).charged;
+  // DBA decided (and billed cronly) only when it allowed (200), refused the action (403) or the
+  // credential (401). Anything else, including 429, 5xx and its 402 (reported as 503), is no decision.
+  const decided = [200, 401, 403].includes(result.status);
+  const charged = (await rpc(env.ACCOUNTS, auth.account, 'settle', { id, actual: decided ? amount : 0 })).charged;
   const details = { cost_microdollars: charged };
   if (result.allow) {
     if (scope === 'session') Object.assign(auth, { session: true, device_session: true, scopes: [...USER_SCOPES] });
@@ -54,7 +59,7 @@ export async function authorizeDbaOnline(request, env, auth, access) {
     return charged;
   }
   if (result.code === 'gate_pending') throw new ApiError(403, 'gate_pending', 'Waiting for this grant\'s gates to approve; retry with a fresh proof', { ...details, gate_request: result.gate_request });
-  if (result.status >= 500) throw new ApiError(503, 'dba_unavailable', 'devicebasedauth.org could not decide', { ...details, dba_code: result.code });
+  if (!decided) throw new ApiError(503, 'dba_unavailable', 'devicebasedauth.org could not decide', { ...details, dba_code: result.code });
   if (result.status === 401) throw new ApiError(401, 'invalid_auth', result.message || 'devicebasedauth.org refused the credential', { ...details, dba_code: result.code });
   throw new ApiError(403, 'dba_denied', `devicebasedauth.org did not allow ${action}`, { ...details, dba_code: result.code || 'forbidden', reasons: result.reasons || [] });
 }

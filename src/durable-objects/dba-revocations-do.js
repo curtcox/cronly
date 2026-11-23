@@ -1,6 +1,5 @@
 import { assert, errorResponse } from '../utils/errors.js';
 
-const MAX_ENTRIES = 10000;
 const PRUNE_EVERY_MS = 3600 * 1000;
 
 /**
@@ -21,7 +20,9 @@ export class DbaRevocationsDO {
       const now = Math.floor(Date.now() / 1000);
       switch (args.op) {
         case 'revoked': {
-          const rows = await this.storage.list({ prefix: 'r:', limit: MAX_ENTRIES });
+          // Every entry: a truncated set would quietly let revoked credentials back in. Entries
+          // only live until their credential expires, and the alarm prunes the rest.
+          const rows = await this.storage.list({ prefix: 'r:' });
           return Response.json({ revoked: [...rows].filter(([, entry]) => entry.exp >= now).map(([key]) => key.slice(2)) });
         }
         case 'revoke': {

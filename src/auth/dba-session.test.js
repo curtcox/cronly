@@ -76,7 +76,9 @@ it('charges decisions DBA made, including gate waits and denials, and releases o
     [{ allow: false, reasons: ['use_limit'] }, 200, 403, { code: 'dba_denied', reasons: ['use_limit'] }, DECISION],
     [{ code: 'revoked', error: 'Credential revoked' }, 401, 401, { code: 'invalid_auth', dba_code: 'revoked' }, DECISION],
     [{ code: 'internal', error: 'boom' }, 500, 503, { code: 'dba_unavailable' }, 0],
-    [{ code: 'payment_required', error: 'unfunded' }, 402, 503, { code: 'dba_unavailable' }, 0]
+    [{ code: 'payment_required', error: 'unfunded' }, 402, 503, { code: 'dba_unavailable' }, 0],
+    [{ code: 'rate_limited', error: 'slow down' }, 429, 503, { code: 'dba_unavailable' }, 0],
+    [{ code: 'invalid_request', error: 'bad' }, 400, 503, { code: 'dba_unavailable' }, 0]
   ];
   for (const [answer, status, expected, body, charged] of cases) {
     Object.assign(dba.online, { answer, status });
@@ -87,6 +89,14 @@ it('charges decisions DBA made, including gate waits and denials, and releases o
   vi.stubGlobal('fetch', (url, init) => String(url).endsWith('/api/v1/authorize') ? Promise.reject(new Error('offline')) : dba.fetch(url, init));
   expect(await send(device, 'GET', '/api/account')).toMatchObject({ status: 503, body: { code: 'dba_unavailable', cost_microdollars: 0 } });
   expect((await rpc(env.ACCOUNTS, 'alice', 'account')).held_microdollars).toBe(0);
+});
+
+it('never buys a decision for a dry run', async () => {
+  env.DBA_API_KEY = 'test-online-key';
+  const device = await dba.device({ acct: 'dba_alice', grants: [{ actions: ['cronly:change'], require: { step_up: true } }] });
+  expect(await send(device, 'PUT', '/api/variables/region?dry_run=1', { body: { value: 'us' } })).toMatchObject({ status: 403, body: { code: 'online_decision_required', cost_microdollars: 0 } });
+  expect(dba.online.calls).toHaveLength(0);
+  expect(await balance()).toBe(START);
 });
 
 it('holds the decision under the credential cap before asking DBA', async () => {
@@ -129,6 +139,10 @@ it('records revocations DBA pushes to the webhook and refuses those credentials'
   expect((await send(other, 'GET', '/api/account')).status).toBe(200);
 
   expect((await raw('POST', '/api/dba/events', {}, await dba.signEvent({ type: 'webhook.test' }))).status).toBe(204);
+  // DBA may batch more entries than one DbaRevocationsDO call takes; all of them are recorded.
+  const many = Array.from({ length: 150 }, (_, idx) => ({ cid: `crd_${idx}`, jti: `crd_${idx}.1`, exp, status: { uri: status.uri, idx: 1000 + idx } }));
+  expect((await raw('POST', '/api/dba/events', {}, await dba.signEvent({ type: 'credentials.revoked', credentials: many }))).status).toBe(204);
+  expect((await rpc(env.DBA_REVOCATIONS, 'global', 'revoked')).revoked).toHaveLength(151);
   expect(await (await raw('POST', '/api/dba/events', {}, 'not-a-jws')).json()).toMatchObject({ code: 'invalid_event', dba_code: 'invalid_format' });
   const foreign = await (await fakeDbaIssuer()).signEvent({ type: 'webhook.test' });
   expect((await raw('POST', '/api/dba/events', {}, foreign)).status).toBe(400);

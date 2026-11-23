@@ -1086,6 +1086,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DeviceCredential": []
           }
         ],
         "parameters": [
@@ -1274,6 +1277,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DeviceCredential": []
           }
         ],
         "parameters": [
@@ -2287,6 +2293,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DeviceCredential": []
           }
         ],
         "parameters": [],
@@ -2333,12 +2342,6 @@
         "summary": "keys",
         "x-access": "account_session",
         "security": [
-          {
-            "ApiKey": []
-          },
-          {
-            "DeviceCredential": []
-          },
           {
             "ClerkSession": []
           }
@@ -2418,12 +2421,6 @@
         "x-access": "account_session",
         "security": [
           {
-            "ApiKey": []
-          },
-          {
-            "DeviceCredential": []
-          },
-          {
             "ClerkSession": []
           }
         ],
@@ -2502,6 +2499,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DeviceCredential": []
           }
         ],
         "parameters": [],
@@ -2548,12 +2548,6 @@
         "summary": "dba-link-delete",
         "x-access": "account_session",
         "security": [
-          {
-            "ApiKey": []
-          },
-          {
-            "DeviceCredential": []
-          },
           {
             "ClerkSession": []
           }
@@ -2623,12 +2617,6 @@
         "summary": "dba-link-start",
         "x-access": "account_session",
         "security": [
-          {
-            "ApiKey": []
-          },
-          {
-            "DeviceCredential": []
-          },
           {
             "ClerkSession": []
           }
@@ -2707,12 +2695,6 @@
         "summary": "dba-link-finish",
         "x-access": "account_session",
         "security": [
-          {
-            "ApiKey": []
-          },
-          {
-            "DeviceCredential": []
-          },
           {
             "ClerkSession": []
           }
