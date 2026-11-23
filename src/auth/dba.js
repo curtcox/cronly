@@ -1,62 +1,160 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
-import { createSiteAuth, createOidcClient } from '../vendor/devicebasedauth/site.js';
+/**
+ * devicebasedauth.org ("DBA") credentials: device-bound keys presented as
+ * `Authorization: DBA <credential>` + `DPoP: <proof>`, or short-lived access tokens presented as
+ * `Authorization: Bearer <token>` (JWS typ `dba-access+jwt`). Ported from hashbin's
+ * src/auth/dba.js and dba-auth.js; see todo/dba_integration.md and docs/devicebasedauth.md.
+ *
+ * Verification is offline with the vendored @devicebasedauth/verify: DBA's JWKS, status lists
+ * and the cronly.org action catalog are cached per isolate, and failing to fetch any of them
+ * fails closed. DPoP proofs are claimed once across every isolate (DBA_REPLAY), and revocations
+ * DBA pushes to the webhook (DBA_REVOCATIONS) apply within 30 seconds.
+ */
+import { createOidcClient } from '../vendor/devicebasedauth/site.js';
+import { createVerifier, credentialFromRequest } from '../vendor/devicebasedauth/verifier.js';
+import { durableReplayCache } from '../vendor/devicebasedauth/replay-do.js';
 import { USER_SCOPES } from './scopes.js';
 import { assert } from '../utils/errors.js';
 import { rpc } from '../utils/rpc.js';
 
-/** cronly's audience and OIDC client id at devicebasedauth.org. */
+/** cronly's audience, action namespace and OIDC client id at devicebasedauth.org. */
 export const DBA_AUDIENCE = 'cronly.org';
+export const DBA_NAMESPACE = 'cronly';
 export const DBA_DEFAULT_ISSUER = 'https://devicebasedauth.org';
+/** The DBA actions cronly understands: `cronly:<scope>` for every user scope, and `cronly:session`. */
+export const DBA_SCOPES = Object.freeze([...USER_SCOPES, 'session']);
 
-/** The devicebasedauth.org issuer this deployment trusts. */
-export function dbaIssuer(env) { return env.DBA_ISSUER || DBA_DEFAULT_ISSUER; }
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * The DBA issuer this deployment trusts: DBA_ISSUER, or https://devicebasedauth.org. It must be
+ * an https origin; local mode also accepts http on localhost (a local DBA). Null otherwise.
+ */
+export function dbaIssuer(env) {
+  let url;
+  try { url = new URL(env?.DBA_ISSUER || DBA_DEFAULT_ISSUER); } catch { return null; }
+  if (url.pathname !== '/' || url.search || url.hash || url.username || url.password) return null;
+  const local = env?.ENVIRONMENT === 'local' && url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname);
+  return url.protocol === 'https:' || local ? url.origin : null;
+}
+function issuerOf(env) {
+  const issuer = dbaIssuer(env);
+  assert(issuer, 'dba_unavailable', 'DBA_ISSUER is not a valid devicebasedauth.org issuer', 503);
+  return issuer;
+}
 
 // Resolve fetch per call so tests (and a future instrumented fetch) can replace the global.
 const fetcher = (...args) => globalThis.fetch(...args);
+// Kept for the life of the isolate so DBA's JWKS, status lists, catalog and OIDC discovery
+// survive across requests. The vendored client caches only successful responses.
+const verifiers = new Map();
+const oidcClients = new Map();
 
 /**
- * OIDC client for linking a cronly account to a DBA account (authorization code + PKCE).
- * Built per link request on purpose: linking is rare, and the vendored client caches discovery
- * and JWKS bodies without checking the HTTP status, so a module-level client could keep a
- * transient error response for the life of the isolate.
+ * The shared verifier for this deployment's issuer. The catalog is DBA's cronly.org record, so
+ * actions whose policy requires gates go online; DBA_API_KEY (a secret) enables those online
+ * decisions (src/auth/dba-online.js), each billed to cronly.org and held from the caller first.
  */
-export function dbaOidc(env) {
-  return createOidcClient({ clientId: DBA_AUDIENCE, redirectUri: `${env.APP_ORIGIN}/auth/dba/callback`, issuer: dbaIssuer(env), fetch: fetcher });
+export function dbaVerifier(env) {
+  const issuer = issuerOf(env);
+  const key = `${issuer} ${env.DBA_API_KEY ? 'online' : 'offline'} ${env.DBA_REPLAY ? 'shared' : 'isolate'}`;
+  if (!verifiers.has(key)) {
+    verifiers.set(key, createVerifier({
+      audience: DBA_AUDIENCE, issuer, catalog: true, fetch: fetcher,
+      ...(env.DBA_REPLAY ? { replay: durableReplayCache(env.DBA_REPLAY) } : {}),
+      ...(env.DBA_API_KEY ? { online: { apiKey: env.DBA_API_KEY } } : {})
+    }));
+  }
+  return verifiers.get(key);
 }
 
-// One site verifier per issuer at module scope: JWKS, status lists and the DPoP replay cache
-// persist for the isolate instead of being refetched on every request.
-const sites = new Map();
-// linkedUser only receives the DBA account; the request's bindings reach it through here.
-const requestEnv = new AsyncLocalStorage();
-function siteAuth(env) {
-  const issuer = dbaIssuer(env);
-  if (!sites.has(issuer)) sites.set(issuer, createSiteAuth({ audience: DBA_AUDIENCE, namespace: 'cronly', scopes: USER_SCOPES, issuer, fetch: fetcher, linkedUser: dbaAccount => linkedAccount(requestEnv.getStore(), dbaAccount) }));
-  return sites.get(issuer);
+/** OIDC client for linking a cronly account to a DBA account (authorization code + PKCE). */
+export function dbaOidc(env) {
+  const issuer = issuerOf(env); const redirectUri = `${env.APP_ORIGIN}/auth/dba/callback`;
+  const key = `${issuer} ${redirectUri}`;
+  if (!oidcClients.has(key)) oidcClients.set(key, createOidcClient({ clientId: DBA_AUDIENCE, redirectUri, issuer, fetch: fetcher }));
+  return oidcClients.get(key);
 }
-/** The cronly account a DBA account's claim names (the AccountDO still has to confirm it). */
-async function linkedAccount(env, dbaAccount) {
-  return env?.DBA_LINKS ? (await rpc(env.DBA_LINKS, dbaAccount, 'get')).account : null;
+
+/** Grants state USD per month; cronly caps are integer µ$, rounded down so a cap never loosens. */
+export function monthlyMicrodollars(usd) {
+  return typeof usd === 'number' && Number.isFinite(usd) && usd >= 0 ? Math.floor(usd * 1000000 + 1e-6) : null;
 }
-/** Grants state USD per month; cronly budgets are integer µ$ (sub-µ$ precision is meaningless). */
-export function monthlyMicrodollars(usd) { return usd === undefined ? null : Math.round(usd * 1000000); }
+/** The tightest monthly cap on cronly's grants; caps on other sites' grants are theirs. */
+function monthlyCap(payload) {
+  const ours = (payload.grants || []).filter(g => Array.isArray(g.actions) && g.actions.some(a => a.startsWith(`${DBA_NAMESPACE}:`)));
+  const caps = ours.map(g => g.limits?.spend_usd_per_month).filter(v => typeof v === 'number');
+  return caps.length ? monthlyMicrodollars(Math.min(...caps)) : null;
+}
+
+/** The key a revoked status entry is known by (spec/events.md: the status entry is what is revoked). */
+export function dbaStatusKey(status) {
+  return status && typeof status.uri === 'string' && Number.isSafeInteger(status.idx) ? `${status.uri}#${status.idx}` : null;
+}
+const PUSHED_TTL_MS = 30000;
+let pushed = null;
+/**
+ * Status entries DBA pushed to the webhook as revoked, cached for 30 seconds per isolate. The
+ * status lists stay authoritative, so an unreadable object counts as "nothing pushed".
+ */
+export async function pushedDbaRevocations(env) {
+  if (!env?.DBA_REVOCATIONS) return new Set();
+  if (pushed && pushed.binding === env.DBA_REVOCATIONS && pushed.until > Date.now()) return pushed.keys;
+  try {
+    const keys = new Set((await rpc(env.DBA_REVOCATIONS, 'global', 'revoked')).revoked);
+    pushed = { binding: env.DBA_REVOCATIONS, keys, until: Date.now() + PUSHED_TTL_MS };
+    return keys;
+  } catch { return new Set(); }
+}
+/** Forget the cached pushed revocations (after a webhook delivery, and in tests). */
+export function forgetPushedDbaRevocations() { pushed = null; }
 
 /**
- * Authenticate `Authorization: DBA <credential>` + `DPoP`, or a DBA access token presented as
- * `Bearer` (JWS typ `dba-access+jwt`). Returns null for any other header so Clerk and API keys
- * keep working. The credential id is the request's key id, so per-key metering, holds and the
- * grant's monthly spend cap reuse the API-key paths. `cronly:session` deliberately does not grant
- * SESSION: a device credential must not mint API keys, pay, or move the DBA link.
+ * Is this credential's status entry revoked (pushed, or set in DBA's status list)? Throws when
+ * the status list cannot be fetched, so callers fail closed.
+ */
+export async function dbaStatusRevoked(env, status) {
+  const key = dbaStatusKey(status);
+  if (!key) return true;
+  if ((await pushedDbaRevocations(env)).has(key)) return true;
+  return dbaVerifier(env).isRevoked({ status: { status_list: status } });
+}
+
+/**
+ * Authenticate a DBA credential or access token. Returns null when the request carries neither,
+ * so Clerk and API keys keep working.
+ *
+ * Each `cronly:<scope>` the grants allow offline now is a scope; ones allowed only online
+ * (gates, step-up, use counts, require.online, gated catalog actions) are `dba.online_scopes`,
+ * decided by DBA when a route needs one. `cronly:session` makes a device session: every scope
+ * and SESSION routes, never ACCOUNT_SESSION ones. The credential id is the key id, so reads are
+ * metered, holds count against the grant's monthly cap and queued retries re-check it.
  */
 export async function authenticateDba(request, env) {
-  const result = await requestEnv.run(env, () => siteAuth(env).authenticate(request));
-  if (!result) return null;
-  assert(result.ok, result.code, result.message || 'Invalid devicebasedauth.org credential', result.status, result.dba_account ? { dba_account: result.dba_account } : undefined);
-  // Confirms the link from the account side and records the credential's expiry and cap.
-  await rpc(env.ACCOUNTS, result.userId, 'dba-authenticate', {
-    dba_account: result.dbaAccount, credential_id: result.credentialId, device_id: result.deviceId,
-    device_name: typeof result.payload.device?.name === 'string' ? result.payload.device.name.slice(0, 64) : null,
-    expires_at: result.payload.exp * 1000, monthly_spend_microdollars: monthlyMicrodollars(result.caveats.spend_usd_per_month)
+  if (!credentialFromRequest(request)) return null;
+  const verifier = dbaVerifier(env);
+  let auth;
+  try { auth = await verifier.authenticateRequest(request); } catch { assert(false, 'dba_unavailable', 'Could not verify the devicebasedauth.org credential', 503); }
+  assert(auth.ok, auth.code, auth.message || 'Invalid devicebasedauth.org credential', auth.status);
+  const { payload, proof, confirmation } = auth; const status = payload.status.status_list;
+  assert(!(await pushedDbaRevocations(env)).has(dbaStatusKey(status)), 'revoked', 'This devicebasedauth.org credential was revoked', 401);
+  const notLinked = [`Link devicebasedauth.org account ${payload.acct} to your cronly account first`, 403, { dba_account: payload.acct }];
+  // The index names the account; the account's dba-authenticate must confirm it.
+  const account = env.DBA_LINKS ? (await rpc(env.DBA_LINKS, payload.acct, 'get')).account : null;
+  assert(account, 'account_not_linked', ...notLinked);
+  const offline = []; const online = [];
+  for (const scope of DBA_SCOPES) {
+    const decision = verifier.decide(payload, { action: `${DBA_NAMESPACE}:${scope}` }, { request, proof, confirmation });
+    if (decision.allow) offline.push(scope); else if (decision.online_required) online.push(scope);
+  }
+  const session = offline.includes('session');
+  await rpc(env.ACCOUNTS, account, 'dba-authenticate', {
+    dba_account: payload.acct, credential_id: payload.cid, device_id: payload.sub,
+    device_name: typeof payload.device?.name === 'string' ? payload.device.name.slice(0, 64) : null,
+    expires_at: payload.exp * 1000, monthly_spend_microdollars: monthlyCap(payload), status: { uri: status.uri, idx: status.idx }
   });
-  return { account: result.userId, key_id: result.credentialId, scopes: result.scopes, session: false, dba: { account: result.dbaAccount, device_id: result.deviceId, credential_id: result.credentialId } };
+  return {
+    account, key_id: payload.cid, scopes: session ? [...USER_SCOPES] : offline.filter(scope => scope !== 'session'),
+    session, ...(session ? { device_session: true } : {}),
+    dba: { account: payload.acct, device_id: payload.sub, credential_id: payload.cid, kind: auth.kind, online_scopes: session ? [] : online }
+  };
 }

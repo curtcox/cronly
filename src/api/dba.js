@@ -1,24 +1,27 @@
 import { assert, readJson, ApiError } from '../utils/errors.js';
 import { rpc } from '../utils/rpc.js';
 import { dbaIssuer, dbaOidc } from '../auth/dba.js';
+import { price } from '../utils/pricing.js';
 
 const DBA_ACCOUNT = /^[A-Za-z0-9_-]{1,128}$/;
 const free = { quote_microdollars: 0, cost_microdollars: 0 };
 
 /**
- * Link, inspect and unlink the account's devicebasedauth.org account (all SESSION routes).
- * Linking is free like signing in, and limited to 10 operations a minute per account.
+ * Link, inspect and unlink the account's devicebasedauth.org account. Status is a SESSION route;
+ * the rest are ACCOUNT_SESSION (never a device session). Starting a link is a 100 µ$ change,
+ * charged before devicebasedauth.org bills cronly.org for the sign-in; finishing and unlinking
+ * are free. All three are limited to 10 a minute per account.
  */
 export async function dbaLink(route, request, env, auth) {
   const dryRun = new URL(request.url).searchParams.get('dry_run') === '1';
   switch (route.handler) {
     case 'dba-link-status': return status(env, auth.account);
     case 'dba-link-start': {
-      if (dryRun) return free;
+      if (dryRun) return { quote_microdollars: price('dba_link'), cost_microdollars: 0 };
       await rpc(env.ACCOUNTS, auth.account, 'rate-limit', { id: 'dba-link', limit: 10 });
       const { url, state } = await reach(() => dbaOidc(env).begin());
-      const { expires_at } = await rpc(env.ACCOUNTS, auth.account, 'dba-link-begin', { oidc: state });
-      return { url, expires_at };
+      const { expires_at, cost_microdollars } = await rpc(env.ACCOUNTS, auth.account, 'dba-link-begin', { oidc: state });
+      return { url, expires_at, cost_microdollars };
     }
     case 'dba-link-finish': {
       const body = await readJson(request, 8192);

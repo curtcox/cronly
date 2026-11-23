@@ -1,11 +1,14 @@
 # devicebasedauth.org integration (S5)
 
-Written to be picked up cold. Status lives in [`STATUS.md`](../STATUS.md) row S5.
+Written to be picked up cold. Status lives in [`STATUS.md`](../STATUS.md) row S5; the
+user-facing reference is [`docs/devicebasedauth.md`](../docs/devicebasedauth.md).
 
 ## Progress
 
-All code steps are done and tested (see STATUS S5 and its acceptance record); the owner steps
-below and the follow-ups remain. When both are done, `git mv` this file to `done/`.
+All code steps are done and tested (acceptance records
+[2026-11-18](../docs/acceptance/2026-11-18.md) and [2026-11-22](../docs/acceptance/2026-11-22.md)),
+at parity with hashbin S24/S25. The owner steps below and the remaining follow-ups are left.
+When both are done, `git mv` this file to `done/`.
 
 ## Intent
 
@@ -17,7 +20,8 @@ master plan §9 makes cronly the first relying party after DBA itself. cronly ga
    API with `Authorization: DBA <credential>` plus a `DPoP: <proof>` header signed by its own key
    (the private key never leaves the device), or with a ≤ 10-minute DBA access token
    `Authorization: Bearer <token>` whose JWS header `typ` is `dba-access+jwt`.
-2. **Account linking.** A signed-in cronly user links their DBA account once with an OpenID
+2. **Device sessions.** `cronly:session` lets a device use the workspace's session routes.
+3. **Account linking.** A signed-in cronly user links their DBA account once with an OpenID
    Connect round trip. Credentials from DBA accounts that are not linked are refused.
 
 Existing Clerk sessions, `crk_` API keys and trigger tokens are unchanged.
@@ -29,73 +33,69 @@ DBA publishes cronly's catalog from cronly's own scope list (DBA
 `cronly:secrets:write`, plus `cronly:session`. A credential's allowed `cronly:<scope>` actions
 become the request's scopes and go through the same `API_ROUTES` access checks as API keys.
 
-**`cronly:session` does not grant `SESSION`** (decision recorded here; revisit with "Stage B").
-`SESSION` routes create API keys, start Checkout and link/unlink DBA accounts; letting a device
-credential do that would let one device mint broader, non-device-bound credentials or move the
-link. A DBA credential is therefore always `session: false`, like an API key (it can use MCP).
+**`cronly:session` is a device session** (as hashbin S25 decided): every user scope and
+`SESSION` routes, but never `ACCOUNT_SESSION` ones, which mint credentials outliving the device
+or move the link (`POST`/`DELETE /api/keys`, DBA link start/finish/delete). `canAccess` refuses
+`ACCOUNT_SESSION` to any auth with `device_session`. It still spends as the credential.
 
-Grants restricted by `resources` are evaluated without a resource and so do not grant their
-scope (fail closed). Mapping resource patterns such as `job:nightly-*` onto job names is a
-follow-up.
+Actions DBA must decide (step-up, gates, `limits.uses`, `require.online`, or a catalog entry
+that requires gates) are `dba.online_scopes`; a route that needs one asks DBA online
+(`src/auth/dba-online.js`). Grants restricted by `resources` are evaluated without a resource
+and so do not grant their scope (fail closed).
 
 ## Design
 
 | Piece | Where | Notes |
 |-------|-------|-------|
-| Verifier | `src/vendor/devicebasedauth/` | Unmodified copy of DBA `packages/verify/src`, pinned by commit and SHA-256 (`src/vendor/devicebasedauth.test.js`). One evaluator implementation; never edit locally. |
-| Request auth | `src/auth/dba.js`, `src/auth/middleware.js` | `createSiteAuth({ audience: 'cronly.org', namespace: 'cronly', scopes: USER_SCOPES, linkedUser, issuer, fetch })`, one per issuer at module scope so JWKS, status-list and DPoP replay caches persist per isolate. The request's `env` reaches `linkedUser` through `AsyncLocalStorage`. DBA is tried before Clerk for `DBA …` and for `Bearer …` whose JWS header says `dba-access+jwt`; any other bearer stays Clerk. |
-| Link index | `DbaLinkDO` (`src/durable-objects/dba-link-do.js`), binding `DBA_LINKS` | One object per DBA account (named by it): `{ account }`. Lookup is on the hot path of every DBA request, so it must not queue on a singleton like `SafetyDO`, and a per-DBA-account object makes "one DBA account → at most one cronly account" an atomic claim. Strongly consistent, unlike KV, which cronly does not use. |
-| Reverse link | `AccountDO` row `dba-link` | `{ dba_account, subject, issuer, linked_at }` for display and unlink. **It is the confirming half**: a request is accepted only when the index names the account *and* the account's row names the same DBA account. An interrupted link/unlink therefore authorizes nothing, and a stale claim can be taken over once its holder no longer confirms it (compare-and-swap `replace`). |
-| OIDC state | `AccountDO` rows `dba-oidc:<state>` | `{ state, nonce, verifier }`, 10-minute TTL, single use, at most 10 outstanding, pruned by `maintenance`. Never sent to the browser except the `state` value inside the authorization URL. |
-| Credential rows | `AccountDO` rows `dba-key:<cid>` | Written (only when changed) on each authenticated DBA request: DBA account, device id/name, credential expiry, monthly cap. Listed in the account's DBA section; deleted on unlink or relink; pruned after expiry. At most 1,000 per account. |
-| Budgets | `keyBudget` → `dbaKeyBudget` | The DBA credential id (`crd_…`, never a cronly key id) is the request's `key_id`, so every existing per-key path applies: reads are metered like API-key reads (21 µ$ + 2 µ$/job scanned), holds and charges carry `key_id`, and the grant's `limits.spend_usd_per_month` becomes a UTC-month key budget in µ$ (`Math.round(usd × 1e6)`; the tightest cap of any grant in the credential, as `createSiteAuth` reports it). Queued retries re-check the row, so unlink or expiry refuses them. |
-| MCP | `src/index.js` | `/mcp` replays each tool as an internal request. A DPoP proof is single-use and bound to `/mcp`, so the already-verified DBA identity is forwarded on the in-process `Request` object (a `WeakMap`; nothing an outside caller can set). |
-| Routes | `API_ROUTES` | `GET /api/dba/link` (status), `POST /api/dba/link/start`, `POST /api/dba/link/finish` (`{ code, state }`), `DELETE /api/dba/link`; all `SESSION`. Free like sign-in, rate-limited to 10 link operations a minute per account; `?dry_run=1` validates and quotes 0 µ$. |
-| UI | `frontend/js/app.js` | Account page "devicebasedauth.org" panel: link status, Link/Unlink, credentials seen, `dba enroll` and browser-SDK instructions. `/auth/dba/callback` serves `app.html`; it moves `code`/`state` out of the URL at once, then posts them to `finish` after sign-in. |
+| Verifier | `src/vendor/devicebasedauth/` | Unmodified copy of DBA `packages/verify/src` at `60aa3c3` (same as hashbin), pinned by SHA-256 (`src/vendor/devicebasedauth.test.js`). Never edit locally. |
+| Request auth | `src/auth/dba.js`, `src/auth/middleware.js` | One `createVerifier({ audience: 'cronly.org', catalog: true, replay, online })` per issuer/configuration at module scope, so JWKS, status lists and the catalog persist per isolate. `decide` sorts each `cronly:<scope>` into offline or online. DBA is tried before Clerk for `DBA …` and for `Bearer …` whose JWS header says `dba-access+jwt`. |
+| Online decisions | `src/auth/dba-online.js` | Holds `dba_decision` (key id = credential, 60 s TTL) before `verifyOnline`; settles in full when DBA decided (status < 500), else releases. Needs `DBA_API_KEY`. |
+| Replay | `DbaReplayCacheDO` (vendored `ReplayCacheDO`), binding `DBA_REPLAY` | 16 shards; each DPoP proof claimed once across isolates. |
+| Revocations | `DbaRevocationsDO`, binding `DBA_REVOCATIONS`; `src/api/dba-events.js` | `POST /api/dba/events` verifies the signed event, applies it to this isolate's verifier and records each status entry until the credential expires (recorded again on redelivery: an earlier write may have failed). Isolates re-read the set every 30 s. |
+| Link index | `DbaLinkDO`, binding `DBA_LINKS` | One object per DBA account: `{ account }`. Hot path of every DBA request, so per-DBA-account rather than a singleton; makes "one DBA account → at most one cronly account" an atomic claim. |
+| Reverse link | `AccountDO` row `dba-link` | The confirming half: a request is accepted only when the index names the account *and* this row names the same DBA account, so an interrupted link/unlink authorizes nothing. |
+| OIDC state | `AccountDO` rows `dba-oidc:<state>` | `{ state, nonce, verifier }`, 10-minute TTL, single use, at most 10 outstanding. |
+| Credential rows | `AccountDO` rows `dba-key:<cid>` | DBA account, device, expiry, monthly cap, status entry, `revoked`. At most 1,000 per account; deleted on unlink or relink. |
+| Budgets | `dbaKeyBudget` | The credential id is the key id: reads are metered, holds carry it, `spend_usd_per_month` is a UTC-month key budget in µ$ (rounded down). Expired, unlinked or revoked rows refuse holds (401). |
+| Retries | `JobDO.checkDbaCredential` | Before a queued retry is reserved, re-check pushed revocations and the status list; a revoked credential is marked and the retry dropped. |
+| CORS | `src/auth/dba-cors.js` | Any origin for `Authorization: DBA` and DPoP preflights on `/api/*` and `/mcp`; nothing for other credentials. |
+| MCP | `src/index.js` | A DPoP proof is single-use and bound to `/mcp`, so the verified identity is forwarded on the in-process `Request` (`forwardAuth`, with no online scopes). |
+| Routes | `API_ROUTES` | `GET /api/dba/link` (`SESSION`); link start/finish/delete (`ACCOUNT_SESSION`), rate-limited to 10 a minute; `POST /api/dba/events` (`PUBLIC`, DBA-signed). |
+| UI | `frontend/js/dba.js` | Account page section; Link goes through the review dialog; `/auth/dba/callback` moves `code`/`state` out of the URL at once and posts them after sign-in. |
 
-### Why link/unlink are free
+### Prices
 
-They are session-only account settings, comparable to signing in (free). Each costs a few
-Durable Object requests and two outbound fetches to DBA, bounded by the per-account limit of 10
-per minute. If the owner prefers, bill them as a change (100 µ$) through `bill-change`.
+DBA bills cronly.org 14 µ$ per online decision and per OIDC sign-in, and verifying a credential
+costs cronly 3.64 µ$. Owner decisions 2026-11-22: pass decisions on (`dbaDecision`, 56 µ$, held
+first) and charge a change when a link starts. D5/D6 cover the `dbaRequest` surcharge (7 µ$)
+that keeps DBA reads and runs above the floor. Details: `docs/business/pricing.md`.
 
 ## Owner steps (ops)
 
-1. Deploy: the `DBA_LINKS` binding and migration `v3` (`new_sqlite_classes = ["DbaLinkDO"]`) are
-   in both wrangler configs. Add the new namespace's ID to `COST_SAFETY_DO_NAMESPACES` (CI
-   variable) so the cost monitor counts it.
-2. `DBA_ISSUER` is a plain `[vars]` entry (`https://devicebasedauth.org`; the code defaults to the
-   same). Point it elsewhere only for staging. For local work, run DBA's `dev:local` on another
-   port (both default to 8787) and set `DBA_ISSUER` in `wrangler.local.toml`; DBA's local issuer
-   must register `http://localhost:8787/auth/dba/callback` for client `cronly.org`.
-3. Confirm the registration at devicebasedauth.org: audience `cronly.org`, namespace `cronly`,
-   redirect URI `https://cronly.org/auth/dba/callback` (already in DBA's first-party list).
-4. Fund the cronly operator account at devicebasedauth.org. cronly verifies offline (free), so
-   this only matters if online authorization (`limits.uses`, `require.online`,
-   `require.step_up`) is enabled later; those grants deny today.
-5. Optional "Stage A" sign-in: register devicebasedauth.org as a custom OIDC provider in the
+1. Deploy: migrations `v3` (`DbaLinkDO`) and `v4` (`DbaRevocationsDO`, `DbaReplayCacheDO`) are in
+   both wrangler configs. Add all three namespaces' IDs to `CRONLY_DO_NAMESPACES` (CI variable,
+   deployed as `COST_SAFETY_DO_NAMESPACES`) so the cost monitor counts them.
+2. `DBA_ISSUER` is a plain `[vars]` entry (`https://devicebasedauth.org`, also the default). For
+   local work, run DBA's `dev:local` on another port and set it in `wrangler.local.toml`; DBA's
+   local issuer must register `http://localhost:8787/auth/dba/callback` for client `cronly.org`.
+3. At devicebasedauth.org, as the cronly.org audience owner: confirm audience `cronly.org`,
+   namespace `cronly`, redirect URI `https://cronly.org/auth/dba/callback`; set the revocation
+   webhook to `https://cronly.org/api/dba/events` and send a test event.
+4. Fund the cronly operator account at DBA (link sign-ins and online decisions are billed).
+5. Optional: create a DBA API key for the cronly.org audience and set the `DBA_API_KEY` GitHub
+   secret (CI pushes it) to enable online-only grants; without it they answer `online_required`.
+6. Optional "Stage A" sign-in: register devicebasedauth.org as a custom OIDC provider in the
    cronly Clerk application (discovery `https://devicebasedauth.org/.well-known/openid-configuration`,
-   client `cronly.org`, PKCE, scopes `openid profile`). That gives a "devicebasedauth.org" button
-   next to Google with no cronly code, but the result is an ordinary Clerk session (revoking the
-   device stops future sign-ins, not the session). Needs the Clerk plan to support custom
-   providers (DBA decision D7). It is independent of account linking.
-6. Live acceptance: link a real DBA account, `dba enroll --aud cronly.org --action cronly:read`,
-   call `GET /api/account` with `dba curl`, check the 21 µ$ read charge, revoke the device at DBA
-   and confirm 401 within the status-list TTL (≤ 5 minutes).
+   client `cronly.org`, PKCE, scopes `openid profile`). The result is an ordinary Clerk session;
+   it needs a Clerk plan with custom providers (DBA decision D7).
+7. Live acceptance: link a real DBA account (100 µ$), `dba enroll --aud cronly.org --action
+   cronly:read`, `dba curl https://cronly.org/api/account` and check the 28 µ$ read; revoke the
+   device at DBA and confirm 401 within 30 seconds (webhook) or a minute (status list).
 
 ## Follow-ups
 
-- Upstream (devicebasedauth.org `packages/verify`, fix there and re-vendor): `createOidcClient`
-  caches the discovery and JWKS response bodies without checking `response.ok`, so one error
-  response poisons a long-lived client (cronly builds one per link request to avoid it);
-  `createSiteAuth` takes the tightest `spend_usd_per_month` of *every* grant in a credential,
-  including grants for other audiences' namespaces (conservative, but a hashbin cap can cap
-  cronly); `inflate` checks its size bound only after decompressing the whole status list.
-
-- Mark a `dba-key:` row revoked when the verifier reports `revoked`, so queued retries stop
-  immediately rather than at credential expiry or unlink.
 - Honor resource-scoped grants (`job:<name>`) per route.
-- Stage B (device-bound web sessions): let the web UI call the API with `dba.js` instead of
-  Clerk, then decide what `cronly:session` may do.
-- Online authorization for `limits.uses` / `require.*` grants (needs the funded operator
-  account and an API key from DBA).
+- Stage B: let the web UI itself call the API with `dba.js` device sessions instead of Clerk.
+- Done since 2026-11-18: retries stop for revoked credentials; online authorization; device
+  sessions; webhook and shared replay cache; upstream fixes (OIDC caches only successful
+  responses, per-namespace caps now computed here, `inflate` bounds while streaming).

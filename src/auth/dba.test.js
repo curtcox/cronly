@@ -11,6 +11,8 @@ import { rpc } from '../utils/rpc.js';
 import { price } from '../utils/pricing.js';
 
 const ORIGIN = 'https://cronly.org';
+// A read by a DBA credential also pays for verifying it (pricing.js dbaRequest).
+const READ = price('read', {}, { dba: true });
 let env; let dba;
 beforeEach(async () => {
   dba = await fakeDbaIssuer(); vi.stubGlobal('fetch', (...args) => dba.fetch(...args));
@@ -33,14 +35,14 @@ async function send(device, method, path, { body, headers } = {}) {
   return { status: response.status, body: await response.json() };
 }
 
-it('turns a linked device credential into the granted cronly scopes, never a session', async () => {
-  const device = await dba.device({ acct: 'dba_alice', grants: [...grants('read', 'run'), { actions: ['cronly:session', 'hashbin:content:write'] }] });
+it('turns a linked device credential into the granted cronly scopes', async () => {
+  const device = await dba.device({ acct: 'dba_alice', grants: [...grants('read', 'run'), { actions: ['hashbin:content:write'] }] });
   const url = `${ORIGIN}/api/account`;
   const auth = await authenticate(new Request(url, { headers: await device.headers('GET', url) }), env);
-  expect(auth).toEqual({ account: 'alice', key_id: device.payload.cid, scopes: ['read', 'run'], session: false, dba: { account: 'dba_alice', device_id: device.payload.sub, credential_id: device.payload.cid } });
+  expect(auth).toEqual({ account: 'alice', key_id: device.payload.cid, scopes: ['read', 'run'], session: false, dba: { account: 'dba_alice', device_id: device.payload.sub, credential_id: device.payload.cid, kind: 'device', online_scopes: [] } });
 
   expect(await send(device, 'GET', '/api/account')).toMatchObject({ status: 200, body: { id: 'alice' } });
-  // cronly:session is ignored: SESSION routes (keys, payments, linking) stay out of reach.
+  // Without cronly:session, SESSION routes (keys, payments, linking) stay out of reach.
   expect(await send(device, 'GET', '/api/keys')).toMatchObject({ status: 403, body: { code: 'insufficient_scope' } });
   expect(await send(device, 'POST', '/api/dba/link/start')).toMatchObject({ status: 403, body: { code: 'insufficient_scope' } });
   const status = await rpc(env.ACCOUNTS, 'alice', 'dba-link-status');
@@ -106,7 +108,7 @@ it('requires a fresh DPoP proof from the credential key for this request', async
 it('accepts short-lived DBA access tokens as Bearer and leaves other bearer tokens to Clerk', async () => {
   const { token, payload } = await dba.accessToken({ acct: 'dba_alice', grants: grants('read') });
   const result = await send(null, 'GET', '/api/account', { headers: { Authorization: `Bearer ${token}` } });
-  expect(result).toMatchObject({ status: 200, body: { id: 'alice', cost_microdollars: price('read') } });
+  expect(result).toMatchObject({ status: 200, body: { id: 'alice', cost_microdollars: READ } });
   expect(await authenticate(new Request(`${ORIGIN}/api/account`, { headers: { Authorization: `Bearer ${token}` } }), env)).toMatchObject({ account: 'alice', key_id: payload.cid, scopes: ['read'], session: false });
   const fresh = await fakeDbaIssuer(); // same kid, different key: it must not verify here
   const foreign = await fresh.accessToken({ acct: 'dba_alice', grants: grants('read') });
@@ -118,15 +120,15 @@ it('meters reads like API keys and enforces the grant spend cap as a monthly key
   expect(monthlyMicrodollars(0.57)).toBe(570000); expect(monthlyMicrodollars(undefined)).toBe(null);
   const device = await dba.device({ acct: 'dba_alice', grants: [{ actions: ['cronly:read', 'cronly:run'], limits: { spend_usd_per_month: 0.00005 } }] });
   const first = await send(device, 'GET', '/api/account');
-  expect(first).toMatchObject({ status: 200, body: { cost_microdollars: price('read'), balance_microdollars: 1000000 - price('read') } });
-  expect((await send(device, 'GET', '/api/transactions')).body.items[0]).toMatchObject({ kind: 'read', amount_microdollars: -price('read') });
+  expect(first).toMatchObject({ status: 200, body: { cost_microdollars: READ, balance_microdollars: 1000000 - READ } });
   expect((await rpc(env.ACCOUNTS, 'alice', 'dba-link-status')).credentials[0]).toMatchObject({ monthly_spend_microdollars: 50 });
-  // 21 + 21 µ$ spent; a third read would pass 50 µ$ this UTC month.
-  expect(await send(device, 'GET', '/api/account')).toMatchObject({ status: 402, body: { code: 'key_budget_month' } });
+  // 28 µ$ spent; a second read would pass 50 µ$ this UTC month.
+  expect(await send(device, 'GET', '/api/transactions')).toMatchObject({ status: 402, body: { code: 'key_budget_month' } });
+  expect((await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'ledger:' })).items.at(-1)).toMatchObject({ kind: 'read', amount_microdollars: -READ });
   await expect(rpc(env.ACCOUNTS, 'alice', 'reserve', { id: 'run-1', amount: 85, kind: 'run', key_id: device.payload.cid })).rejects.toMatchObject({ status: 402, code: 'key_budget_month' });
   // The cap belongs to that credential; another credential of the same device owner has its own.
   const uncapped = await dba.device({ acct: 'dba_alice', grants: grants('read') });
-  expect(await send(uncapped, 'GET', '/api/account')).toMatchObject({ status: 200, body: { cost_microdollars: price('read') } });
+  expect(await send(uncapped, 'GET', '/api/account')).toMatchObject({ status: 200, body: { cost_microdollars: READ } });
 });
 
 it('serves MCP tool calls to a device credential through its single verified proof', async () => {
@@ -134,7 +136,7 @@ it('serves MCP tool calls to a device credential through its single verified pro
   const result = await send(device, 'POST', '/mcp', { body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'balance', arguments: {} } } });
   expect(result.status).toBe(200);
   expect(result.body.result.isError).toBe(false);
-  expect(JSON.parse(result.body.result.content[0].text)).toMatchObject({ id: 'alice', cost_microdollars: price('read') });
+  expect(JSON.parse(result.body.result.content[0].text)).toMatchObject({ id: 'alice', cost_microdollars: READ });
 });
 
 it('fails closed when devicebasedauth.org cannot be reached', async () => {

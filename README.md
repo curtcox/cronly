@@ -32,7 +32,8 @@ Prices and model: [docs/business/pricing.md](docs/business/pricing.md).
 Besides Clerk sessions and `crk_` API keys, cronly accepts device-bound credentials from
 [devicebasedauth.org](https://devicebasedauth.org) (`Authorization: DBA` + DPoP, or a
 short-lived DBA bearer token) once the account is linked on the Account page; the verifier
-is vendored unmodified in `src/vendor/devicebasedauth/`. Plan and owner steps:
+is vendored unmodified in `src/vendor/devicebasedauth/`. Reference:
+[docs/devicebasedauth.md](docs/devicebasedauth.md); plan and owner steps:
 [todo/dba_integration.md](todo/dba_integration.md) (STATUS S5).
 
 Money is integer micro-dollars. Billable work reserves its maximum first; proposals

@@ -1,6 +1,10 @@
 import { issuerSigner, jwksFor, signCredential, signAccessToken, signStatusList } from '../src/vendor/devicebasedauth/issuer.js';
 import { createProof } from '../src/vendor/devicebasedauth/credential.js';
 import { generateKeyPair, exportPublicJwk, jwkThumbprint, signJws, b64u } from '../src/vendor/devicebasedauth/jose.js';
+import { ReplayCacheDO } from '../src/vendor/devicebasedauth/replay-do.js';
+import { DbaRevocationsDO } from '../src/durable-objects/dba-revocations-do.js';
+import { forgetPushedDbaRevocations } from '../src/auth/dba.js';
+import { namespace } from './storage.js';
 import { setBit } from '../src/vendor/devicebasedauth/status-list.js';
 
 let issuers = 0;
@@ -8,9 +12,11 @@ const id = prefix => `${prefix}${b64u(crypto.getRandomValues(new Uint8Array(12))
 
 /**
  * A fake devicebasedauth.org for tests: a generated P-256 issuer key signs credentials, access
- * tokens, status lists and OIDC ID tokens with the vendored issuer code, and `fetch` serves
- * JWKS, the status list, OIDC discovery and the token endpoint. Each instance has its own issuer
- * URL so module-level verifier caches never mix keys between tests.
+ * tokens, status lists, OIDC ID tokens and webhook events with the vendored issuer code, and
+ * `fetch` serves JWKS, the status list, the cronly.org catalog (`catalog`), OIDC discovery, the
+ * token endpoint and online `/api/v1/authorize` (answer with `online.answer`/`online.status`;
+ * requests land in `online.calls`). Each instance has its own issuer URL so module-level
+ * verifier caches never mix keys between tests.
  */
 export async function fakeDbaIssuer() {
   const issuer = `https://dba-${++issuers}-${crypto.randomUUID().slice(0, 8)}.test`;
@@ -19,7 +25,8 @@ export async function fakeDbaIssuer() {
   const signer = await issuerSigner(issuerKey);
   const statusUri = `${issuer}/v1/lists/1`;
   let statusBytes = new Uint8Array(64); let nextIndex = 0;
-  const codes = new Map(); const calls = [];
+  const codes = new Map(); const calls = []; const catalog = []; const online = { answer: { allow: true }, status: 200, calls: [] };
+  forgetPushedDbaRevocations();
 
   const base = ({ acct, grants, aud = ['cronly.org'], lifetime = 3600 }) => {
     const now = Math.floor(Date.now() / 1000); const cid = id('crd_');
@@ -27,7 +34,11 @@ export async function fakeDbaIssuer() {
   };
 
   return {
-    issuer, calls,
+    issuer, calls, catalog, online,
+    /** Sign a webhook event (spec/events.md at DBA) as the issuer. */
+    signEvent(payload) {
+      return signJws({ typ: 'dba-event+jwt', kid: signer.kid }, { iss: issuer, aud: 'cronly.org', iat: Math.floor(Date.now() / 1000), jti: `evt_${crypto.randomUUID()}`, ...payload }, signer.key);
+    },
     /** A new device key and a credential for it. */
     async device({ acct, grants, aud, lifetime, device = { name: 'Test laptop', kind: 'cli', key_protection: 'software' } }) {
       const keys = await generateKeyPair(false); const publicJwk = await exportPublicJwk(keys.publicKey);
@@ -57,6 +68,8 @@ export async function fakeDbaIssuer() {
       const url = String(input instanceof Request ? input.url : input); calls.push(url);
       if (url === `${issuer}/.well-known/jwks.json`) return Response.json(jwksFor([issuerKey]));
       if (url === statusUri) return new Response(await signStatusList({ uri: statusUri, bytes: statusBytes, issuer }, signer), { headers: { 'Content-Type': 'application/statuslist+jwt' } });
+      if (url === `${issuer}/api/v1/audiences/cronly.org`) return Response.json({ name: 'cronly.org', namespace: 'cronly', catalog });
+      if (url === `${issuer}/api/v1/authorize`) { online.calls.push({ ...JSON.parse(init.body), authorization: init.headers?.Authorization }); return Response.json(online.answer, { status: online.status }); }
       if (url === `${issuer}/.well-known/openid-configuration`) return Response.json({ issuer, authorization_endpoint: `${issuer}/oauth/authorize`, token_endpoint: `${issuer}/oauth/token`, jwks_uri: `${issuer}/.well-known/jwks.json` });
       if (url === `${issuer}/oauth/token`) {
         const form = new URLSearchParams(init.body); const grant = codes.get(form.get('code')); codes.delete(form.get('code'));
@@ -69,4 +82,14 @@ export async function fakeDbaIssuer() {
       return new Response('not found', { status: 404 });
     }
   };
+}
+
+/**
+ * The DBA Durable Objects for a test env: revocations, and the shared replay cache (whose
+ * vendored client calls `stub.fetch(url, init)`, as Workers stubs allow).
+ */
+export function dbaObjects(env) {
+  const replay = namespace(ReplayCacheDO, env); const get = replay.get.bind(replay);
+  replay.get = id => { const object = get(id); return { fetch: (input, init) => object.fetch(input instanceof Request ? input : new Request(input, init)) }; };
+  return { DBA_REVOCATIONS: namespace(DbaRevocationsDO, env), DBA_REPLAY: replay };
 }

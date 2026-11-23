@@ -2331,8 +2331,14 @@
       "post": {
         "operationId": "post__api_keys",
         "summary": "keys",
-        "x-access": "session",
+        "x-access": "account_session",
         "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
           {
             "ClerkSession": []
           }
@@ -2409,8 +2415,14 @@
       "delete": {
         "operationId": "delete__api_keys__id",
         "summary": "keys",
-        "x-access": "session",
+        "x-access": "account_session",
         "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
           {
             "ClerkSession": []
           }
@@ -2534,8 +2546,14 @@
       "delete": {
         "operationId": "delete__api_dba_link",
         "summary": "dba-link-delete",
-        "x-access": "session",
+        "x-access": "account_session",
         "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
           {
             "ClerkSession": []
           }
@@ -2603,8 +2621,14 @@
       "post": {
         "operationId": "post__api_dba_link_start",
         "summary": "dba-link-start",
-        "x-access": "session",
+        "x-access": "account_session",
         "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
           {
             "ClerkSession": []
           }
@@ -2681,8 +2705,14 @@
       "post": {
         "operationId": "post__api_dba_link_finish",
         "summary": "dba-link-finish",
-        "x-access": "session",
+        "x-access": "account_session",
         "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
           {
             "ClerkSession": []
           }
@@ -2749,6 +2779,80 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DbaLinkFinish"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dba/events": {
+      "post": {
+        "operationId": "post__api_dba_events",
+        "summary": "dba-events",
+        "x-access": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
               }
             }
           }

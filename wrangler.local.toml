@@ -78,6 +78,20 @@ class_name = "DbaLinkDO"
 tag = "v3"
 new_sqlite_classes = ["DbaLinkDO"]
 
+# devicebasedauth.org revocation webhook pushes (S5) and the DPoP replay cache shared by every
+# isolate, so a captured proof works once across all of them (vendored ReplayCacheDO).
+[[durable_objects.bindings]]
+name = "DBA_REVOCATIONS"
+class_name = "DbaRevocationsDO"
+
+[[durable_objects.bindings]]
+name = "DBA_REPLAY"
+class_name = "DbaReplayCacheDO"
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["DbaRevocationsDO", "DbaReplayCacheDO"]
+
 [[ratelimits]]
 name = "PUBLIC_LIMITER"
 namespace_id = "1001"
