@@ -9,7 +9,8 @@
  */
 import { PUBLIC, SESSION, ACCOUNT_SESSION, USER_SCOPES, canAccess } from './scopes.js';
 import { DBA_NAMESPACE, dbaVerifier } from './dba.js';
-import { ApiError } from '../utils/errors.js';
+import { ApiError, readText } from '../utils/errors.js';
+import { references } from '../executor/templates.js';
 import { rpc } from '../utils/rpc.js';
 import { price } from '../utils/pricing.js';
 import { JOB_PREFIX } from './job-patterns.js';
@@ -41,31 +42,63 @@ export function isJobList(route, url) {
 /**
  * The resource a request acts on, for grants restricted by `resources`: `job:<name>` for the
  * routes on one job (definition, run, pause/resume, triggers) and for runs filtered to one job;
- * `job:<prefix>*` for a job list or unfiltered runs with `?prefix=`. Null everywhere else
- * (including action-test histories), so resource-scoped grants reach nothing more.
+ * `action:<name>` for the routes on one action (definition, test) and its test history
+ * (`?job=_test:<name>`); `job:<prefix>*` for a job list or unfiltered runs with `?prefix=`. Null
+ * everywhere else, so resource-scoped grants reach nothing more.
  */
 export function dbaResource(route, url) {
   if (isJobList(route, url)) {
     const prefix = url.searchParams.get('prefix');
     return prefix && JOB_PREFIX.test(prefix) ? `job:${prefix}*` : null;
   }
-  const name = route.path.startsWith('/api/jobs/:name') ? route.params?.name : route.handler === 'runs' ? url.searchParams.get('job') : null;
-  return typeof name === 'string' && JOB_NAME.test(name) ? `job:${name}` : null;
+  if (route.path.startsWith('/api/jobs/:name')) return named('job', route.params?.name);
+  if (route.path.startsWith('/api/actions/:name')) return named('action', route.params?.name);
+  return route.handler === 'runs' ? historyResource(url.searchParams.get('job')) : null;
 }
+const named = (type, name) => typeof name === 'string' && JOB_NAME.test(name) ? `${type}:${name}` : null;
+/** A run history's resource: `_test:<action>` is that action's test history, anything else a job's. */
+const historyResource = job => typeof job === 'string' && job.startsWith('_test:') ? named('action', job.slice('_test:'.length)) : named('job', job);
 
 /**
  * Every resource a request acts on; a resource-scoped grant must allow each. A run's details act
- * on the run's job, looked up first; a run that does not exist acts on nothing, so the caller
- * learns no more than for a run outside its grant.
+ * on the run's job (or tested action), looked up first; a run that does not exist acts on
+ * nothing, so the caller learns no more than for a run outside its grant. Saving a job also acts
+ * on the action it names: jobs refer to actions by name, and a grant on `job:pages--*` alone
+ * must not point a job at an account action it was not given (one using secrets, say).
  */
 async function dbaResources(request, env, auth, route) {
   if (route.handler === 'run-detail') {
     let job;
     try { ({ job } = await rpc(env.ACCOUNTS, auth.account, 'run-route', { id: route.params.id })); } catch (error) { if (error.code === 'not_found') return []; throw error; }
-    return typeof job === 'string' && JOB_NAME.test(job) ? [`job:${job}`] : [];
+    const resource = historyResource(job);
+    return resource ? [resource] : [];
   }
   const resource = dbaResource(route, new URL(request.url));
-  return resource ? [resource] : [];
+  if (!resource) return [];
+  if (route.handler === 'definitions' && route.kind === 'jobs' && request.method === 'PUT') {
+    const action = named('action', (await requestJson(request))?.action);
+    // Without a valid action name the job is invalid anyway; nothing is granted for it.
+    return action ? [resource, action] : [];
+  }
+  return [resource];
+}
+/** The JSON body of a request, read from a copy so the handler still reads the original. */
+async function requestJson(request) {
+  try { return JSON.parse(await readText(request.clone())); } catch { return null; }
+}
+/**
+ * Actions saved through a grant limited to resources may not reach account data the grant was
+ * not given: they must be HTTP actions (JavaScript actions receive every account variable and
+ * secret) that use no `{{var.…}}` or `{{secret.…}}` (an app chooses where the request goes).
+ */
+async function assertScopedAction(request, route) {
+  if (!(route.handler === 'definitions' && route.kind === 'actions' && request.method === 'PUT')) return;
+  const value = await requestJson(request);
+  const refused = message => new ApiError(403, 'resource_scoped_action', `Actions saved with a grant limited to resources ${message}`);
+  if (!value || typeof value !== 'object' || !(value.type === undefined || value.type === 'http')) throw refused('must be HTTP actions');
+  let refs;
+  try { refs = references([value.url, value.headers, value.body]); } catch { return; }
+  if (refs.some(ref => ref.type === 'var' || ref.type === 'secret')) throw refused('cannot use variables or secrets');
 }
 const routeScopes = route => (Array.isArray(route.access) ? route.access : [route.access]).filter(scope => USER_SCOPES.includes(scope));
 
@@ -113,7 +146,7 @@ export async function authorizeDba(request, env, auth, route) {
     if (list) auth.job_patterns = resources.map(resource => resource.slice('job:'.length));
   };
   const offline = decisions.find(decision => decision.results.every(result => result.allow));
-  if (offline) { allow(offline.scope); return 0; }
+  if (offline) { await assertScopedAction(request, route); allow(offline.scope); return 0; }
   // A list the prefix alone does not open shows what the grants' own patterns allow offline
   // (narrowed to `?prefix=` by the handler), so `?prefix=pages-` under `job:pages--*` is not refused.
   if (list) {
@@ -128,6 +161,7 @@ export async function authorizeDba(request, env, auth, route) {
   if (onlineScopeFor(auth, route.access)) return authorizeDbaOnline(request, env, auth, route.access);
   const online = decisions.find(decision => decision.results.every(result => result.allow || result.online_required));
   if (!online) return 0;
+  await assertScopedAction(request, route);
   let charged = 0;
   for (const [index, result] of online.results.entries()) {
     if (result.allow) continue;

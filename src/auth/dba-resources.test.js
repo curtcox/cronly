@@ -41,16 +41,19 @@ it('names the job a route acts on, and nothing for other routes', () => {
   expect(resource('PUT', '/api/jobs/nightly-report')).toBe('job:nightly-report');
   expect(resource('DELETE', '/api/jobs/nightly-report/triggers/t1')).toBe('job:nightly-report');
   expect(resource('GET', '/api/runs?job=weekly')).toBe('job:weekly');
-  // Action-test histories, unfiltered runs and other definitions have no job resource.
-  expect(resource('GET', '/api/runs?job=_test:ping')).toBe(null);
+  // Actions, their tests and test histories are `action:` resources.
+  expect(resource('GET', '/api/runs?job=_test:ping')).toBe('action:ping');
+  expect(resource('POST', '/api/actions/ping/test')).toBe('action:ping');
+  expect(resource('PUT', '/api/actions/nightly-report')).toBe('action:nightly-report');
+  // Unfiltered runs and other definitions have none.
   expect(resource('GET', '/api/runs')).toBe(null);
+  expect(resource('PUT', '/api/variables/nightly-report')).toBe(null);
+  expect(resource('PUT', '/api/secrets/nightly-report')).toBe(null);
   // Lists name a prefix only when asked for one in the definition grammar.
   expect(resource('GET', '/api/runs?prefix=nightly-')).toBe('job:nightly-*');
   expect(resource('GET', '/api/jobs?prefix=nightly-')).toBe('job:nightly-*');
   expect(resource('GET', '/api/jobs?prefix=Nightly*')).toBe(null);
   expect(resource('GET', '/api/runs?job=weekly&prefix=nightly-')).toBe('job:weekly');
-  expect(resource('POST', '/api/actions/ping/test')).toBe(null);
-  expect(resource('PUT', '/api/actions/nightly-report')).toBe(null);
   expect(resource('GET', '/api/runs/alice:nightly-report:1')).toBe(null);
 });
 
