@@ -29,24 +29,27 @@ export class JobDO {
         if (!sameRecord(prior, settings)) await this.storage.put('settings', settings);
         await this.publish(settings); await this.arm(); return settings;
       }
-      case 'triggers': return { items: [...(await this.storage.list({ prefix: 'trigger:' })).values()].map(({ id, rate, revoked }) => ({ id, rate_per_minute: rate, revoked })) };
+      case 'triggers': return { items: [...(await this.storage.list({ prefix: 'trigger:' })).values()].map(({ id, rate, revoked, verify }) => ({ id, rate_per_minute: rate, revoked, ...(verify ? { verify } : {}) })) };
       case 'change-trigger': {
         const settings = await this.storage.get('settings'); assert(settings?.job, 'not_found', 'Job not found', 404);
         const prior = await this.storage.get(`trigger:${args.id}`);
         if (args.revoke) assert(prior, 'not_found', 'Trigger not found', 404);
-        else if (!args.dry_run) assert(!prior || prior.rate === args.rate, 'idempotency_conflict', 'Trigger id already used', 409);
+        else if (!args.dry_run) assert(!prior || (prior.rate === args.rate && prior.verify === args.verify), 'idempotency_conflict', 'Trigger id already used', 409);
         assert(prior || (await this.storage.list({ prefix: 'trigger:' })).size < 100, 'trigger_limit', 'Maximum 100 triggers per job');
-        const request_hash = await digest(JSON.stringify({ job: settings.name, id: args.id, revoke: !!args.revoke, ...(!args.revoke ? { rate: args.rate } : {}) }));
+        const request_hash = await digest(JSON.stringify({ job: settings.name, id: args.id, revoke: !!args.revoke, ...(!args.revoke ? { rate: args.rate, ...(args.verify ? { verify: args.verify } : {}) } : {}) }));
         const result = await rpc(this.env.ACCOUNTS, settings.account, 'bill-change', { id: `trigger:${settings.name}:${args.id}:${args.revoke ? 'revoke' : 'create'}`, request_hash, key_id: args.key_id, dry_run: args.dry_run });
         // Revocation must preserve the creation settings: a later create replay
         // returns its original token without restoring access or rewriting state.
-        const trigger = { id: args.id, rate: args.revoke ? prior.rate : args.rate, revoked: args.revoke || prior?.revoked || false };
+        const verify = args.revoke ? prior.verify : args.verify;
+        const trigger = { id: args.id, rate: args.revoke ? prior.rate : args.rate, revoked: args.revoke || prior?.revoked || false, ...(verify ? { verify } : {}) };
         if (!args.dry_run && !sameRecord(prior, trigger)) await this.storage.put(`trigger:${args.id}`, trigger);
         return { ...result, id: args.id };
       }
       case 'hook': {
         const settings = await this.storage.get('settings'); const trigger = await this.storage.get(`trigger:${args.token_id}`);
         assert(settings?.job && trigger && !trigger.revoked, 'invalid_trigger', 'Invalid trigger token', 401);
+        // A GitHub trigger only runs on a verified delivery (src/auth/github-hooks.js).
+        assert((trigger.verify ?? null) === (args.verify ?? null), 'invalid_trigger', 'Invalid trigger token', 401);
         // Validate current definitions and input without consuming a token attempt
         // or replaying a prior run that used the caller's idempotency key.
         if (args.dry_run) return rpc(this.env.ACCOUNTS, settings.account, 'prepare-run', { id: 'preview', name: settings.name, input: args.input, trigger: 'webhook', dry_run: true });

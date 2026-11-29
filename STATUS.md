@@ -95,6 +95,7 @@ Deployment and acceptance steps: [`docs/ops/launch.md`](docs/ops/launch.md).
 |----|------|-------|--------|-------------------|
 | B1 | Anything in master plan §11 that customers ask for | — | ⬜ | Add a row per request. |
 | B2 | Work down the file size ratchet | code | ✅ | Per-type limits enforced by the pre-push hook, unit tests and CI (`scripts/check-file-sizes.mjs`); baseline is empty. |
+| B4 | Vendor integrations with DBA (devicebasedauth.org B12 GH4 §8.2, B17) | code | 🚧 | GitHub-verified triggers: `verify: { github: true }` on a trigger, secret derived from the trigger's identity (nothing stored, shown at creation), `X-Hub-Signature-256` checked, once per `X-GitHub-Delivery`, 1 MiB bodies for these triggers only, flat `input.github_*` summary by id, `ping` answered. **Left**: the `github`/`microsoft`/`google` actions framework and `agent_session`/`ai` actions (DBA VX10/VX11, wave 1–2), and the J6 job credentials they use. |
 
 | B3 | Joined accounts with DBA | code | 🚧 | J1: balance-only `account:read`, compact `/api/dba/summary` without job scans, and read-only service token opt-in (no credential/device row). Normal read + DBA verification price. J8 discovery explicitly advertises deployed service-token support; summary errors also avoid job scans. Production deployment remains gated by CRONLY_DEPLOY_ENABLED. Shared plan: `../device-based-auth/todo/joined_accounts.md`; further composite phases remain. |
 

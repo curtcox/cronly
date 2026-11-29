@@ -1,6 +1,7 @@
 import { signToken, verifyToken, digest } from './crypto.js';
 import { rpc } from '../utils/rpc.js';
-import { assert, readJson } from '../utils/errors.js';
+import { assert, readJson, readText } from '../utils/errors.js';
+import { githubTriggerSecret, githubSignatureValid, githubSummary, GITHUB_HOOK_BYTES } from './github-hooks.js';
 /** Manage signed job-only credentials; revocation state stays with the job. */
 export async function triggers(route, request, env, auth) {
   const name = route.params.name; const config = await rpc(env.ACCOUNTS, auth.account, 'config');
@@ -11,14 +12,33 @@ export async function triggers(route, request, env, auth) {
   const body = request.method === 'DELETE' ? {} : await readJson(request);
   const rate = body.rate_per_minute ?? 10;
   assert(Number.isInteger(rate) && rate >= 1 && rate <= 60, 'invalid_rate', 'Trigger rate must be 1–60 per minute');
-  const result = await rpc(env.JOBS, `${auth.account}:${name}`, 'change-trigger', { id, rate, revoke: request.method === 'DELETE', key_id: auth.key_id, dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
-  const token = request.method === 'DELETE' || new URL(request.url).searchParams.get('dry_run') === '1' ? undefined : await signToken('tk_', { account: auth.account, job: name, id }, env.TOKEN_SIGNING_KEY);
-  return { ...result, token, url: token ? `${env.APP_ORIGIN}/hook/${token}` : undefined };
+  assert(body.verify === undefined || (body.verify && typeof body.verify === 'object' && Object.keys(body.verify).join() === 'github' && body.verify.github === true), 'invalid_verify', 'verify may only be { "github": true }');
+  const verify = body.verify?.github ? 'github' : undefined;
+  const result = await rpc(env.JOBS, `${auth.account}:${name}`, 'change-trigger', { id, rate, ...(verify ? { verify } : {}), revoke: request.method === 'DELETE', key_id: auth.key_id, dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
+  const token = request.method === 'DELETE' || new URL(request.url).searchParams.get('dry_run') === '1' ? undefined : await signToken('tk_', { account: auth.account, job: name, id, ...(verify ? { v: verify } : {}) }, env.TOKEN_SIGNING_KEY);
+  // A GitHub trigger's secret goes in the repository's webhook settings (content type application/json).
+  const secret = token && verify ? await githubTriggerSecret(env, auth.account, name, id) : undefined;
+  return { ...result, token, url: token ? `${env.APP_ORIGIN}/hook/${token}` : undefined, ...(secret ? { github_secret: secret } : {}) };
 }
 /** Authenticate a stateless route before visiting the job or parsing its input. */
 export async function hook(route, request, env) {
   const token = await verifyToken(route.params.token, 'tk_', env.TOKEN_SIGNING_KEY);
   assert(token && typeof token.job === 'string', 'invalid_trigger', 'Invalid trigger token', 401);
+  if (token.v === 'github') return githubHook(token, request, env);
   const input = request.method === 'POST' ? await readJson(request, 8192) : {};
   return rpc(env.JOBS, `${token.account}:${token.job}`, 'hook', { token_id: token.id, id: `${token.account}:${token.job}:webhook:${token.id}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`, input, dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
+}
+/** A GitHub-verified trigger: signature first, then the delivery id as the idempotency key. */
+async function githubHook(token, request, env) {
+  assert(request.method === 'POST', 'invalid_trigger', 'GitHub triggers accept POST only', 405);
+  const body = await readText(request, GITHUB_HOOK_BYTES);
+  const secret = await githubTriggerSecret(env, token.account, token.job, token.id);
+  assert(await githubSignatureValid(secret, body, request.headers.get('X-Hub-Signature-256')), 'invalid_signature', 'X-Hub-Signature-256 does not match this trigger\'s secret', 401);
+  const event = request.headers.get('X-GitHub-Event') || '';
+  const delivery = request.headers.get('X-GitHub-Delivery') || '';
+  assert(/^[A-Za-z0-9-]{1,80}$/.test(delivery) && /^[a-z_]{1,60}$/.test(event), 'invalid_request', 'X-GitHub-Event and X-GitHub-Delivery are required');
+  if (event === 'ping') return { ok: true, ping: true };
+  let payload;
+  try { payload = JSON.parse(body); } catch { assert(false, 'invalid_json', 'Set the webhook\'s content type to application/json'); }
+  return rpc(env.JOBS, `${token.account}:${token.job}`, 'hook', { token_id: token.id, verify: 'github', id: `${token.account}:${token.job}:webhook:${token.id}:gh:${delivery}`, input: Object.fromEntries(Object.entries(githubSummary(event, delivery, payload)).map(([k, v]) => [`github_${k}`, v])), dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
 }
