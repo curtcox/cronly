@@ -24,15 +24,16 @@ service `cronly.org.production` (accounts `TOKEN_SIGNING_KEY`, `SECRETS_MASTER_K
 print them into a chat, terminal log or repository, and never overwrite a master key still in
 use: rotate through `SECRETS_KEYRING`.
 
-`ANTHROPIC_API_KEY` may be absent while `CRONLY_LAUNCH_APPROVED=false`: prose answers
-`503 prose_unavailable` before any hold or provider call. Launch-approved deploys require it.
+`ANTHROPIC_API_KEY` is optional for deposits and deterministic HTTP scheduling: prose answers
+`503 prose_unavailable` before any hold or provider call until it is configured. L9's model
+evaluation and acceptance remain required before offering prose.
 
 ## Repository variables
 
 | Variable | Now | Meaning |
 |----------|-----|---------|
 | `CRONLY_DEPLOY_ENABLED` | `false` | `true` deploys every push to main; otherwise deploy with the manual **Deploy production** workflow |
-| `CRONLY_LAUNCH_APPROVED` | `false` | Opens Checkout; requires complete operator facts, legal approval and Anthropic |
+| `CRONLY_LAUNCH_APPROVED` | `false` | Opens Checkout; requires complete operator facts and legal approval |
 | `CRONLY_JS_LIVE_ACCEPTED` | `false` | Lets accounts other than `JS_ACCEPTANCE_ACCOUNT` run JavaScript |
 | `CRONLY_DO_NAMESPACES` | six IDs | Comma-separated cronly namespace IDs the cost monitor counts (deployed as `COST_SAFETY_DO_NAMESPACES`). Matches all six deployed bindings, including DBA; preflight rejects omitted or foreign namespaces |
 | `CRONLY_COST_SAFETY_HARD_STOP` | unset | Optional CI control of the emergency stop (below) |
@@ -71,11 +72,14 @@ namespaces, provision them during a controlled prelaunch deployment and update
    cron expression in Jobs without saving. Check the signed `user.created` delivery in Clerk and
    record your Clerk user ID as GitHub secret `JS_ACCEPTANCE_ACCOUNT`. None of this needs a
    deposit or API key.
-3. Before any paid run: approve the policies (L13), add Anthropic (L9), and get a first healthy
-   cost-monitor report (below). Then set `CRONLY_LAUNCH_APPROVED=true`, redeploy, make one real
+3. Before any paid run: approve the policies (L13) and get a healthy cost-monitor report
+   (below). Then set `CRONLY_LAUNCH_APPROVED=true`, redeploy, make one real
    $5 deposit and check fulfillment. Sign-up stays invite-only throughout.
 4. Use the same account for the live acceptance below, and a capped API key for the sandbox.
    Record each result in `docs/acceptance/` and update its STATUS row.
+
+HTTP runs do not depend on Anthropic or JavaScript acceptance. Keep prose unconfigured and
+`CRONLY_JS_LIVE_ACCEPTED=false` until their separate acceptance steps are complete.
 
 ## Live acceptance before opening to others
 

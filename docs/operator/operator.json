@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "operator": {
+    "legal_name": "CONCURRENT VIRTUAL ENTERPRISES LLC",
+    "postal_address": "7425 AMHERST UNIVERSITY CITY MO 63130",
+    "governing_jurisdiction": "State of Missouri, United States",
+    "dispute_venue": "State courts in St. Louis County, Missouri, or the United States District Court for the Eastern District of Missouri where federal jurisdiction applies, subject to mandatory consumer rights"
+  },
+  "apps": {
+    "hashbin.org": {
+      "support_email": null,
+      "privacy_email": null
+    },
+    "cronly.org": {
+      "support_email": "support@cronly.org",
+      "privacy_email": "curtcox@gmail.com"
+    }
+  }
+}

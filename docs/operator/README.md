@@ -1,11 +1,16 @@
 # Operator profile snapshot (D7, L13)
 
 `profile.json` is the offline snapshot for cronly's marked legal-page fields. The owner
-approved placeholders until the facts are known: unknown facts and the shared repository's
-location/revision are `null`, and the generated pages show bracketed placeholders. Do not
-substitute example businesses, suggested jurisdictions or guessed mailboxes. Today only
-`support@cronly.org` is filled in ([routing](../ops/support-email.md)); the privacy contact and
-the common operator facts are unknown.
+supplied CONCURRENT VIRTUAL ENTERPRISES LLC, its public postal address and
+`curtcox@gmail.com` as the privacy contact. `support@cronly.org` remains the support
+mailbox ([routing](../ops/support-email.md)). The owner approved Missouri governing law
+and St. Louis County state courts or the Eastern District of Missouri where federal
+jurisdiction applies, subject to mandatory consumer rights. Do not substitute example
+businesses, suggested jurisdictions or guessed mailboxes.
+
+`operator.json` is the interim source in this repository; the snapshot will pin its
+commit. Selection of a permanent shared repository and adoption in hashbin remain
+separate D7 work.
 
 `profile.schema_version` is 1. `profile.operator` contains the common legal name,
 postal address, governing jurisdiction and dispute venue with no per-app overrides.
