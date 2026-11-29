@@ -7,7 +7,7 @@ export const SESSION = 'session';
  * keys) or move the DBA link itself, so revoking the device at DBA ends all it could do.
  */
 export const ACCOUNT_SESSION = 'account_session';
-export const USER_SCOPES = Object.freeze(['read', 'run', 'change', 'prose', 'secrets:write']);
+export const USER_SCOPES = Object.freeze(['account:read', 'read', 'run', 'change', 'prose', 'secrets:write']);
 /** Parse and deduplicate only known scopes, as in hashbin. */
 export function parseScopes(input) {
   if (!Array.isArray(input) || input.some(scope => !USER_SCOPES.includes(scope))) return null;

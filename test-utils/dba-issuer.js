@@ -57,8 +57,8 @@ export async function fakeDbaIssuer() {
       };
     },
     /** A short-lived bearer access token (no device key). */
-    async accessToken({ acct, grants }) {
-      const payload = base({ acct, grants, lifetime: 600 });
+    async accessToken({ acct, grants, service }) {
+      const payload = { ...base({ acct, grants, lifetime: service ? 300 : 600 }), ...(service ? { svc: service, device: { kind: 'service', name: 'devicebasedauth.org joined view' } } : {}) };
       return { token: await signAccessToken(payload, signer), payload };
     },
     revoke(payload) { statusBytes = setBit(statusBytes, payload.status.status_list.idx, 1); },

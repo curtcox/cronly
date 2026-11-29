@@ -46,6 +46,7 @@ export const API_ROUTES = [
   { method: 'PUT', path: '/api/config', access: 'change', handler: 'config-write' },
   ...['GET', 'POST'].map(method => ({ method, path: '/mcp', access: USER_SCOPES, handler: 'mcp' })),
   { method: 'GET', path: '/api/config', access: 'read', handler: 'config-read' },
+  { method: 'GET', path: '/api/dba/summary', access: ['account:read', 'read'], handler: 'dba-summary' },
   { method: 'GET', path: '/api/account', access: 'read', handler: 'account' },
   { method: 'GET', path: '/api/quote', access: PUBLIC, handler: 'quote' },
   { method: 'POST', path: '/api/dev/deposit', access: SESSION, handler: 'dev-deposit' },
@@ -126,6 +127,7 @@ async function handle(route, request, env, auth) {
       }
       return { quote_microdollars: op === 'prose' ? proseQuote('ask') : price(op, action), cost_microdollars: 0 };
     }
+    case 'dba-summary': return rpc(env.ACCOUNTS, auth.account, 'dba-summary');
     case 'account': return rpc(env.ACCOUNTS, auth.account, 'account');
     case 'dev-deposit': {
       assert(env.ENVIRONMENT === 'local', 'not_found', 'Not found', 404);
@@ -174,11 +176,14 @@ const worker = {
         return worker.fetch(auth.dba ? forwardAuth(inner, auth) : inner, env);
       });
       if (auth) await rpc(env.ACCOUNTS, auth.account, 'rate-limit', { id: 'api', limit: 120 });
-      if (auth?.key_id && request.method === 'GET') {
+      if (route.handler === 'dba-summary') {
+        const metered = await rpc(env.ACCOUNTS, auth.account, 'meter-summary', { id: `read:${crypto.randomUUID()}`, key_id: auth.key_id, service: auth.dba?.service === 'joined-view', dba: auth.dba?.verifications || !!auth.dba });
+        cost += metered.cost_microdollars;
+      } else if (auth?.key_id && request.method === 'GET') {
         const metered = await rpc(env.ACCOUNTS, auth.account, 'meter-read', { id: `read:${crypto.randomUUID()}`, key_id: auth.key_id, resource: route.handler === 'runs' ? 'runs' : null, job: new URL(request.url).searchParams.get('job'), prefix: new URL(request.url).searchParams.get('prefix') || undefined, patterns: auth.job_patterns, ...(auth.dba ? { dba: auth.dba.verifications || true } : {}) }); cost += metered.cost_microdollars; auth.read_names = metered.names;
       }
       const data = await handle(route, request, env, auth);
-      const balance = auth ? await rpc(env.ACCOUNTS, auth.account, 'account') : {};
+      const balance = route.handler === 'dba-summary' ? data : auth ? await rpc(env.ACCOUNTS, auth.account, 'account') : {};
       if (route.handler === 'runs' && new URL(request.url).searchParams.get('format') === 'ndjson') return new Response(data.items.map(item => JSON.stringify(item)).join('\n') + '\n', { headers: { 'content-type': 'application/x-ndjson', 'X-Next-Before': String(data.next_before || ''), 'X-Next-Cursor': data.next_cursor || '', 'X-Cost-Microdollars': String(cost), 'X-Balance-Microdollars': String(balance.balance_microdollars) } });
       return Response.json({ balance_microdollars: balance.balance_microdollars, ...data, cost_microdollars: cost + (Number.isSafeInteger(data?.cost_microdollars) ? data.cost_microdollars : 0) }, { headers: path.startsWith('/hook/') ? { 'Access-Control-Allow-Origin': '*' } : {} });
     } catch (error) {

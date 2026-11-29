@@ -72,6 +72,7 @@ export async function dbaAccountOp(tx, args) {
     case 'dba-authenticate': {
       const link = await tx.get('dba-link');
       assert(link?.dba_account === args.dba_account, 'account_not_linked', `Link devicebasedauth.org account ${args.dba_account} to your cronly account first`, 403, { dba_account: args.dba_account });
+      if (args.service === 'joined-view') return {};
       const key = `dba-key:${args.credential_id}`; const prior = await tx.get(key);
       if (!prior) assert((await tx.list({ prefix: 'dba-key:', limit: MAX_CREDENTIALS })).size < MAX_CREDENTIALS, 'dba_credential_limit', `At most ${MAX_CREDENTIALS} devicebasedauth.org credentials per account`, 403);
       // Renewals share the credential id; keep the latest expiry, the presented cap and status

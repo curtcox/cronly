@@ -217,13 +217,15 @@ export async function authenticateDba(request, env) {
     if (decision.allow) { offline.push(scope); rememberRtt(timed, decision); } else if (decision.online_required) online.push(scope);
     else if (timed) { const needed = rttChallengeNeeded(payload.grants, decision.reasons, timed.fresh); if (needed) challenges[scope] = needed; }
   }
+  const service = payload.svc !== undefined;
+  assert(!service || (payload.svc === 'joined-view' && auth.kind === 'access' && payload.exp - payload.iat <= 300 && offline.every(s => s === 'account:read') && !online.length), 'invalid_service', 'Only read-only joined-view service tokens are supported', 403);
   const session = offline.includes('session');
   await rpc(env.ACCOUNTS, account, 'dba-authenticate', {
-    dba_account: payload.acct, credential_id: payload.cid, device_id: payload.sub,
+    ...(service ? { service: payload.svc } : {}), dba_account: payload.acct, credential_id: payload.cid, device_id: payload.sub,
     device_name: typeof payload.device?.name === 'string' ? payload.device.name.slice(0, 64) : null,
     expires_at: payload.exp * 1000, monthly_spend_microdollars: monthlyCap(payload), status: { uri: status.uri, idx: status.idx }
   });
-  const dba = { account: payload.acct, device_id: payload.sub, credential_id: payload.cid, kind: auth.kind, online_scopes: session ? [] : online, ...(timed?.rounds ? { verifications: 1 + timed.rounds } : {}) };
+  const dba = { account: payload.acct, device_id: payload.sub, credential_id: payload.cid, kind: auth.kind, ...(service ? { service: payload.svc } : {}), online_scopes: session ? [] : online, ...(timed?.rounds ? { verifications: 1 + timed.rounds } : {}) };
   // Scopes a timed challenge could still open; the route that needs one answers with it.
   const timedScopes = session ? [] : Object.keys(challenges);
   if (timedScopes.length) {

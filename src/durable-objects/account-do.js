@@ -39,6 +39,22 @@ export class AccountDO {
         }
         const profile = await tx.get('profile'); return { ...profile, needs_registration: !profile.platform_registered };
       }
+      case 'dba-summary': {
+        const profile = await tx.get('profile');
+        const { balance_microdollars, held_microdollars } = await funds(tx);
+        const state = await accountMoney(tx); const day = new Date().toISOString().slice(0, 10);
+        const daily = await accountMetric(tx, day, state); const monthly = await accountMetric(tx, day.slice(0, 7), state);
+        return { site: 'cronly.org', account: profile.id, handle: null, status: profile.frozen ? 'frozen' : 'active', balance_microdollars, held_microdollars,
+          spent_today_microdollars: daily?.spent_microdollars || 0, spent_month_microdollars: monthly?.spent_microdollars || 0,
+          caps: { daily_microdollars: null, monthly_microdollars: null }, refundable: true,
+          links: { dashboard: 'https://cronly.org/app.html', deposit: 'https://cronly.org/app.html#billing' }, as_of: new Date().toISOString() };
+      }
+      case 'meter-summary': {
+        const receipt = await charge(tx, { id: args.id, amount: price('read', {}, { dba: args.dba }), kind: 'read',
+          ...(args.dba ? { dba: args.dba } : {}), ...(args.service ? {} : await keyBudget(tx, args.key_id)) });
+        if (args.service) await tx.put(`audit:${Date.now()}:${args.id}`, { kind: 'account.read', actor: 'devicebasedauth.org joined view', created_at: Date.now() });
+        return { cost_microdollars: receipt.charged };
+      }
       case 'account': {
         const { holds, ...balance } = await funds(tx);
         const state = await accountMoney(tx); const day = new Date().toISOString().slice(0, 10);

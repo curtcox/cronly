@@ -158,3 +158,22 @@ it('runs jobs for a device credential under its monthly cap, holding the run aga
   expect(holds).toHaveLength(1);
   expect(holds[0].id).toContain(`:manual:${device.payload.cid}:`);
 });
+
+
+it('account-only summary excludes jobs, runs and audit; service reads create no device records (DBA B11 J1)', async () => {
+  const device = await dba.device({ acct: 'dba_alice', grants: grants('account:read') });
+  const summary = await send(device, 'GET', '/api/dba/summary');
+  expect(summary.status).toBe(200);
+  expect(summary.body).toMatchObject({ site: 'cronly.org', account: 'alice', status: 'active', held_microdollars: 0 });
+  expect(summary.body).not.toHaveProperty('job_runtime');
+  for (const path of ['/api/account', '/api/jobs', '/api/runs', '/api/audit']) expect((await send(device, 'GET', path)).status).toBe(403);
+  const before = (await rpc(env.ACCOUNTS, 'alice', 'dba-link-status')).credentials.length;
+  const service = await dba.accessToken({ acct: 'dba_alice', grants: grants('account:read'), service: 'joined-view' });
+  const result = await worker.fetch(new Request(`${ORIGIN}/api/dba/summary`, { headers: { Authorization: `Bearer ${service.token}` } }), env);
+  expect(result.status).toBe(200);
+  expect((await result.json()).cost_microdollars).toBe(READ);
+  expect((await rpc(env.ACCOUNTS, 'alice', 'dba-link-status')).credentials).toHaveLength(before);
+  const unlinked = await dba.accessToken({ acct: 'unlinked', grants: grants('account:read'), service: 'joined-view' });
+  const refused = await worker.fetch(new Request(`${ORIGIN}/api/dba/summary`, { headers: { Authorization: `Bearer ${unlinked.token}` } }), env);
+  expect(refused.status).toBe(403); expect((await refused.json()).code).toBe('account_not_linked');
+});
