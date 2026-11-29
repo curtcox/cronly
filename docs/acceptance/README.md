@@ -14,6 +14,7 @@ status; these files hold the detail behind it.
 | [2026-11-22](2026-11-22.md) | S5 devicebasedauth.org: hashbin parity, device sessions, online decisions |
 | [2026-11-23](2026-11-23.md) | S5 resource-scoped grants, network rules, Stage B device sign-in and production deploy; S4 run price 85 → 79 µ$; L14 clerk-js v6 |
 | [2026-11-28](2026-11-28.md) | L3/L8 itemized review and ledger-confirmed Checkout returns; L12/L14 deployment namespace coverage |
+| [2026-11-29](2026-11-29.md) | D7/L13 effective policies; L8/L14 production Clerk sign-in and Checkout launch |
 
 **Adding a record:** append a `## <IDs> <what> — <date>` section to that day's file (create
 `YYYY-MM-DD.md` and add it to the table if it is new). Link evidence under `docs/ops/evidence/`

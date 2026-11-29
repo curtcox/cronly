@@ -33,7 +33,7 @@ evaluation and acceptance remain required before offering prose.
 | Variable | Now | Meaning |
 |----------|-----|---------|
 | `CRONLY_DEPLOY_ENABLED` | `false` | `true` deploys every push to main; otherwise deploy with the manual **Deploy production** workflow |
-| `CRONLY_LAUNCH_APPROVED` | `false` | Opens Checkout; requires complete operator facts and legal approval |
+| `CRONLY_LAUNCH_APPROVED` | `true` | Owner approved opening Checkout and deployment on 2026-11-29; operator facts and effective policies are complete |
 | `CRONLY_JS_LIVE_ACCEPTED` | `false` | Lets accounts other than `JS_ACCEPTANCE_ACCOUNT` run JavaScript |
 | `CRONLY_DO_NAMESPACES` | six IDs | Comma-separated cronly namespace IDs the cost monitor counts (deployed as `COST_SAFETY_DO_NAMESPACES`). Matches all six deployed bindings, including DBA; preflight rejects omitted or foreign namespaces |
 | `CRONLY_COST_SAFETY_HARD_STOP` | unset | Optional CI control of the emergency stop (below) |
@@ -72,8 +72,9 @@ namespaces, provision them during a controlled prelaunch deployment and update
    cron expression in Jobs without saving. Check the signed `user.created` delivery in Clerk and
    record your Clerk user ID as GitHub secret `JS_ACCEPTANCE_ACCOUNT`. None of this needs a
    deposit or API key.
-3. Before any paid run: approve the policies (L13) and get a healthy cost-monitor report
-   (below). Then set `CRONLY_LAUNCH_APPROVED=true`, redeploy, make one real
+3. Before any paid run: confirm the approved effective policies (L13) and get a healthy
+   cost-monitor report (below). With the owner's approval, set
+   `CRONLY_LAUNCH_APPROVED=true`, redeploy, make one real
    $5 deposit and check fulfillment. Sign-up stays invite-only throughout.
 4. Use the same account for the live acceptance below, and a capped API key for the sandbox.
    Record each result in `docs/acceptance/` and update its STATUS row.
@@ -101,10 +102,11 @@ HTTP runs do not depend on Anthropic or JavaScript acceptance. Keep prose unconf
 - **Prose.** `CRONLY_EVAL_CONFIRMED=1 npm run eval:prose` runs the 100-case to-cron eval on both
   models with an Anthropic key from your secret manager. Inspect ambiguous and DST cases,
   accuracy, tokens and spend, then decide D3.
-- **Legal.** Fill the operator snapshot ([procedure](../operator/README.md)), run
-  `npm run legal:generate` and `npm run legal:check`, get Terms and Privacy approved and replace
-  the draft markers with effective dates. Launch-approved deploys also run
-  `node scripts/operator-profile.mjs --require-complete`.
+- **Legal.** Policies are approved and effective November 28, 2026 (L13). Preserve the
+  pinned operator snapshot ([procedure](../operator/README.md)) and run
+  `npm run legal:check` when changing it. Launch-approved deploys also run
+  `node scripts/operator-profile.mjs --require-complete`. Future policy changes need
+  the owner's approval and an updated acceptance record.
 - **Edge protection.** Add Cloudflare billing notifications and WAF/rate-limit rules for
   anonymous, invalid-key and bad-hook traffic (the native `PUBLIC_LIMITER` is already bound).
   Keep request logging off for hook paths and credentials; never log full trigger URLs,
@@ -147,5 +149,5 @@ restarts, so rerunning finishes an interrupted one. Do not defeat the brake to g
 ## Operational limits
 
 Queue redelivery never repeats a claimed external call; uncertain outcomes expire at the held
-maximum, so customers should still make their endpoints idempotent. The legal drafts are not
-effective policies. Keep sign-up invite-only until every L14 acceptance check is recorded.
+maximum, so customers should still make their endpoints idempotent. Keep sign-up
+invite-only until every L14 acceptance check is recorded.
