@@ -3,10 +3,10 @@
 **This file is the single source of truth for project status.** If another document
 disagrees with it, this file wins and the other document is stale.
 
-- **Last audited:** 2026-11-25
-- **Production:** https://cronly.org is live, prelaunch, on release `8ca0a5b` (manual deploy
-  2026-11-23). Public checks and the live Clerk sign-in form pass; nobody has signed in or paid
-  yet. Six SQLite Durable Object namespaces and the `cronly-runs` queue are deployed. Payments
+- **Last audited:** 2026-11-28
+- **Production:** https://cronly.org is live, prelaunch, on release `38d9614` (observed
+  2026-11-28). Public checks and the live Clerk sign-in form pass; signed-in and payment
+  acceptance are not yet recorded. Six SQLite Durable Object namespaces and the `cronly-runs` queue are deployed. Payments
   (`CRONLY_LAUNCH_APPROVED`), automatic deployments (`CRONLY_DEPLOY_ENABLED`) and customer
   JavaScript (`CRONLY_JS_LIVE_ACCEPTED`) are off; prose returns 503 because no Anthropic key is set.
 - **Overall:** all launch code is implemented and tested on main. What remains is owner work:
@@ -72,9 +72,9 @@ Deployment and acceptance steps: [`docs/ops/launch.md`](docs/ops/launch.md).
 | L9 | Prose: free cron explain; Claude to-cron, ask, change proposals + apply; holds and billing; to-cron eval | code/ops | 🟨 | Implemented and tested with a fake provider, including stale-checked proposals with before/after diffs and recovery of lost acknowledgements. Remaining (owner): Anthropic API key, run `npm run eval:prose` on both models, decide D3. §3.5. |
 | L10 | JavaScript actions: sandbox, outbound gateway, CPU/subrequest limits and pricing, editor | code/ops | 🟨 | Worker Loader sandbox, counted gateway, daily activation billing and editor implemented; runtime limits verified live 2026-11-16 ([evidence](docs/ops/evidence/sandbox-runtime-2026-11-16.json)). Remaining: deployed billing/Queue/gateway acceptance (`npm run test:sandbox:live`), then set `CRONLY_JS_LIVE_ACCEPTED`. §2.2, §3.4. |
 | L11 | Agent surface: OpenAPI + drift test, `llms.txt`, agent docs, MCP server, `/api/config`, browser snippet | code | ✅ | §4.4, §4.5. |
-| L12 | Abuse and cost safety: limits, destination rules, rate limits, daily cost reconciliation and brake, invite-only sign-up | code/ops | 🟨 | Caps, destination rules, native ingress limiter, daily analytics reconciliation with a fail-closed brake and CI-managed emergency stop implemented; live analytics schema verified; Clerk is invite-only. Remaining (owner): first healthy monitor report on real usage, Cloudflare WAF/rate-limit rules and billing alerts. §8. |
+| L12 | Abuse and cost safety: limits, destination rules, rate limits, daily cost reconciliation and brake, invite-only sign-up | code/ops | 🟨 | Caps, destination rules, native ingress limiter, daily analytics reconciliation with a fail-closed brake and CI-managed emergency stop implemented; Clerk is invite-only. Healthy, fresh live report verified 2026-11-28 (266 µ$ observed infrastructure cost, brake off; no customer revenue). Deployment preflight checks all namespace coverage; GitHub's stale three-ID variable corrected to six. Remaining (owner): Cloudflare WAF/rate-limit rules and billing alerts; paid traffic acceptance is L14. [Evidence](docs/ops/evidence/cost-safety-2026-11-28.json). §8. |
 | L13 | Terms of Service and Privacy Policy | legal | 🟨 | Service-specific drafts render operator facts from the D7 snapshot; support@cronly.org is in the Terms. Remaining: operator facts, privacy contact, owner/legal approval, effective dates. Checkout stays gated by launch approval. |
-| L14 | Production: DNS and custom domain, live Clerk and Stripe, secrets, end-to-end test with a real deposit, `verify:production` | ops | 🟨 | Done: domain, queue and namespaces deployed; production secrets in GitHub's `production` environment (keys backed up in the owner's Keychain); Clerk production instance invite-only with email and Google; Stripe catalog, restricted key and webhook; Deploy production runs `verify:production` and opens the live sign-in form ([2026-11-17 evidence](docs/ops/evidence/production-prelaunch-2026-11-17.json)). Remaining (owner): invite and sign in, publish the Google OAuth app (External / Testing today), signed webhook deliveries, real $5 deposit, paid HTTP/JS runs, first healthy monitor, L9/L12/L13 items. [Procedure](docs/ops/launch.md#first-single-user-validation). |
+| L14 | Production: DNS and custom domain, live Clerk and Stripe, secrets, end-to-end test with a real deposit, `verify:production` | ops | 🟨 | Done: domain, queue and namespaces deployed; production secrets in GitHub's `production` environment (keys backed up in the owner's Keychain); Clerk production instance invite-only with email and Google; Stripe catalog, restricted key and webhook; Deploy production runs `verify:production` and opens the live sign-in form ([2026-11-17 evidence](docs/ops/evidence/production-prelaunch-2026-11-17.json)); fresh healthy cost report verified 2026-11-28. Remaining (owner): invite and sign in, publish the Google OAuth app (External / Testing today), signed webhook deliveries, real $5 deposit, paid HTTP/JS runs, L9/L12/L13 items. [Procedure](docs/ops/launch.md#first-single-user-validation). |
 
 ## Soon after launch
 

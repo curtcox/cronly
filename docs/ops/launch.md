@@ -34,7 +34,7 @@ use: rotate through `SECRETS_KEYRING`.
 | `CRONLY_DEPLOY_ENABLED` | `false` | `true` deploys every push to main; otherwise deploy with the manual **Deploy production** workflow |
 | `CRONLY_LAUNCH_APPROVED` | `false` | Opens Checkout; requires complete operator facts, legal approval and Anthropic |
 | `CRONLY_JS_LIVE_ACCEPTED` | `false` | Lets accounts other than `JS_ACCEPTANCE_ACCOUNT` run JavaScript |
-| `CRONLY_DO_NAMESPACES` | three IDs | Comma-separated cronly namespace IDs the cost monitor counts (deployed as `COST_SAFETY_DO_NAMESPACES`). Must list all six; the three DBA namespaces are still missing (S5). Never include hashbin's |
+| `CRONLY_DO_NAMESPACES` | six IDs | Comma-separated cronly namespace IDs the cost monitor counts (deployed as `COST_SAFETY_DO_NAMESPACES`). Matches all six deployed bindings, including DBA; preflight rejects omitted or foreign namespaces |
 | `CRONLY_COST_SAFETY_HARD_STOP` | unset | Optional CI control of the emergency stop (below) |
 | `CRONLY_STRIPE_CREDIT_PRODUCT_ID`, `CRONLY_STRIPE_CARD_COST_PRODUCT_ID` | set | Distinct dedicated Stripe products, checked by preflight |
 
@@ -54,6 +54,12 @@ Failures name the path and status without printing credentials or bodies.
 `verify:production:browser` opens the live Clerk email/Google form in a fresh browser without
 signing in; screenshots are kept seven days as artifact `production-signed-out-browser`. It
 proves the form loads, not that sign-in works.
+
+Before changing deployed variables, `scripts/check-deployment-bindings.mjs` compares
+`COST_SAFETY_DO_NAMESPACES` to the actual bindings of Worker `cronly` through the Cloudflare
+API. It refuses missing, duplicate, unbound or foreign namespaces. When a migration adds
+namespaces, provision them during a controlled prelaunch deployment and update
+`CRONLY_DO_NAMESPACES` before the regular workflow. Never copy a namespace list from hashbin.
 
 ## First single-user validation
 

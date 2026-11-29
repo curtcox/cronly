@@ -1,0 +1,16 @@
+{
+  "checked_at": "2026-11-29T03:51:00.776Z",
+  "worker": "cronly-safety-read-817197f2",
+  "read_only": true,
+  "cleaned_up": true,
+  "status": {
+    "checked_at": 1795917609479,
+    "observed_microdollars": 266,
+    "estimated_microdollars": 0,
+    "revenue_microdollars": 0,
+    "projected_loss_microdollars": 7980,
+    "brake": false,
+    "stale": false,
+    "method": "Cloudflare Worker/DO observations with conservative ledger allowance for Queue/sandbox costs"
+  }
+}
