@@ -6,6 +6,7 @@ import { upcomingPage, runsPage, costsPage, filterUpcoming, filterCosts, exportR
 import { dashboard, askPage, accountPage, ask, pageTransactions } from './pages.js';
 import { dbaClick, finishDbaLink } from './dba.js';
 import { savedDevice, enrollDevice, loadSdk, grantsSession } from './device.js';
+import { deposit } from './payments.js';
 
 $('#sign-out').addEventListener('click', signOut);
 async function render() {
@@ -80,10 +81,7 @@ content.addEventListener('submit', async event => {
     if (form.id === 'costs-filter') await filterCosts(form, data);
     if (form.id === 'key-form') await reviewed('/api/keys', 'POST', { name: fields.name, scopes: data.getAll('scopes'), daily_spend_microdollars: fields.daily_spend_microdollars === '' ? null : Number(fields.daily_spend_microdollars) }, async result => { await render(); $('#new-key-result').innerHTML = `<p>Copy your key now:</p><pre>${e(result.token)}</pre>`; });
     if (form.id === 'config-form') await reviewed('/api/config', 'PUT', JSON.parse(fields.config));
-    if (form.id === 'deposit-form') {
-      if (state.deployment.local) await reviewed('/api/dev/deposit', 'POST', { amount_microdollars: Number(fields.amount) * 1000000 });
-      else await reviewed('/api/payments/checkout', 'POST', { credit_cents: Number(fields.amount) * 100 }, result => { location.href = result.url; });
-    }
+    if (form.id === 'deposit-form') await deposit(form, Number(fields.amount));
     if (form.id === 'ask-form') await ask(form, fields);
   } catch (error) { notify(error.message, true); }
 });
