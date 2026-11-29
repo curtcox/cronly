@@ -3,17 +3,24 @@ import { render } from './templates.js';
 import { redact } from './secrets.js';
 import { rpc } from '../utils/rpc.js';
 import { assert } from '../utils/errors.js';
-/** Read a capped stream; include lookahead so truncation cannot expose a secret prefix. */
+/**
+ * Read a capped stream; include lookahead so truncation cannot expose a secret prefix. Returns the
+ * redacted text and whether any of the body was left out (beyond the read cap or `max`).
+ */
 export async function readExcerpt(response, secrets, max = 8192) {
-  if (!response.body) return '';
-  const reader = response.body.getReader(); const decoder = new TextDecoder(); let text = ''; let bytes = 0;
+  if (!response.body) return { text: '', truncated: false };
+  const reader = response.body.getReader(); const decoder = new TextDecoder(); let text = ''; let bytes = 0; let complete = false; let cut = false;
   try {
     while (bytes < 131072) {
-      const { value, done } = await reader.read(); if (done) break;
+      const { value, done } = await reader.read(); if (done) { complete = true; break; }
       const chunk = value.subarray(0, 131072 - bytes); bytes += chunk.length; text += decoder.decode(chunk, { stream: true });
+      if (chunk.length < value.length) { cut = true; break; }
     }
+    // A body of exactly the cap is complete only if the next read ends it.
+    if (!complete && !cut) complete = (await reader.read()).done;
   } finally { await reader.cancel(); }
-  return redact(text + decoder.decode(), secrets).slice(0, max);
+  const redacted = redact(text + decoder.decode(), secrets);
+  return { text: redacted.slice(0, max), truncated: !complete || redacted.length > max };
 }
 /** Every redirect is checked and counted; credentials do not follow cross-origin redirects. */
 export async function guardedFetch(request, env, account, signal, redirects = 0, maxRequests = 6) {
@@ -52,7 +59,10 @@ export async function executeHttp(execution, context, env, secrets) {
   try {
     const { response, subrequests } = await guardedFetch(request, env, context.account.id, controller.signal, action.follow_redirects ? 5 : 0);
     const excerpt = await readExcerpt(response, secrets);
+    const contentType = response.headers.get('content-type');
     return { status: action.success_status.some(([min, max]) => response.status >= min && response.status <= max) ? 'success' : 'failure', http_status: response.status, subrequests, duration_ms: Date.now() - started,
-      request: redact(JSON.stringify({ url, method: action.method, headers, body }), secrets).slice(0, 4096), response_headers: redact(JSON.stringify(Object.fromEntries(response.headers)), secrets).slice(0, 2048), response_excerpt: excerpt };
+      request: redact(JSON.stringify({ url, method: action.method, headers, body }), secrets).slice(0, 4096), response_headers: redact(JSON.stringify(Object.fromEntries(response.headers)), secrets).slice(0, 2048), response_excerpt: excerpt.text,
+      // Kept apart from the bounded headers so a run's result can always state them (services/run-result.js).
+      content_type: contentType === null ? null : redact(contentType, secrets).slice(0, 256), response_truncated: excerpt.truncated };
   } finally { clearTimeout(timeout); }
 }

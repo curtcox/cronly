@@ -2,6 +2,7 @@ import { rpc } from '../utils/rpc.js';
 import { assert } from '../utils/errors.js';
 import { upcoming, projection, filterRuns } from '../services/reporting.js';
 import { JOB_PREFIX, visibleJobs } from '../auth/job-patterns.js';
+import { runResult } from '../services/run-result.js';
 /** Merge per-job histories within account bounds; job names are never trusted as account IDs. */
 export async function retainedRuns(env, account, _config, options = {}) {
   const names = options.names || (options.job ? [options.job] : (await rpc(env.ACCOUNTS, account, 'read-plan')).names);
@@ -49,7 +50,7 @@ export async function reports(route, request, env, auth) {
     case 'run-detail': {
       const location = await rpc(env.ACCOUNTS, auth.account, 'run-route', { id: route.params.id });
       const run = await rpc(env.JOBS, `${auth.account}:${location.job}`, 'run', { id: route.params.id });
-      assert(run.id, 'not_found', 'Run not found', 404); return { run };
+      assert(run.id, 'not_found', 'Run not found', 404); return { run, result: runResult(run) };
     }
   }
 }

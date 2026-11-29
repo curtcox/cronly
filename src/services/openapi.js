@@ -1,5 +1,7 @@
 import { PUBLIC, SESSION, ACCOUNT_SESSION } from '../auth/scopes.js';
 const integerMoney = { type: 'integer', minimum: 0, description: 'Integer micro-dollars (1 USD = 1,000,000).' };
+const short = description => ({ type: ['string', 'null'], maxLength: 256, ...(description ? { description } : {}) });
+const epochMs = { type: ['integer', 'null'], description: 'Milliseconds since the Unix epoch.' };
 const schemas = {
   Error: { type: 'object', required: ['error', 'code'], properties: { error: { type: 'string' }, code: { type: 'string' } } },
   Value: { type: 'object', required: ['value'], properties: { value: { type: 'string', maxLength: 8192 } } },
@@ -7,6 +9,9 @@ const schemas = {
   Action: { type: 'object', properties: { type: { enum: ['http', 'javascript'] }, url: { type: 'string' }, method: { enum: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] }, headers: { type: 'object', additionalProperties: { type: 'string' } }, body: { type: 'string' }, timeout_seconds: { type: 'integer', minimum: 1, maximum: 30 }, follow_redirects: { type: 'boolean' }, source: { type: 'string', maxLength: 262144 }, cpu_ms: { type: 'integer', minimum: 10, maximum: 30000 }, subrequests: { type: 'integer', minimum: 0, maximum: 50 } } },
   Config: { type: 'object', properties: { variables: { type: 'object', additionalProperties: { type: 'string' } }, secrets: { type: 'object', description: 'Metadata only; set secret values with the write-only endpoint.' }, actions: { type: 'object', additionalProperties: { $ref: '#/components/schemas/Action' } }, jobs: { type: 'object', additionalProperties: { $ref: '#/components/schemas/Job' } } } },
   DbaLinkFinish: { type: 'object', required: ['code', 'state'], properties: { code: { type: 'string', maxLength: 2048, description: 'Authorization code from the devicebasedauth.org redirect.' }, state: { type: 'string', maxLength: 256 } }, additionalProperties: false },
+  // GET /api/runs/:id → result (src/services/run-result.js): bounded, so viewers need nothing else.
+  RunResult: { type: 'object', required: ['id', 'job', 'status', 'output'], properties: { id: short(), job: short(), status: { enum: ['queued', 'running', 'success', 'failure', 'expired'] }, trigger: { enum: ['manual', 'schedule', 'webhook'] }, created_at: epochMs, scheduled_at: { type: ['string', 'null'], format: 'date-time' }, finished_at: epochMs, duration_ms: { type: ['integer', 'null'] }, cost_microdollars: { ...integerMoney, type: ['integer', 'null'] }, http_status: { type: ['integer', 'null'] }, error: short(), reason: short(),
+    output: { type: ['object', 'null'], description: 'Null until the action produced something. Untrusted text: render it as text.', properties: { type: { enum: ['http', 'javascript'] }, text: { type: 'string', maxLength: 8192, description: 'Response body (HTTP) or return value (JavaScript), secrets redacted.' }, content_type: short('The HTTP response Content-Type; null for JavaScript.'), truncated: { type: 'boolean', description: 'Some output was left out.' }, console: { type: 'string', maxLength: 8192, description: 'JavaScript console output.' } } } } },
   Response: { type: 'object', properties: { cost_microdollars: integerMoney, balance_microdollars: integerMoney, quote_microdollars: integerMoney } }
 };
 /** Generate the served and checked-in contract from the only dispatch table. */
@@ -30,6 +35,7 @@ export function openapi(routes) {
     if (route.handler === 'quote') for (const name of ['op', 'job', 'resource', 'prefix']) operation.parameters.push({ name, in: 'query', schema: { type: 'string' } });
     // Lists of jobs narrow to a name prefix; grants limited to `job:` resources see only their jobs.
     if (['runs', 'job-list'].includes(route.handler)) operation.parameters.push({ name: 'prefix', in: 'query', schema: { type: 'string', pattern: '^[a-z0-9-]{1,64}$' }, description: 'Only jobs whose names start with this. Ignored by runs when job is set. A devicebasedauth.org grant limited to job resources (job:pages--*) sees only the jobs it allows.' });
+    if (route.handler === 'run-detail') operation.responses[200] = { description: '{ run, result }: result is the bounded RunResult; run is the full stored record and may gain fields.', content: { 'application/json': { schema: { type: 'object', properties: { result: { $ref: '#/components/schemas/RunResult' }, run: { type: 'object' }, cost_microdollars: integerMoney, balance_microdollars: integerMoney } } } } };
     if (route.handler === 'job-list') operation.responses[200] = { description: 'Jobs sorted by name: { items: [{ name, value: Job, runtime: { next_fire, paused, last_outcome } | null }], prefix }.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Response' } } } };
     if (['runs', 'costs', 'upcoming'].includes(route.handler)) for (const name of ['from', 'to', 'job', 'status', 'group', 'limit', 'format', 'before', 'cursor']) operation.parameters.push({ name, in: 'query', schema: { type: 'string' } });
     if (route.handler === 'runs') {

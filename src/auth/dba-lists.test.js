@@ -77,7 +77,7 @@ it('filters unfiltered runs to the granted jobs and meters only those', async ()
 it('opens a run only when its job matches the grant', async () => {
   const ids = await runAll();
   const device = await pages();
-  expect(await send(device, 'GET', `/api/runs/${ids['pages--a']}`)).toMatchObject({ status: 200, body: { run: { id: ids['pages--a'], job: 'pages--a' } } });
+  expect(await send(device, 'GET', `/api/runs/${ids['pages--a']}`)).toMatchObject({ status: 200, body: { run: { id: ids['pages--a'], job: 'pages--a' }, result: { id: ids['pages--a'], job: 'pages--a', status: 'queued', trigger: 'manual', output: null } } });
   for (const name of ['pages-pro--x', 'pages-x', 'other']) expect(await send(device, 'GET', `/api/runs/${ids[name]}`)).toMatchObject({ status: 403, body: { code: 'insufficient_scope' } });
   // A missing run of a granted job is not found; any other missing run looks like one outside the grant.
   expect(await send(device, 'GET', '/api/runs/alice:pages--a:manual:missing')).toMatchObject({ status: 404, body: { code: 'not_found' } });

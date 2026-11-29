@@ -604,11 +604,29 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful result; money is integer micro-dollars.",
+            "description": "{ run, result }: result is the bounded RunResult; run is the full stored record and may gain fields.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Response"
+                  "type": "object",
+                  "properties": {
+                    "result": {
+                      "$ref": "#/components/schemas/RunResult"
+                    },
+                    "run": {
+                      "type": "object"
+                    },
+                    "cost_microdollars": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                    },
+                    "balance_microdollars": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                    }
+                  }
                 }
               }
             }
@@ -4211,6 +4229,139 @@
           }
         },
         "additionalProperties": false
+      },
+      "RunResult": {
+        "type": "object",
+        "required": [
+          "id",
+          "job",
+          "status",
+          "output"
+        ],
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256
+          },
+          "job": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "success",
+              "failure",
+              "expired"
+            ]
+          },
+          "trigger": {
+            "enum": [
+              "manual",
+              "schedule",
+              "webhook"
+            ]
+          },
+          "created_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Milliseconds since the Unix epoch."
+          },
+          "scheduled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Milliseconds since the Unix epoch."
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "cost_microdollars": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Integer micro-dollars (1 USD = 1,000,000)."
+          },
+          "http_status": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256
+          },
+          "output": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Null until the action produced something. Untrusted text: render it as text.",
+            "properties": {
+              "type": {
+                "enum": [
+                  "http",
+                  "javascript"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 8192,
+                "description": "Response body (HTTP) or return value (JavaScript), secrets redacted."
+              },
+              "content_type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 256,
+                "description": "The HTTP response Content-Type; null for JavaScript."
+              },
+              "truncated": {
+                "type": "boolean",
+                "description": "Some output was left out."
+              },
+              "console": {
+                "type": "string",
+                "maxLength": 8192,
+                "description": "JavaScript console output."
+              }
+            }
+          }
+        }
       },
       "Response": {
         "type": "object",
