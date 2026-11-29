@@ -28,13 +28,29 @@ device binding. Any other bearer token is still a Clerk session.
 - **Scopes.** Each `cronly:<scope>` action (`read`, `run`, `change`, `prose`, `secrets:write`)
   its grants allow right now (time windows, places, expiry, confirmation) is a scope it holds,
   checked against `API_ROUTES` exactly like an API key's.
-- **Job resources.** A grant limited by `resources` (`["job:nightly-*"]`, `["job:backup"]`)
-  applies only to routes acting on one job, decided with that job as the resource:
-  `GET`/`PUT`/`DELETE /api/jobs/<name>`, `POST /api/jobs/<name>/run`, `pause`, `resume`,
-  `/api/jobs/<name>/triggers…`, and `GET /api/runs?job=<name>`. Everywhere else (the account,
-  unfiltered runs, actions, action tests, run details, MCP) it grants nothing. Its other
-  constraints still apply; one that needs DBA online is asked with the resource, and only after
-  a free offline grant and an unrestricted online one have had their turn.
+- **Job and action resources.** A grant limited by `resources` (`["job:nightly-*"]`,
+  `["job:pages--*", "action:pages--*"]`) grants nothing at authentication; a route decides it
+  again with what the route acts on as the resource (a trailing `*` matches a prefix):
+  - `job:<name>`: `GET`/`PUT`/`DELETE /api/jobs/<name>`, `POST /api/jobs/<name>/run`, `pause`,
+    `resume`, `/api/jobs/<name>/triggers…`, `GET /api/runs?job=<name>`, and
+    `GET /api/runs/<id>` for a run of that job. `PUT /api/jobs/<name>` also needs
+    `action:<its action>`: jobs name their action (there are no inline actions), so a job grant
+    alone cannot point a job at an account action it was not given.
+  - `action:<name>`: `GET`/`PUT`/`DELETE /api/actions/<name>`, `POST /api/actions/<name>/test`
+    and its history `GET /api/runs?job=_test:<name>`. Actions saved this way must be HTTP actions
+    that use no `{{var.…}}` or `{{secret.…}}` (JavaScript actions receive every secret), else
+    `403 resource_scoped_action`, refused before any online decision is bought.
+  - Lists are filtered, not refused: `GET /api/jobs` and unfiltered `GET /api/runs` show only the
+    jobs the grant allows, and meter only those. With `?prefix=<p>` the list is decided with
+    resource `job:<p>*`; a prefix the grant does not cover shows the granted jobs under it.
+  - `GET /api/quote` decides `job=<name>` (and the jobs counted for `resource=runs`) offline
+    only; `?dry_run=1` works on every route above.
+
+  Everywhere else (the account, configuration, variables, secrets, upcoming, costs, ledger,
+  prose, MCP) it grants nothing. Its other constraints still apply. One that needs DBA online is
+  asked with the resource (one billed decision per resource; lists only with `?prefix=`), and only
+  after a free offline grant and an unrestricted online one have had their turn. Browser apps use
+  these grants per namespace: [`browser-apps.md`](browser-apps.md).
 - **Network rules** (`net.client`, credential vocabulary 2). Address rules match the peer
   address Cloudflare reports (`CF-Connecting-IP`): `cidrs` directly, and `dns` names after
   cronly resolves them over DNS-over-HTTPS (1.1.1.1, cached 30–300 s per isolate; `dnssec: true`
@@ -117,7 +133,12 @@ sign-in).
 API and `/mcp` calls carrying `Authorization: DBA` get `Access-Control-Allow-Origin: *` (no
 cookies; the key cannot be exported from the page that holds it). Preflights on `/api/` and
 `/mcp` that ask to send `DPoP` are allowed from any origin. Clerk sessions, API keys and DBA
-bearer access tokens get no CORS.
+bearer access tokens get no CORS. Responses expose `X-Next-Before`, `X-Next-Cursor`, `X-Cost-Microdollars`,
+`X-Balance-Microdollars`, `DPoP-Nonce` and `WWW-Authenticate`.
+
+Apps that should not hold a credential on their own origin go through the devicebasedauth.org
+frame with a grant limited to their namespace (`job:<ns>--*`, `action:<ns>--*`); see
+[`browser-apps.md`](browser-apps.md) for the routes, quotes, results and errors.
 
 ## Routes
 
@@ -141,7 +162,8 @@ account's own sign-in only.
 | `invalid_auth` | 401 | Revoked, expired or unlinked when a hold or queued retry re-checked it |
 | `account_not_linked` | 403 | The credential's DBA account (`dba_account`) is not linked |
 | `jwks_unavailable`, `status_unavailable`, `catalog_unavailable`, `dba_unavailable` | 503 | DBA could not be reached; nothing was charged for verification |
-| `gate_pending`, `dba_denied`, `online_required` | 403 | See "Grants that need DBA online" |
+| `gate_pending`, `dba_denied`, `online_required`, `online_decision_required` | 403 | See "Grants that need DBA online" |
+| `resource_scoped_action` | 403 | An action saved through a resource-scoped grant uses JavaScript, variables or secrets |
 | `use_dpop_nonce` | 401 | A latency rule needs a timed retry: resend at once with a proof carrying `DPoP-Nonce` |
 
 ## Prices
