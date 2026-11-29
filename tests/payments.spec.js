@@ -62,3 +62,89 @@ test('ignores a late deposit quote after leaving the account page', async ({ pag
   const response = page.waitForResponse('**/api/payments/checkout?dry_run=1'); release(); await response;
   await expect(page.locator('#review')).not.toBeVisible();
 });
+
+test('waits for ledger fulfillment after Stripe and refreshes balance and transactions', async ({ page }) => {
+  await login(page);
+  const user = await page.evaluate(() => sessionStorage.getItem('cronly-local-user'));
+  let checks = 0;
+  await page.route('**/api/payments/checkout/cs_test_paid', async route => {
+    checks++;
+    if (checks === 1) return route.fulfill({ json: { credited: false, credit_microdollars: 0 } });
+    await page.request.post('/api/dev/deposit', { headers: { Authorization: `LocalDev ${user}` }, data: { amount_microdollars: 5000000 } });
+    await route.fulfill({ json: { credited: true, credit_microdollars: 5000000 } });
+  });
+  await page.goto('/app.html?checkout_session=cs_test_paid#account');
+  await expect(page.getByRole('status')).toContainText('Waiting for payment confirmation');
+  await expect(page.getByRole('status')).toContainText('$5.00 credit confirmed');
+  await expect(page.locator('#account-strip')).toContainText('Balance $5.00');
+  await expect(page.locator('#transaction-history')).toContainText('deposit');
+  await expect(page.locator('#transaction-history')).toContainText('$5.00');
+  await expect(page).toHaveURL(/\/app\.html#account$/);
+  expect(checks).toBe(2);
+});
+
+test('a return URL cannot grant credit and a failed status check can be retried', async ({ page }) => {
+  await login(page);
+  let checks = 0;
+  await page.route('**/api/payments/checkout/cs_test_unconfirmed', async route => {
+    checks++;
+    if (checks === 1) return route.fulfill({ status: 503, json: { error: 'Unavailable', code: 'unavailable' } });
+    await route.fulfill({ json: { credited: false, credit_microdollars: 0 } });
+  });
+  await page.goto('/app.html?checkout_session=cs_test_unconfirmed#account');
+  await expect(page.getByRole('status')).toContainText('Unable to check payment confirmation');
+  await expect(page.locator('#account-strip')).toContainText('Balance $0.00');
+  await page.getByRole('button', { name: 'Check payment status' }).click();
+  await expect(page.getByRole('status')).toContainText('Waiting for payment confirmation');
+  await expect(page.getByRole('status')).toContainText('Payment is not confirmed yet', { timeout: 25000 });
+  await expect(page.getByRole('status')).not.toContainText('credit confirmed');
+  await expect(page.getByRole('button', { name: 'Check payment status' })).toBeVisible();
+  expect(checks).toBe(11);
+  await expect(page.locator('#account-strip')).toContainText('Balance $0.00');
+});
+
+test('stops pending payment checks after leaving the account page', async ({ page }) => {
+  await login(page);
+  let release; let checks = 0;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/payments/checkout/cs_test_pending', async route => {
+    checks++; await pending;
+    await route.fulfill({ json: { credited: true, credit_microdollars: 5000000 } });
+  });
+  await page.goto('/app.html?checkout_session=cs_test_pending#account');
+  await expect(page.getByRole('status')).toContainText('Waiting for payment confirmation');
+  await page.getByRole('link', { name: 'Jobs', exact: true }).click();
+  const response = page.waitForResponse('**/api/payments/checkout/cs_test_pending'); release(); await response;
+  await expect(page.getByRole('heading', { name: 'Jobs', exact: true })).toBeVisible();
+  await expect(page.locator('#account-strip')).toContainText('Balance $0.00');
+  expect(new URL(page.url()).searchParams.get('checkout_session')).toBe('cs_test_pending');
+  expect(checks).toBe(1);
+});
+
+test('retains confirmed credit if refreshing the workspace fails', async ({ page }) => {
+  await login(page);
+  let confirmed = false;
+  await page.route('**/api/payments/checkout/cs_test_confirmed', async route => {
+    confirmed = true;
+    await route.fulfill({ json: { credited: true, credit_microdollars: 5000000 } });
+  });
+  await page.route('**/api/transactions', route => confirmed ? route.fulfill({ status: 503, json: { error: 'Unavailable', code: 'unavailable' } }) : route.continue());
+  await page.goto('/app.html?checkout_session=cs_test_confirmed#account');
+  await expect(page.getByRole('status')).toContainText('$5.00 credit confirmed');
+  await expect(page.getByRole('status')).toContainText('Refresh the page to update your balance');
+  await expect(page.getByRole('status')).not.toContainText('Unable to check payment');
+});
+
+test('explains cancelled Checkout and rejects malformed return identifiers', async ({ page }) => {
+  await login(page);
+  await page.goto('/app.html?checkout_cancelled=1#account');
+  await expect(page.getByRole('status')).toContainText('Checkout cancelled');
+  await expect(page).toHaveURL(/\/app\.html#account$/);
+  const requests = [];
+  await page.route('**/api/payments/checkout/**', route => { requests.push(route.request().url()); return route.abort(); });
+  await page.goto('/app.html?checkout_session=%3Cimg%20src=x%3E#account');
+  await expect(page.getByRole('status')).toContainText('Invalid payment return');
+  await expect(page.locator('#account-strip')).toContainText('Balance $0.00');
+  expect(requests).toEqual([]);
+  await expect(page).toHaveURL(/\/app\.html#account$/);
+});

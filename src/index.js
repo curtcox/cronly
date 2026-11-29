@@ -12,7 +12,7 @@ import { consume } from './executor/consumer.js';
 import { rotateSecret } from './executor/rotate-secret.js';
 import { definitions, keys } from './api/definitions.js';
 import { clerkWebhook } from './auth/clerk-webhook.js';
-import { checkout, stripeWebhook } from './api/payments.js';
+import { checkout, checkoutStatus, stripeWebhook } from './api/payments.js';
 import { dbaLink } from './api/dba.js';
 import { dbaEvent } from './api/dba-events.js';
 import { authorizeDba } from './auth/dba-online.js';
@@ -50,6 +50,7 @@ export const API_ROUTES = [
   { method: 'POST', path: '/webhooks/clerk', access: PUBLIC, handler: 'clerk-webhook' },
   { method: 'POST', path: '/webhooks/stripe', access: PUBLIC, handler: 'stripe-webhook' },
   { method: 'POST', path: '/api/payments/checkout', access: SESSION, handler: 'checkout' },
+  { method: 'GET', path: '/api/payments/checkout/:id', access: SESSION, handler: 'checkout-status' },
   { method: 'GET', path: '/api/transactions', access: 'read', handler: 'transactions' },
   { method: 'GET', path: '/api/audit', access: 'read', handler: 'audit' },
   ...['GET', 'POST'].map(method => ({ method, path: '/api/jobs/:name/triggers', access: method === 'GET' ? 'read' : 'change', handler: 'triggers' })),
@@ -101,6 +102,7 @@ async function handle(route, request, env, auth) {
     case 'clerk-webhook': return clerkWebhook(request, env);
     case 'stripe-webhook': return stripeWebhook(request, env);
     case 'checkout': return checkout(request, env, auth, dryRun);
+    case 'checkout-status': return checkoutStatus(env, auth, route.params.id);
     case 'transactions': return rpc(env.ACCOUNTS, auth.account, 'list', { prefix: 'ledger:', reverse: true, cursor: url.searchParams.get('cursor') });
     case 'audit': return rpc(env.ACCOUNTS, auth.account, 'list', { prefix: 'audit:', reverse: true, cursor: url.searchParams.get('cursor') });
     case 'cron-explain': { const body = await readJson(request); return { ...explainCron(body.cron, body.timezone), cost_microdollars: 0 }; }

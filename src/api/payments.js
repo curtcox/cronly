@@ -26,9 +26,14 @@ export async function checkout(request, env, auth, dryRun) {
       { price_data: { currency: 'usd', unit_amount: credit, ...product(products[0], 'cronly prepaid credit') }, quantity: 1 },
       { price_data: { currency: 'usd', unit_amount: total - credit, ...product(products[1], 'Card payment cost (non-refundable)') }, quantity: 1 }
     ],
-    success_url: `${env.APP_ORIGIN}/app.html#account`, cancel_url: `${env.APP_ORIGIN}/app.html#account`
+    success_url: `${env.APP_ORIGIN}/app.html?checkout_session={CHECKOUT_SESSION_ID}#account`, cancel_url: `${env.APP_ORIGIN}/app.html?checkout_cancelled=1#account`
   }, { idempotencyKey: `cronly:${auth.account}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}` });
   return { url: session.url, credit_cents: credit, card_cost_cents: total - credit, total_cents: total, cost_microdollars: 0 };
+}
+/** Read this account's permanent fulfillment receipt; redirects never establish payment. */
+export async function checkoutStatus(env, auth, id) {
+  assert(/^cs_[a-zA-Z0-9_]{1,200}$/.test(id), 'invalid_checkout', 'Invalid Checkout session');
+  return rpc(env.ACCOUNTS, auth.account, 'deposit-status', { id });
 }
 /** Credit only signed paid Checkout events, with payment-level deduplication. */
 export async function stripeWebhook(request, env) {

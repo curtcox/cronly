@@ -71,8 +71,15 @@ no charge or refund has happened. [Evidence](evidence/stripe-catalog-2026-11-17.
 1. Complete legal approval and set `CRONLY_LAUNCH_APPROVED=true` (see
    [launch](launch.md)); keep sign-up invite-only.
 2. Have the owner complete a real $5 credit purchase in the deployed UI. Verify
-   the full $5 credit, one ledger deposit, signed delivery, repeated event
+   the itemized review, pending-to-confirmed return message, full $5 credit,
+   refreshed balance and transaction history, one ledger deposit, signed delivery, repeated event
    deduplication and balance-paused job recovery. Confirm both completed and
    async-success delivery for the same session cannot credit it twice.
 3. Verify the refund procedure with the owner and record deployment SHA and
    sanitized evidence in `docs/acceptance/`. No live charge or refund is claimed here.
+
+Checkout returns do not grant credit. The signed-in browser checks
+`GET /api/payments/checkout/{id}`, which reads only its account's permanent deposit
+receipt. It waits for signed-webhook fulfillment with a bounded number of checks;
+device sessions require an explicit retry rather than repeated billed reads.
+An unconfirmed payment should be investigated before attempting another purchase.

@@ -73,6 +73,27 @@ test('forgets a device session whose credential is gone and shows the sign-in ch
   expect(await page.evaluate(() => localStorage.getItem('cronly-device-session'))).toBeNull();
 });
 
+test('checks a returned payment once per explicit request for a billed device session', async ({ page }) => {
+  const account = `device-payment-${crypto.randomUUID()}`;
+  await page.route('**/vendor/devicebasedauth.js', route => route.fulfill({ contentType: 'text/javascript', body: stub(account) }));
+  let checks = 0;
+  await page.route('**/api/payments/checkout/cs_test_pending', route => {
+    checks++;
+    return route.fulfill({ json: { credited: false, credit_microdollars: 0 } });
+  });
+  await page.goto('/app.html');
+  await page.getByRole('button', { name: 'Sign in with devicebasedauth.org' }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
+  await page.goto('/app.html?checkout_session=cs_test_pending#account');
+  await expect(page.getByRole('status')).toContainText('Payment is not confirmed yet');
+  expect(checks).toBe(1);
+  await page.clock.install(); await page.clock.fastForward(30000);
+  expect(checks).toBe(1);
+  await page.getByRole('button', { name: 'Check payment status' }).click();
+  await expect(page.getByRole('button', { name: 'Check payment status' })).toBeVisible();
+  expect(checks).toBe(2);
+});
+
 test('loads the real vendored SDK from cronly\'s own origin under the workspace CSP', async ({ page }) => {
   await page.goto('/app.html'); await expect(page.locator('#local-login')).toBeVisible();
   const loaded = await page.evaluate(async () => {

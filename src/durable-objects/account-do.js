@@ -45,6 +45,10 @@ export class AccountDO {
         return { ...await tx.get('profile'), ...balance, job_runtime: Object.fromEntries([...(await tx.list({ prefix: 'runtime:' }))].map(([key, value]) => [key.slice('runtime:'.length), value])), spend_by_job: monthly?.by_job || {}, spend_today_by_job: daily?.by_job || {}, spent_today_microdollars: daily?.spent_microdollars || 0, spent_month_microdollars: monthly?.spent_microdollars || 0, holds: holds.map(({ id, amount, expires_at }) => ({ id, amount, expires_at })) };
       }
       case 'reserve': return reserve(tx, { ...args, ...await keyBudget(tx, args.key_id) });
+      case 'deposit-status': {
+        const receipt = await tx.get(`deposit:${args.id}`);
+        return { credited: !!receipt, credit_microdollars: receipt?.amount || 0, credited_at: receipt?.created_at ?? null };
+      }
       case 'gateway-request': {
         const hold = await getHold(tx, args.id);
         assert(hold?.claimed && hold.expires_at > Date.now() && hold.execution?.action?.type === 'javascript', 'invalid_capability', 'Run is not active', 403);

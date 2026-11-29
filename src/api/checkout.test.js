@@ -30,8 +30,8 @@ it('creates card-only one-time Checkout with reusable cronly products and exact 
   expect(body.get('metadata[account]')).toBe('alice');
   expect(body.get('metadata[product]')).toBe('cronly');
   expect(body.get('metadata[credit_cents]')).toBe('1000');
-  expect(body.get('success_url')).toBe('https://cronly.org/app.html#account');
-  expect(body.get('cancel_url')).toBe('https://cronly.org/app.html#account');
+  expect(body.get('success_url')).toBe('https://cronly.org/app.html?checkout_session={CHECKOUT_SESSION_ID}#account');
+  expect(body.get('cancel_url')).toBe('https://cronly.org/app.html?checkout_cancelled=1#account');
   for (const [index, amount, product] of [[0, 1000, env.STRIPE_CREDIT_PRODUCT_ID], [1, grossUp(1000) - 1000, env.STRIPE_CARD_COST_PRODUCT_ID]]) {
     expect(body.get(`line_items[${index}][price_data][product]`)).toBe(product);
     expect(body.get(`line_items[${index}][price_data][unit_amount]`)).toBe(String(amount));
