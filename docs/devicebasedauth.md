@@ -21,7 +21,9 @@ and as a device session. Design, owner steps and open items:
 
 Short-lived DBA access tokens (`dba token --aud cronly.org`) are accepted as
 `Authorization: Bearer <token>` (JWS `typ` `dba-access+jwt`), with the same grants and no
-device binding. Any other bearer token is still a Clerk session.
+device binding. Connector tokens DBA issues AI clients for `https://cronly.org/mcp` (JWS `typ`
+`at+jwt`, `svc: "connector"`, DBA spec/credential.md §6d) are accepted on `/mcp` only; see
+"Connector tokens on /mcp" below. Any other bearer token is still a Clerk session.
 
 ## What a credential may do
 
@@ -140,6 +142,31 @@ Apps that should not hold a credential on their own origin go through the device
 frame with a grant limited to their namespace (`job:<ns>--*`, `action:<ns>--*`); see
 [`browser-apps.md`](browser-apps.md) for the routes, quotes, results and errors.
 
+## Connector tokens on /mcp
+
+AI clients (Claude, ChatGPT, Claude Code) connect to `https://cronly.org/mcp` with
+devicebasedauth.org as their OAuth authorization server (DBA STATUS B17 VX6/AN2; cronly B4). A
+`401` from `/mcp` carries `WWW-Authenticate: Bearer resource_metadata="https://cronly.org/.well-known/oauth-protected-resource/mcp"`;
+that RFC 9728 document (also at `/.well-known/oauth-protected-resource`) names
+`https://devicebasedauth.org` (locally, `DBA_ISSUER`) and lists the scope values DBA accepts for
+cronly: `account:read`, `read`, `run`, `change`, `prose`, `secrets:write`. The owner approves at
+DBA, and the client gets an hour-long connector token (`Bearer`, `typ` `at+jwt`,
+`svc: "connector"`, `aud: ["cronly.org"]`, `cronly:<scope>` grants, no device key), renewed with
+a refresh token.
+
+- Grants become scopes exactly as for device credentials; the DBA account must be linked
+  (`403 account_not_linked` otherwise), and `spend_usd_per_month` is the connector's monthly cap.
+- Every route except `/mcp` refuses it (`403 connector_token_mcp_only`); `cronly:session` is
+  ignored, so it never opens a session. Tool calls run as forwarded API requests under it.
+- Its row under "Credentials used here" is the connector record (`kind: "connector"`,
+  `client_id`, no device); it holds the cap and status entry. Revoking the connection at DBA (or
+  the webhook) refuses it like any credential.
+- Grants that only DBA can decide online open nothing for a connector: DBA's online decisions
+  take device credentials and access tokens only.
+- A job saved through a connector is bound to it (see "Authority for unattended jobs"); its row
+  expires an hour after the client last used it, so such a job stops running unless the client
+  keeps renewing. Adopt it from the workspace to run it on account authority.
+
 ## Routes
 
 | Route | Access | Does |
@@ -148,6 +175,7 @@ frame with a grant limited to their namespace (`job:<ns>--*`, `action:<ns>--*`);
 | `POST /api/dba/link/start` | account session | `{ url }`: send the browser there; DBA returns it to `/auth/dba/callback`. Charged as a change; `?dry_run=1` quotes it |
 | `POST /api/dba/link/finish` | account session | Body `{ code, state }` from the callback. `409 dba_account_linked` if another cronly account holds the DBA account |
 | `DELETE /api/dba/link` | account session | Unlink; that DBA account's credentials stop working here at once |
+| `GET /.well-known/oauth-protected-resource[/mcp]` | public | RFC 9728 metadata for `/mcp` (see "Connector tokens on /mcp") |
 | `POST /api/dba/events` | public (DBA-signed) | DBA's revocation webhook; `204` when applied, `400 invalid_event` otherwise |
 
 "Session" is the account's own sign-in or a device session; "account session" is the
@@ -160,6 +188,7 @@ account's own sign-in only.
 | `proof_required`, `invalid_proof`, `stale_proof`, `key_mismatch`, `replayed_proof` | 401 | Missing, wrong, stale or replayed DPoP proof |
 | `revoked`, `expired`, `wrong_audience`, `invalid_signature` | 401 | The credential itself is not acceptable here |
 | `invalid_auth` | 401 | Revoked, expired or unlinked when a hold or queued retry re-checked it |
+| `connector_token_mcp_only` | 403 | A DBA connector token was sent somewhere other than `/mcp` |
 | `account_not_linked` | 403 | The credential's DBA account (`dba_account`) is not linked |
 | `jwks_unavailable`, `status_unavailable`, `catalog_unavailable`, `dba_unavailable` | 503 | DBA could not be reached; nothing was charged for verification |
 | `gate_pending`, `dba_denied`, `online_required`, `online_decision_required` | 403 | See "Grants that need DBA online" |

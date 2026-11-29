@@ -6,7 +6,7 @@ import { proseQuote } from './services/llm.js';
 import { openapi } from './services/openapi.js';
 import { prose, applyProposal } from './api/prose.js';
 import { putConfig } from './api/config.js';
-import { mcp } from './api/mcp.js';
+import { mcp, protectedResourceMetadata, resourceMetadataUrl } from './api/mcp.js';
 import { reports } from './api/reporting.js';
 import { hook, triggers } from './auth/triggers.js';
 import { runJob, toggleJob, testAction, adoptJob } from './api/jobs.js';
@@ -41,6 +41,8 @@ export const API_ROUTES = [
   { method: 'GET', path: '/api/public/config', access: PUBLIC, handler: 'public-config' },
   { method: 'GET', path: '/.well-known/dba-site.json', access: PUBLIC, handler: 'site-discovery' },
   { method: 'GET', path: '/health', access: PUBLIC, handler: 'health' },
+  // RFC 9728 metadata for /mcp: AI clients get connector tokens from devicebasedauth.org (B4, DBA B17 VX6/AN2).
+  ...['', '/mcp'].map(suffix => ({ method: 'GET', path: `/.well-known/oauth-protected-resource${suffix}`, access: PUBLIC, handler: 'oauth-resource' })),
   ...['upcoming', 'projection', 'costs', 'runs'].map(handler => ({ method: 'GET', path: `/api/${handler}`, access: 'read', handler })),
   { method: 'GET', path: '/api/runs/:id', access: 'read', handler: 'run-detail' },
   { method: 'GET', path: '/api/jobs', access: 'read', handler: 'job-list' },
@@ -172,6 +174,7 @@ const worker = {
         return env.ASSETS.fetch(new Request(assetUrl, request));
       }
       assert(route, 'not_found', 'Not found', 404);
+      if (route.handler === 'oauth-resource') return protectedResourceMetadata(env);
       if (route.handler === 'dba-events') { await dbaEvent(request, env); return new Response(null, { status: 204 }); }
       auth = route.access === PUBLIC ? null : await authenticate(request, env);
       // Resource-scoped grants (job:<name>) and grants only devicebasedauth.org can decide (billed) come next.
@@ -196,7 +199,10 @@ const worker = {
     } catch (error) {
       let balance; if (auth) { try { balance = (await rpc(env.ACCOUNTS, auth.account, path === '/api/dba/summary' ? 'dba-summary' : 'account')).balance_microdollars; } catch { /* Preserve the original failure. */ } }
       error.details = { cost_microdollars: cost, balance_microdollars: balance, ...error.details };
-      const response = errorResponse(error); if (new URL(request.url).pathname.startsWith('/hook/')) response.headers.set('Access-Control-Allow-Origin', '*'); return response; }
+      const response = errorResponse(error); if (new URL(request.url).pathname.startsWith('/hook/')) response.headers.set('Access-Control-Allow-Origin', '*');
+      // AI clients discover devicebasedauth.org (their authorization server) from this (RFC 9728 §5.1).
+      if (response.status === 401 && path === '/mcp' && !response.headers.has('WWW-Authenticate')) response.headers.set('WWW-Authenticate', `Bearer resource_metadata="${resourceMetadataUrl(env)}"${request.headers.get('Authorization') ? ', error="invalid_token"' : ''}`);
+      return response; }
   }
 };
 

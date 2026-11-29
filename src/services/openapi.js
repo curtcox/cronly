@@ -32,6 +32,7 @@ export function openapi(routes) {
       if (route.handler === 'dba-link-finish') schema = { $ref: '#/components/schemas/DbaLinkFinish' };
       operation.requestBody = { content: { 'application/json': { schema } } };
     }
+    if (route.handler === 'oauth-resource') operation.responses[200] = { description: 'RFC 9728 protected-resource metadata for /mcp: authorization_servers names devicebasedauth.org, which issues AI clients connector tokens (Bearer, typ at+jwt) accepted only on /mcp.', content: { 'application/json': { schema: { type: 'object', required: ['resource', 'authorization_servers'] } } } };
     if (route.handler === 'adopt-job') operation.description = 'Explicitly adopt this job to account authority. Clerk/account sessions only; API keys and DBA device sessions cannot adopt. Quoted and billed as one change.';
     if (route.handler === 'quote') for (const name of ['op', 'job', 'resource', 'prefix']) operation.parameters.push({ name, in: 'query', schema: { type: 'string' } });
     // Lists of jobs narrow to a name prefix; grants limited to `job:` resources see only their jobs.

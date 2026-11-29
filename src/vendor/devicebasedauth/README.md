@@ -2,9 +2,12 @@
 
 These files are an unmodified copy of `packages/verify/src/*.js` (tests excluded) from the
 devicebasedauth.org repository (`device-based-auth`), at commit
-`829d033f8ceba1086f35b356749d388b80fe51a0` ("B10 N4: the DNS address source in the verify library").
-hashbin still vendors `60aa3c3`; this refresh adds credential `ver` 2 and the `net` grant
-constraint (`net.js`, `ip.js`), timed DPoP nonces (`rtt.js`) and the DNS address source (`dns.js`).
+`f49baadeba68c20337ccb3ebf6fcf4cffd5d7991` ("B17 VX6: connector records — one per AI client, grants
+per site, at+jwt tokens sites verify offline"). This refresh adds connector tokens
+(`acceptConnectorTokens`, `signConnectorToken`; spec/credential.md §6d) and brings along the files
+the package index now exports: named address lists (`address-lists.js`), JWT helpers (`jwt.js`)
+and the Standard Webhooks verifier (`standard-webhooks.js`). The previous copy was `829d033`
+(credential `ver` 2, the `net` grant constraint, timed DPoP nonces and the DNS address source).
 
 **Do not edit these files here.** devicebasedauth.org requires one evaluator implementation that
 passes every vector in its `spec/vectors/`; a local fix would fork it. Fix the upstream package,
@@ -18,20 +21,23 @@ WebCrypto, `CompressionStream`/`DecompressionStream` and `fetch`.
 
 | File | SHA-256 |
 |------|---------|
-| credential.js | `5f3d8bd0214fa69f5b4f5f8c874645bd30efd100728a68317481430a8d953df7` |
+| address-lists.js | `a5fdd7b8d6bd2b5b19a9ff6bc4505370e5ce119ab91847c42c1081bce240ded6` |
+| credential.js | `72a76df08f20357d7954f86035926a7e2c55581ab534700898c645cd591de9b2` |
 | dns.js | `aa65f416683001401c60211b863dbe5713a61166f7f9632985f668c906be69f5` |
 | events.js | `1bfa7c11f9069ee0b6ffb20f0eaedc987380324c6f1a3c81a70adb0645ab5284` |
 | grants.js | `bd986ce9747f66cdd3142594269e1953f066c5aad412dc83e4914198a7b412e8` |
-| index.js | `03ada43a4a10a69d2b1dca43d0f48b16664b5124ac0457a906853c7427e2cbcd` |
+| index.js | `a250a7eda9615965bfef75cd514b2a50d8006c13de19f5a3291a4ab53aa57238` |
 | ip.js | `4912227a9a7768f1481407dc57c5b4f65f933aac147cc831349385c448218d03` |
-| issuer.js | `65072ae1ffd393577327489a08d4a3453e3f7cd3893f133315c64cb8647140f2` |
-| jose.js | `10ba75e065dcc95b242eb3b6c67ad7873d700f1f4ca4dd55a62f8a23b7e58544` |
-| net.js | `4df088abf50ecd30fa316f5ca6665243d98ef9c527a654172c98ba7541580a82` |
+| issuer.js | `78180287fd923ae0ce1d20244b8471b2c2cb227263aa5975180cbdb82132672e` |
+| jose.js | `ea684eaca177d01e65fb2e5810cfd467025cfc65406a09dfe239102a8ca17816` |
+| jwt.js | `d378536dddc730b4c89bf58d92f1780f431b0b5b6fd98b71de216535c5a04ffa` |
+| net.js | `81e9c6f3348a57aa173316ac85a9bc11cb3c085e0420d15e4c60bbedeb6d201b` |
 | replay-do.js | `5c9d5b9ea7d467e4653bc1ca97736e682233655023e1d0c1f325e936d36ce43c` |
 | rtt.js | `423915025857f5293bb9b2824d3619fe9d57ff51466e408046e4b32b698562d4` |
 | site.js | `591e5fd8b25ab0b8ba7bc51c3e4fc4c818b063e244489b702357efbdec19543c` |
+| standard-webhooks.js | `2c437432d8c55771640153767ba7f2da3e08d4bef724159fd01b108e54081e61` |
 | status-list.js | `85da1479c03641bd4b0159304115057da425f88ae1cac267b5b172d848da34cc` |
-| verifier.js | `36ab97dce4f1aa8116a4bb0e7583d9ded1ad919992604da4af2a34c984364db4` |
+| verifier.js | `9fc700f4544b91c559d952c8099dbfcac77a9ab95075b49d2ae9d8e9ad0823e4` |
 
 To refresh (from a checkout of both repositories side by side):
 

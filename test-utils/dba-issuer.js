@@ -1,4 +1,4 @@
-import { issuerSigner, jwksFor, signCredential, signAccessToken, signStatusList } from '../src/vendor/devicebasedauth/issuer.js';
+import { issuerSigner, jwksFor, signCredential, signAccessToken, signConnectorToken, signStatusList } from '../src/vendor/devicebasedauth/issuer.js';
 import { createProof } from '../src/vendor/devicebasedauth/credential.js';
 import { generateKeyPair, exportPublicJwk, jwkThumbprint, signJws, b64u } from '../src/vendor/devicebasedauth/jose.js';
 import { ReplayCacheDO } from '../src/vendor/devicebasedauth/replay-do.js';
@@ -60,6 +60,11 @@ export async function fakeDbaIssuer() {
     async accessToken({ acct, grants, service }) {
       const payload = { ...base({ acct, grants, lifetime: service ? 300 : 600 }), ...(service ? { svc: service, device: { kind: 'service', name: 'devicebasedauth.org joined view' } } : {}) };
       return { token: await signAccessToken(payload, signer), payload };
+    },
+    /** A connector token (spec/credential.md §6d at DBA): what an AI client holds for cronly's /mcp. */
+    async connectorToken({ acct, grants, aud = ['cronly.org'], client_id = 'https://claude.ai/oauth/mcp-oauth-client-metadata' }) {
+      const payload = { ...base({ acct, grants, aud, lifetime: 3600 }), svc: 'connector', client_id, device: { name: 'Claude (connector)', kind: 'connector' } };
+      return { token: await signConnectorToken(payload, signer), payload };
     },
     revoke(payload) { statusBytes = setBit(statusBytes, payload.status.status_list.idx, 1); },
     /** Simulate the user approving the link at devicebasedauth.org; returns the redirect's code. */

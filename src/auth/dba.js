@@ -1,7 +1,8 @@
 /**
  * devicebasedauth.org ("DBA") credentials: device-bound keys presented as
  * `Authorization: DBA <credential>` + `DPoP: <proof>`, or short-lived access tokens presented as
- * `Authorization: Bearer <token>` (JWS typ `dba-access+jwt`). Ported from hashbin's
+ * `Authorization: Bearer <token>` (JWS typ `dba-access+jwt`), and connector tokens DBA gives AI
+ * clients for cronly's MCP server (`Bearer`, typ `at+jwt`, `svc: "connector"`; only on /mcp). Ported from hashbin's
  * src/auth/dba.js and dba-auth.js; see todo/dba_integration.md and docs/devicebasedauth.md.
  *
  * Verification is offline with the vendored @devicebasedauth/verify: DBA's JWKS, status lists
@@ -66,7 +67,7 @@ export function dbaVerifier(env) {
   const key = `${issuer} ${env.DBA_API_KEY ? 'online' : 'offline'} ${env.DBA_REPLAY ? 'shared' : 'isolate'}`;
   if (!verifiers.has(key)) {
     verifiers.set(key, createVerifier({
-      audience: DBA_AUDIENCE, issuer, catalog: true, fetch: fetcher,
+      audience: DBA_AUDIENCE, issuer, catalog: true, fetch: fetcher, acceptConnectorTokens: true,
       ...(env.DBA_REPLAY ? { replay: durableReplayCache(env.DBA_REPLAY) } : {}),
       ...(env.DBA_API_KEY ? { online: { apiKey: env.DBA_API_KEY } } : {})
     }));
@@ -201,6 +202,10 @@ export async function authenticateDba(request, env) {
   try { auth = await verifier.authenticateRequest(request); } catch { assert(false, 'dba_unavailable', 'Could not verify the devicebasedauth.org credential', 503); }
   assert(auth.ok, auth.code, auth.message || 'Invalid devicebasedauth.org credential', auth.status);
   const { payload, proof, confirmation } = auth; const status = payload.status.status_list;
+  // Connector tokens (spec/credential.md §6d) are bearer tokens an AI client holds for an hour:
+  // cronly takes them on its MCP endpoint only, where every tool call is a scoped API request.
+  const connector = auth.kind === 'connector';
+  assert(!connector || new URL(request.url).pathname === '/mcp', 'connector_token_mcp_only', 'devicebasedauth.org connector tokens are accepted only on /mcp', 403);
   assert(!(await pushedDbaRevocations(env)).has(dbaStatusKey(status)), 'revoked', 'This devicebasedauth.org credential was revoked', 401);
   const notLinked = [`Link devicebasedauth.org account ${payload.acct} to your cronly account first`, 403, { dba_account: payload.acct }];
   // The index names the account; the account's dba-authenticate must confirm it.
@@ -217,15 +222,19 @@ export async function authenticateDba(request, env) {
     if (decision.allow) { offline.push(scope); rememberRtt(timed, decision); } else if (decision.online_required) online.push(scope);
     else if (timed) { const needed = rttChallengeNeeded(payload.grants, decision.reasons, timed.fresh); if (needed) challenges[scope] = needed; }
   }
-  const service = payload.svc !== undefined;
+  const service = payload.svc !== undefined && !connector;
   assert(!service || (payload.svc === 'joined-view' && auth.kind === 'access' && payload.exp - payload.iat <= 300 && offline.every(s => s === 'account:read') && !online.length), 'invalid_service', 'Only read-only joined-view service tokens are supported', 403);
-  const session = offline.includes('session');
+  // DBA never grants a connector cronly:session; should one carry it, it still opens no session.
+  const session = !connector && offline.includes('session');
   await rpc(env.ACCOUNTS, account, 'dba-authenticate', {
-    ...(service ? { service: payload.svc } : {}), dba_account: payload.acct, credential_id: payload.cid, device_id: payload.sub,
+    ...(service ? { service: payload.svc } : {}), ...(connector ? { connector: payload.client_id.slice(0, 512) } : {}),
+    dba_account: payload.acct, credential_id: payload.cid, device_id: connector ? null : payload.sub,
     device_name: typeof payload.device?.name === 'string' ? payload.device.name.slice(0, 64) : null,
     expires_at: payload.exp * 1000, monthly_spend_microdollars: monthlyCap(payload), status: { uri: status.uri, idx: status.idx }
   });
-  const dba = { account: payload.acct, device_id: payload.sub, credential_id: payload.cid, kind: auth.kind, ...(service ? { service: payload.svc } : {}), online_scopes: session ? [] : online, ...(timed?.rounds ? { verifications: 1 + timed.rounds } : {}) };
+  // DBA decides online only for device credentials and access tokens (its /api/v1/authorize takes
+  // typ "any", which never includes connector tokens), so a connector's online-only grants open nothing.
+  const dba = { account: payload.acct, device_id: connector ? null : payload.sub, credential_id: payload.cid, kind: auth.kind, ...(service ? { service: payload.svc } : {}), ...(connector ? { client_id: payload.client_id } : {}), online_scopes: session || connector ? [] : online, ...(timed?.rounds ? { verifications: 1 + timed.rounds } : {}) };
   // Scopes a timed challenge could still open; the route that needs one answers with it.
   const timedScopes = session ? [] : Object.keys(challenges);
   if (timedScopes.length) {

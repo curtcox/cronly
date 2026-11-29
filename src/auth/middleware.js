@@ -16,7 +16,8 @@ export function forwardAuth(request, auth) { forwarded.set(request, { ...auth, .
 export async function authenticate(request, env) {
   if (forwarded.has(request)) return forwarded.get(request);
   const header = request.headers.get('Authorization') || '';
-  // DBA first: a Bearer token is Clerk's unless its JWS header says dba-access+jwt. Schemes are
+  // DBA first: a Bearer token is Clerk's unless its JWS header says dba-access+jwt (or at+jwt with
+  // svc "connector", an AI client's token for /mcp). Schemes are
   // case-insensitive (RFC 9110), as in the vendored verifier.
   if (/^(dba|bearer) /i.test(header)) { const dba = await authenticateDba(request, env); if (dba) return dba; }
   if (header.startsWith('LocalDev ')) {

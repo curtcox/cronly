@@ -2,6 +2,7 @@
   "format": "dba-tools/1",
   "site": "cronly.org",
   "mcp_url": "https://cronly.org/mcp",
+  "resource_metadata_url": "https://cronly.org/.well-known/oauth-protected-resource/mcp",
   "tools": [
     {
       "name": "list_jobs",

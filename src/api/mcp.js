@@ -1,4 +1,6 @@
 import { assert, readJson } from '../utils/errors.js';
+import { USER_SCOPES } from '../auth/scopes.js';
+import { dbaIssuer } from '../auth/dba.js';
 const object = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const string = { type: 'string' };
 // Annotation hints, all four explicit (devicebasedauth.org STATUS B17 VX8): AI clients ask the user
@@ -17,9 +19,23 @@ export const MCP_TOOLS = [
   { name: 'run_job', title: 'Run job', annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }, thirdParty: ['output.text'], scope: 'run', description: 'Start a job with prepaid credit and its budgets.', inputSchema: object({ name: string }, ['name']), path: '/api/jobs/:name/run', method: 'POST' },
   { name: 'balance', title: 'Balance', annotations: read, thirdParty: [], scope: 'read', description: 'Read prepaid balance and holds.', inputSchema: object(), path: '/api/account' }
 ];
+/** Where /mcp's RFC 9728 metadata lives; a 401 on /mcp points AI clients here. */
+export const resourceMetadataUrl = env => `${env.APP_ORIGIN}/.well-known/oauth-protected-resource/mcp`;
+/**
+ * RFC 9728 protected-resource metadata for /mcp (devicebasedauth.org STATUS B17 VX6/AN2): AI
+ * clients (Claude, ChatGPT, Claude Code) get their bearer token from devicebasedauth.org, which
+ * issues a connector token for cronly.org (spec/credential.md §6d). Scope values are cronly's
+ * catalog actions at DBA without the `cronly:` prefix; `session` is never granted to a connector.
+ */
+export function protectedResourceMetadata(env) {
+  return new Response(JSON.stringify({
+    resource: `${env.APP_ORIGIN}/mcp`, authorization_servers: [dbaIssuer(env)].filter(Boolean), scopes_supported: USER_SCOPES,
+    bearer_methods_supported: ['header'], resource_name: 'cronly MCP server', resource_documentation: `${env.APP_ORIGIN}/docs/agents.html`
+  }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*' } });
+}
 /** Stateless Streamable HTTP MCP; each tool reuses the ordinary scoped API. */
 export async function mcp(request, env, auth, invoke) {
-  assert(!auth.session, 'api_key_required', 'MCP requires an API key', 403);
+  assert(!auth.session, 'api_key_required', 'MCP requires an API key, a devicebasedauth.org credential or connector token', 403);
   const origin = request.headers.get('Origin'); assert(!origin || origin === env.APP_ORIGIN, 'invalid_origin', 'Origin is not allowed', 403);
   if (request.method === 'GET') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
   const message = await readJson(request, 32768);
@@ -48,11 +64,13 @@ export async function mcp(request, env, auth, invoke) {
 
 /**
  * cronly's MCP tool catalog (dba-tools/1, devicebasedauth.org STATUS B17 VX8), copied into
- * devicebasedauth.org's spec/tools/ for the gateway and plugins. Scopes are cronly's own API scopes.
+ * devicebasedauth.org's spec/tools/ for the gateway and plugins. Scopes are cronly's own API scopes,
+ * which are also the scope values an AI client asks devicebasedauth.org for (its connector token
+ * then grants `cronly:<scope>`); resource_metadata_url is /mcp's RFC 9728 document (B17 VX6/AN2).
  */
 export function toolCatalog() {
   return {
-    format: 'dba-tools/1', site: 'cronly.org', mcp_url: 'https://cronly.org/mcp',
+    format: 'dba-tools/1', site: 'cronly.org', mcp_url: 'https://cronly.org/mcp', resource_metadata_url: 'https://cronly.org/.well-known/oauth-protected-resource/mcp',
     tools: MCP_TOOLS.map(t => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations, securitySchemes: [{ type: 'oauth2', ...(t.scope ? { scopes: [t.scope] } : {}) }], third_party_content: t.thirdParty })),
     removed: []
   };
