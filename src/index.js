@@ -15,7 +15,8 @@ import { clerkWebhook } from './auth/clerk-webhook.js';
 import { checkout, checkoutStatus, stripeWebhook } from './api/payments.js';
 import { dbaLink } from './api/dba.js';
 import { dbaEvent } from './api/dba-events.js';
-import { authorizeDba } from './auth/dba-online.js';
+import { authorizeDba, quoteView } from './auth/dba-online.js';
+import { visibleJobs } from './auth/job-patterns.js';
 import { dbaIssuer } from './auth/dba.js';
 import { dbaPreflight, withDbaCors } from './auth/dba-cors.js';
 import { explainCron } from './services/cron.js';
@@ -39,6 +40,7 @@ export const API_ROUTES = [
   { method: 'GET', path: '/health', access: PUBLIC, handler: 'health' },
   ...['upcoming', 'projection', 'costs', 'runs'].map(handler => ({ method: 'GET', path: `/api/${handler}`, access: 'read', handler })),
   { method: 'GET', path: '/api/runs/:id', access: 'read', handler: 'run-detail' },
+  { method: 'GET', path: '/api/jobs', access: 'read', handler: 'job-list' },
   { method: 'POST', path: '/api/prose/:mode', access: 'prose', handler: 'prose' },
   { method: 'POST', path: '/api/changes/:id/apply', access: 'change', handler: 'apply-proposal' },
   { method: 'PUT', path: '/api/config', access: 'change', handler: 'config-write' },
@@ -89,7 +91,7 @@ async function handle(route, request, env, auth) {
     case 'prose': return prose(route, request, env, auth);
     case 'apply-proposal': return applyProposal(route, request, env, auth);
     case 'config-write': return putConfig(request, env, auth);
-    case 'config-read': case 'upcoming': case 'projection': case 'costs': case 'runs': case 'run-detail': return reports(route, request, env, auth);
+    case 'config-read': case 'upcoming': case 'projection': case 'costs': case 'runs': case 'run-detail': case 'job-list': return reports(route, request, env, auth);
     case 'hook': return hook(route, request, env);
     case 'triggers': return triggers(route, request, env, auth);
     case 'pause-job': case 'resume-job': return toggleJob(route, request, env, auth);
@@ -112,10 +114,15 @@ async function handle(route, request, env, auth) {
     case 'quote': {
       const op = url.searchParams.get('op'); assert(['run', 'hook', 'change', 'read', 'prose'].includes(op), 'invalid_operation', 'Unknown operation');
       let action = {};
-      if (op === 'read' && url.searchParams.get('resource') === 'runs') { const caller = await authenticate(request, env); assert(canAccess(caller, 'read'), 'insufficient_scope', 'read scope required', 403); action.job_count = url.searchParams.has('job') ? 1 : (await rpc(env.ACCOUNTS, caller.account, 'read-plan')).names.length; }
-      if (url.searchParams.has('job') && ['run', 'hook'].includes(op)) {
-        const caller = await authenticate(request, env); assert(canAccess(caller, ['read', 'run']), 'insufficient_scope', 'read scope required', 403);
-        const config = await rpc(env.ACCOUNTS, caller.account, 'config'); const name = url.searchParams.get('job'); assert(Object.hasOwn(config.jobs, name), 'not_found', 'Job not found', 404); action = config.actions[config.jobs[name].action];
+      // Callers limited to job resources (devicebasedauth.org) quote only the jobs they may see.
+      const job = url.searchParams.get('job');
+      if (op === 'read' && url.searchParams.get('resource') === 'runs') {
+        const caller = await authenticate(request, env); const view = quoteView(caller, ['read'], { job, prefix: url.searchParams.get('prefix') || undefined });
+        action.job_count = job ? 1 : visibleJobs((await rpc(env.ACCOUNTS, caller.account, 'read-plan')).names, view).length;
+      }
+      if (job && ['run', 'hook'].includes(op)) {
+        const caller = await authenticate(request, env); quoteView(caller, ['read', 'run'], { job });
+        const config = await rpc(env.ACCOUNTS, caller.account, 'config'); assert(Object.hasOwn(config.jobs, job), 'not_found', 'Job not found', 404); action = config.actions[config.jobs[job].action];
       }
       return { quote_microdollars: op === 'prose' ? proseQuote('ask') : price(op, action), cost_microdollars: 0 };
     }
@@ -168,7 +175,7 @@ const worker = {
       });
       if (auth) await rpc(env.ACCOUNTS, auth.account, 'rate-limit', { id: 'api', limit: 120 });
       if (auth?.key_id && request.method === 'GET') {
-        const metered = await rpc(env.ACCOUNTS, auth.account, 'meter-read', { id: `read:${crypto.randomUUID()}`, key_id: auth.key_id, resource: route.handler === 'runs' ? 'runs' : null, job: new URL(request.url).searchParams.get('job'), ...(auth.dba ? { dba: auth.dba.verifications || true } : {}) }); cost += metered.cost_microdollars; auth.read_names = metered.names;
+        const metered = await rpc(env.ACCOUNTS, auth.account, 'meter-read', { id: `read:${crypto.randomUUID()}`, key_id: auth.key_id, resource: route.handler === 'runs' ? 'runs' : null, job: new URL(request.url).searchParams.get('job'), prefix: new URL(request.url).searchParams.get('prefix') || undefined, patterns: auth.job_patterns, ...(auth.dba ? { dba: auth.dba.verifications || true } : {}) }); cost += metered.cost_microdollars; auth.read_names = metered.names;
       }
       const data = await handle(route, request, env, auth);
       const balance = auth ? await rpc(env.ACCOUNTS, auth.account, 'account') : {};

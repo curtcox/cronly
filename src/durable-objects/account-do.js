@@ -12,6 +12,7 @@ import { accountMoney, accountMetric } from './account-money.js';
 import { listLedger } from './ledger-history.js';
 import { getHold, listHolds, putHold } from './hold-storage.js';
 import { runActivity } from './run-activity.js';
+import { visibleJobs } from '../auth/job-patterns.js';
 import { dbaAccountOp } from './dba-account.js';
 
 /** Account definitions and money share one transactional, SQLite-backed object. */
@@ -148,7 +149,8 @@ export class AccountDO {
       case 'read-plan': return { names: (await runActivity(tx)).map(([name]) => name) };
       case 'run-route': { const hold = await getHold(tx, args.id) || await tx.get(`receipt:${args.id}`); if (hold?.job) return { job: hold.job }; const profile = await tx.get('profile'); const prefix = `${profile.id}:`; assert(args.id.startsWith(prefix), 'not_found', 'Run not found', 404); const parts = args.id.slice(prefix.length).split(':'); const name = parts[0] === '_test' ? parts.slice(0, 2).join(':') : parts[0]; assert(await tx.get(`job-index:${name}`), 'not_found', 'Run not found', 404); return { job: name }; }
       case 'meter-read': {
-        const names = args.resource === 'runs' ? (args.job ? [args.job] : (await runActivity(tx)).map(([name]) => name)) : [];
+        // Unfiltered runs read only the jobs a `?prefix=` and a resource-scoped grant let the caller see.
+        const names = args.resource === 'runs' ? (args.job ? [args.job] : visibleJobs((await runActivity(tx)).map(([name]) => name), { prefix: args.prefix, patterns: args.patterns })) : [];
         const receipt = await charge(tx, { id: args.id, amount: price('read', { job_count: names.length }, { dba: args.dba }), read_job_count: names.length, kind: 'read', ...(dbaVerifications(args.dba) ? { dba: args.dba } : {}), ...await keyBudget(tx, args.key_id) });
         return { cost_microdollars: receipt.charged, names };
       }

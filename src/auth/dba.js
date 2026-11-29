@@ -234,6 +234,9 @@ export async function authenticateDba(request, env) {
   // A route acting on one job decides them again with its resource (src/auth/dba-online.js).
   // Non-enumerable, so forwarded MCP identities and serialized copies drop it and fail closed.
   if (!session) Object.defineProperty(dba, 'decide', { value: (scope, resource) => verifier.decide(payload, { action: `${DBA_NAMESPACE}:${scope}`, resource, location }, context) });
+  // The resource patterns cronly's grants name; lists decide each as a resource to learn which
+  // of their items a resource-scoped grant may see (src/auth/dba-online.js).
+  if (!session) Object.defineProperty(dba, 'patterns', { value: [...new Set(ourGrants(payload).flatMap(g => Array.isArray(g.resources) ? g.resources : []))] });
   return {
     account, key_id: payload.cid, scopes: session ? [...USER_SCOPES] : offline.filter(scope => scope !== 'session'),
     session, ...(session ? { device_session: true } : {}), dba

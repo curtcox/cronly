@@ -463,6 +463,15 @@
         ],
         "parameters": [
           {
+            "name": "prefix",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,64}$"
+            },
+            "description": "Only jobs whose names start with this. Ignored by runs when job is set. A devicebasedauth.org grant limited to job resources (job:pages--*) sees only the jobs it allows."
+          },
+          {
             "name": "from",
             "in": "query",
             "schema": {
@@ -596,6 +605,72 @@
         "responses": {
           "200": {
             "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/jobs": {
+      "get": {
+        "operationId": "get__api_jobs",
+        "summary": "job-list",
+        "x-access": "read",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "prefix",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{1,64}$"
+            },
+            "description": "Only jobs whose names start with this. Ignored by runs when job is set. A devicebasedauth.org grant limited to job resources (job:pages--*) sees only the jobs it allows."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Jobs sorted by name: { items: [{ name, value: Job, runtime: { next_fire, paused, last_outcome } | null }], prefix }.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1033,6 +1108,13 @@
           },
           {
             "name": "resource",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "prefix",
             "in": "query",
             "schema": {
               "type": "string"

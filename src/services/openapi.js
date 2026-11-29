@@ -27,7 +27,10 @@ export function openapi(routes) {
       if (route.handler === 'dba-link-finish') schema = { $ref: '#/components/schemas/DbaLinkFinish' };
       operation.requestBody = { content: { 'application/json': { schema } } };
     }
-    if (route.handler === 'quote') for (const name of ['op', 'job', 'resource']) operation.parameters.push({ name, in: 'query', schema: { type: 'string' } });
+    if (route.handler === 'quote') for (const name of ['op', 'job', 'resource', 'prefix']) operation.parameters.push({ name, in: 'query', schema: { type: 'string' } });
+    // Lists of jobs narrow to a name prefix; grants limited to `job:` resources see only their jobs.
+    if (['runs', 'job-list'].includes(route.handler)) operation.parameters.push({ name: 'prefix', in: 'query', schema: { type: 'string', pattern: '^[a-z0-9-]{1,64}$' }, description: 'Only jobs whose names start with this. Ignored by runs when job is set. A devicebasedauth.org grant limited to job resources (job:pages--*) sees only the jobs it allows.' });
+    if (route.handler === 'job-list') operation.responses[200] = { description: 'Jobs sorted by name: { items: [{ name, value: Job, runtime: { next_fire, paused, last_outcome } | null }], prefix }.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Response' } } } };
     if (['runs', 'costs', 'upcoming'].includes(route.handler)) for (const name of ['from', 'to', 'job', 'status', 'group', 'limit', 'format', 'before', 'cursor']) operation.parameters.push({ name, in: 'query', schema: { type: 'string' } });
     if (route.handler === 'runs') {
       operation.parameters.find(parameter => parameter.name === 'cursor').description = 'With job set, pass next_cursor to fetch older runs without skipping equal timestamps. Keep the same filters. NDJSON returns X-Next-Cursor.';

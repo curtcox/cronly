@@ -12,6 +12,7 @@ import { DBA_NAMESPACE, dbaVerifier } from './dba.js';
 import { ApiError } from '../utils/errors.js';
 import { rpc } from '../utils/rpc.js';
 import { price } from '../utils/pricing.js';
+import { JOB_PREFIX } from './job-patterns.js';
 
 /** The scope a route needs that this credential could get only online, or null. */
 export function onlineScopeFor(auth, access) {
@@ -33,38 +34,107 @@ function neededScope(auth, access, online) {
 }
 
 const JOB_NAME = /^[a-z0-9-]{1,64}$/;
+/** List routes whose items are jobs: a resource-scoped grant gets them filtered, not refused. */
+export function isJobList(route, url) {
+  return route.handler === 'job-list' || (route.handler === 'runs' && !url.searchParams.get('job'));
+}
 /**
  * The resource a request acts on, for grants restricted by `resources`: `job:<name>` for the
- * routes on one job (definition, run, pause/resume, triggers) and for runs filtered to one job.
- * Null everywhere else (including action-test histories), so resource-scoped grants reach nothing more.
+ * routes on one job (definition, run, pause/resume, triggers) and for runs filtered to one job;
+ * `job:<prefix>*` for a job list or unfiltered runs with `?prefix=`. Null everywhere else
+ * (including action-test histories), so resource-scoped grants reach nothing more.
  */
 export function dbaResource(route, url) {
+  if (isJobList(route, url)) {
+    const prefix = url.searchParams.get('prefix');
+    return prefix && JOB_PREFIX.test(prefix) ? `job:${prefix}*` : null;
+  }
   const name = route.path.startsWith('/api/jobs/:name') ? route.params?.name : route.handler === 'runs' ? url.searchParams.get('job') : null;
   return typeof name === 'string' && JOB_NAME.test(name) ? `job:${name}` : null;
 }
 
 /**
+ * Every resource a request acts on; a resource-scoped grant must allow each. A run's details act
+ * on the run's job, looked up first; a run that does not exist acts on nothing, so the caller
+ * learns no more than for a run outside its grant.
+ */
+async function dbaResources(request, env, auth, route) {
+  if (route.handler === 'run-detail') {
+    let job;
+    try { ({ job } = await rpc(env.ACCOUNTS, auth.account, 'run-route', { id: route.params.id })); } catch (error) { if (error.code === 'not_found') return []; throw error; }
+    return typeof job === 'string' && JOB_NAME.test(job) ? [`job:${job}`] : [];
+  }
+  const resource = dbaResource(route, new URL(request.url));
+  return resource ? [resource] : [];
+}
+const routeScopes = route => (Array.isArray(route.access) ? route.access : [route.access]).filter(scope => USER_SCOPES.includes(scope));
+
+/**
+ * The job name patterns (`pages--*`) a credential's resource-scoped grants allow for `scope`
+ * offline: each `job:` pattern its grants name, decided as a resource with the grant's other
+ * constraints. Empty when none applies.
+ */
+export function dbaJobPatterns(auth, scope) {
+  if (!auth?.dba?.decide || !auth.dba.patterns) return [];
+  return auth.dba.patterns.filter(pattern => pattern.startsWith('job:') && auth.dba.decide(scope, pattern).allow).map(pattern => pattern.slice('job:'.length));
+}
+
+/**
+ * What a caller may see for a quote, decided offline only (quotes are free, so they never buy a
+ * DBA decision): `{ patterns: null }` for every job, or the job patterns a resource-scoped grant
+ * allows. With `job`, that job must be allowed. Throws 403 `insufficient_scope` otherwise.
+ */
+export function quoteView(auth, scopes, { job, prefix } = {}) {
+  if (canAccess(auth, scopes)) return { prefix, patterns: null };
+  const allows = resource => scopes.some(scope => auth?.dba?.decide?.(scope, resource).allow);
+  if (job ? JOB_NAME.test(job) && allows(`job:${job}`) : prefix && JOB_PREFIX.test(prefix) && allows(`job:${prefix}*`)) return { prefix, patterns: null };
+  const patterns = job ? [] : [...new Set(scopes.flatMap(scope => dbaJobPatterns(auth, scope)))];
+  if (!patterns.length) throw new ApiError(403, 'insufficient_scope', `${scopes.join(' or ')} scope required`);
+  return { prefix, patterns };
+}
+
+/**
  * Authorize a devicebasedauth.org credential for a route its unrestricted offline grants do not
- * cover, cheapest first: a grant restricted to the route's resource, decided offline (free); a
- * grant only DBA can decide (`online_scopes`); then a resource-restricted grant only DBA can
- * decide. An allowed scope is added to `auth` for this request. Returns the µ$ charged; throws as
- * `authorizeDbaOnline` does. Leaves `auth` unchanged when nothing applies.
+ * cover, cheapest first: grants restricted to the route's resources, decided offline (free); for
+ * a job list its `?prefix=` does not open, the jobs its resource-scoped grants allow offline; a grant only
+ * DBA can decide (`online_scopes`); then resource-restricted grants only DBA can decide, one
+ * billed decision per resource that needs one. An allowed scope is added to `auth` for this
+ * request, and a list allowed through resources sets `auth.job_patterns`, which its handler
+ * filters by. Returns the µ$ charged; throws as `authorizeDbaOnline` does. Leaves `auth`
+ * unchanged when nothing applies.
  */
 export async function authorizeDba(request, env, auth, route) {
   if (canAccess(auth, route.access)) return 0;
-  const resource = auth.dba.decide ? dbaResource(route, new URL(request.url)) : null;
-  const scopes = resource ? (Array.isArray(route.access) ? route.access : [route.access]).filter(scope => USER_SCOPES.includes(scope)) : [];
-  const decisions = scopes.map(scope => ({ scope, ...auth.dba.decide(scope, resource) }));
-  const offline = decisions.find(decision => decision.allow);
-  if (offline) { auth.scopes = [...auth.scopes, offline.scope]; return 0; }
+  const url = new URL(request.url); const list = isJobList(route, url);
+  const resources = auth.dba.decide ? await dbaResources(request, env, auth, route) : [];
+  const decisions = resources.length ? routeScopes(route).map(scope => ({ scope, results: resources.map(resource => auth.dba.decide(scope, resource)) })) : [];
+  const allow = scope => {
+    auth.scopes = [...auth.scopes, scope];
+    if (list) auth.job_patterns = resources.map(resource => resource.slice('job:'.length));
+  };
+  const offline = decisions.find(decision => decision.results.every(result => result.allow));
+  if (offline) { allow(offline.scope); return 0; }
+  // A list the prefix alone does not open shows what the grants' own patterns allow offline
+  // (narrowed to `?prefix=` by the handler), so `?prefix=pages-` under `job:pages--*` is not refused.
+  if (list) {
+    for (const scope of routeScopes(route)) {
+      const patterns = dbaJobPatterns(auth, scope);
+      if (patterns.length) { auth.scopes = [...auth.scopes, scope]; auth.job_patterns = patterns; return 0; }
+    }
+  }
   // A timed challenge is free to answer, so it goes before any billed online decision.
   const timed = timedScopeFor(auth, route.access);
   if (timed) await challengeRtt(auth, timed);
   if (onlineScopeFor(auth, route.access)) return authorizeDbaOnline(request, env, auth, route.access);
-  const online = decisions.find(decision => decision.online_required);
+  const online = decisions.find(decision => decision.results.every(result => result.allow || result.online_required));
   if (!online) return 0;
-  const charged = await decideOnline(request, env, auth, online.scope, resource);
-  auth.scopes = [...auth.scopes, online.scope]; auth.dba.online_scopes = [];
+  let charged = 0;
+  for (const [index, result] of online.results.entries()) {
+    if (result.allow) continue;
+    // A refusal reports every decision this request bought, not only its own.
+    try { charged += await decideOnline(request, env, auth, online.scope, resources[index]); } catch (error) { if (charged && error.details) error.details.cost_microdollars = (error.details.cost_microdollars || 0) + charged; throw error; }
+  }
+  allow(online.scope); auth.dba.online_scopes = [];
   return charged;
 }
 

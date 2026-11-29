@@ -44,6 +44,11 @@ it('names the job a route acts on, and nothing for other routes', () => {
   // Action-test histories, unfiltered runs and other definitions have no job resource.
   expect(resource('GET', '/api/runs?job=_test:ping')).toBe(null);
   expect(resource('GET', '/api/runs')).toBe(null);
+  // Lists name a prefix only when asked for one in the definition grammar.
+  expect(resource('GET', '/api/runs?prefix=nightly-')).toBe('job:nightly-*');
+  expect(resource('GET', '/api/jobs?prefix=nightly-')).toBe('job:nightly-*');
+  expect(resource('GET', '/api/jobs?prefix=Nightly*')).toBe(null);
+  expect(resource('GET', '/api/runs?job=weekly&prefix=nightly-')).toBe('job:weekly');
   expect(resource('POST', '/api/actions/ping/test')).toBe(null);
   expect(resource('PUT', '/api/actions/nightly-report')).toBe(null);
   expect(resource('GET', '/api/runs/alice:nightly-report:1')).toBe(null);
@@ -55,7 +60,7 @@ it('allows a resource-scoped grant only on the jobs it names', async () => {
   expect(env.RUN_QUEUE.send).toHaveBeenCalledTimes(1);
   expect((await send(device, 'GET', '/api/jobs/nightly-report')).status).toBe(200);
   expect((await send(device, 'GET', '/api/runs?job=nightly-report')).status).toBe(200);
-  for (const [method, path, body] of [['POST', '/api/jobs/weekly/run', {}], ['GET', '/api/runs?job=weekly'], ['GET', '/api/runs'], ['GET', '/api/account'], ['GET', '/api/jobs/weekly'], ['POST', '/api/actions/ping/test', {}]]) {
+  for (const [method, path, body] of [['POST', '/api/jobs/weekly/run', {}], ['GET', '/api/runs?job=weekly'], ['GET', '/api/account'], ['GET', '/api/config'], ['GET', '/api/jobs/weekly'], ['POST', '/api/actions/ping/test', {}]]) {
     expect(await send(device, method, path, body)).toMatchObject({ status: 403, body: { code: 'insufficient_scope' } });
   }
   // The grant gives read and run on those jobs, not change.
