@@ -2,7 +2,7 @@ import { summaryCredentialIds } from '../services/summary-credentials.js';
 import { errorResponse, assert } from '../utils/errors.js';
 import { digest } from '../auth/crypto.js';
 import { prepareRun, claimRun } from './runs.js';
-import { loadConfig, mutate, keyBudget, putConfig, toggleJob } from './definitions.js';
+import { loadConfig, mutate, adoptJob, keyBudget, putConfig, toggleJob } from './definitions.js';
 import { rpc } from '../utils/rpc.js';
 import { price } from '../utils/pricing.js';
 import { dbaVerifications } from '../utils/cost-policy.js';
@@ -106,6 +106,7 @@ export class AccountDO {
       case 'claim-run': return claimRun(tx, args.id);
       case 'config': return loadConfig(tx, args.public_view !== false);
       case 'mutate': return mutate(tx, args, this.env);
+      case 'adopt-job': return adoptJob(tx, args, this.env);
       case 'put-config': return putConfig(tx, args, this.env);
       case 'toggle-job': return toggleJob(tx, args, this.env);
       case 'begin-secret-rotation': return beginSecretRotation(tx, args, this.env);

@@ -14,7 +14,7 @@ export async function loadConfig(tx, publicView = false) {
   }
   // Quotes follow current prices even when a definition predates a price change.
   // Queued executions keep their already-reserved amount in the hold instead.
-  for (const job of Object.values(config.jobs)) job.max_run_microdollars = price('run', config.actions[job.action]);
+  for (const job of Object.values(config.jobs)) job.max_run_microdollars = price('run', config.actions[job.action], { dba: isDbaKeyId(job.creator_key_id) });
   return config;
 }
 /** Apply the same budget restrictions to every operation delegated through a key. */
@@ -75,6 +75,12 @@ export async function mutate(tx, args, env, receipt = {}) {
       delete config[kind][name];
     } else {
       const normalized = normalize(kind, value);
+      if (kind === 'jobs') {
+        // The creator of this saved definition authorizes its unattended work. A caller
+        // cannot forge/clear this readonly field; only an account-session adoption can.
+        const creator = receipt.adoptJob === name ? null : args.key_id || config.jobs[name]?.creator_key_id;
+        if (creator) normalized.creator_key_id = creator;
+      }
       config[kind][name] = kind === 'secrets' ? await encryptSecret(env, args.account, name, normalized) : normalized;
     }
     changes.push({ kind, name, operation: deleting ? 'delete' : 'put' });
@@ -104,4 +110,14 @@ export async function mutate(tx, args, env, receipt = {}) {
     if (alarm === null || alarm > next) await tx.setAlarm(next);
   }
   return result;
+}
+
+/** An account session explicitly takes over a delegated job's future billing and authority. */
+export async function adoptJob(tx, args, env) {
+  const job = await tx.get(`def:jobs:${args.name}`);
+  assert(job, 'not_found', 'Job not found', 404);
+  return mutate(tx, { ...args, operations: [{ kind: 'jobs', name: args.name, value: job }] }, env, {
+    adoptJob: args.name, requestHash: await digest(JSON.stringify({ adopt: args.name })),
+    receiptKey: `job-adopt:${args.name}:${args.id}`, chargeId: `job-adopt:${args.name}:${args.id}`
+  });
 }

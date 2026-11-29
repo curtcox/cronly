@@ -1,3 +1,4 @@
+import { isDbaKeyId } from './dba-account.js';
 import { javascriptVersion } from '../executor/javascript.js';
 import { PRICES } from '../utils/pricing.js';
 import { assert } from '../utils/errors.js';
@@ -45,15 +46,21 @@ export async function prepareRun(tx, args, env = {}) {
       if (type === 'input') assert(Object.hasOwn(args.input, name), 'missing_input', `Missing webhook input: ${name}`);
     }
   }
-  // A run started by a devicebasedauth.org credential also pays for verifying it (and for the
-  // timed challenges it answered first); retries do not.
-  const dba = dbaVerifications(args.dba) && !args.retry && args.trigger === 'manual' ? args.dba : false;
+  // Foreground proofs pay for their verifications; unattended work checks its saved DBA
+  // creator again. Both use the normal DBA verification fee, including later attempts.
+  const keyId = args.key_id || job.creator_key_id;
+  const dba = dbaVerifications(args.dba) && !args.retry && args.trigger === 'manual' ? args.dba : isDbaKeyId(keyId);
   const amount = price(args.trigger === 'webhook' ? 'hook' : 'run', action, { dba });
   if (args.dry_run) return { quote_microdollars: amount, cost_microdollars: 0 };
   // This permanent index routes retained test logs, including after action
   // deletion. Activity already tracks recency in the reservation's balance row.
   if (args.test_action && !await tx.get(`job-index:${args.name}`)) await tx.put(`job-index:${args.name}`, { name: args.name, account: args.account, updated_at: now });
-  const hold = await reserve(tx, { id: args.id, amount, job: args.name, action: job.action, kind: 'run', budget: job.budget, ...(dba ? { dba } : {}), ...await keyBudget(tx, args.key_id), execution: { version: action.type === 'javascript' ? await javascriptVersion(action) : null, action, vars, secrets, job, input: args.input, trigger: args.trigger, scheduled_at: args.scheduled_at, attempt: args.attempt || 0 }, ttl_ms: 120000 }, now, { name: args.name, now, items: activity });
+  let hold;
+  try { hold = await reserve(tx, { id: args.id, amount, job: args.name, action: job.action, kind: 'run', budget: job.budget, ...(dba ? { dba } : {}), ...await keyBudget(tx, keyId), execution: { version: action.type === 'javascript' ? await javascriptVersion(action) : null, action, vars, secrets, job, input: args.input, trigger: args.trigger, scheduled_at: args.scheduled_at, attempt: args.attempt || 0 }, ttl_ms: 120000 }, now, { name: args.name, now, items: activity }); }
+  catch (error) {
+    if (keyId && keyId === job.creator_key_id) error.details = { ...error.details, creator_bound: true };
+    throw error;
+  }
   return prepared(hold);
 }
 /** A queue redelivery cannot re-execute an already claimed external request. */

@@ -1,5 +1,6 @@
 import { rpc } from '../utils/rpc.js';
 import { assert, readJson } from '../utils/errors.js';
+import { validateName } from '../services/definitions.js';
 import { validateRunInput } from '../services/run-input.js';
 // A devicebasedauth.org caller's first attempt also pays for verifying its credential (pricing.js).
 // The verifications a DBA request paid for: 1, or more after answering timed challenges.
@@ -10,7 +11,7 @@ export async function runJob(route, request, env, auth) {
   assert(Object.hasOwn(config.jobs, name), 'not_found', 'Job not found', 404);
   const body = await readJson(request, 8192);
   const input = validateRunInput(body.input === undefined ? {} : body.input);
-  if (new URL(request.url).searchParams.get('dry_run') === '1') return rpc(env.ACCOUNTS, auth.account, 'prepare-run', { id: 'preview', name, dry_run: true, input, trigger: 'manual', ...dbaRun(auth) });
+  if (new URL(request.url).searchParams.get('dry_run') === '1') return rpc(env.ACCOUNTS, auth.account, 'prepare-run', { id: 'preview', name, dry_run: true, input, key_id: auth.key_id, trigger: 'manual', ...dbaRun(auth) });
   const id = `${auth.account}:${name}:manual:${auth.key_id || 'session'}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`;
   return rpc(env.JOBS, `${auth.account}:${name}`, 'start', { id, trigger: 'manual', scheduled_at: new Date().toISOString(), input, key_id: auth.key_id, ...dbaRun(auth) });
 }
@@ -34,6 +35,15 @@ export async function testAction(route, request, env, auth) {
   assert(Object.hasOwn(config.actions, route.params.name), 'not_found', 'Action not found', 404);
   const name = `_test:${route.params.name}`; const body = await readJson(request, 8192);
   const input = validateRunInput(body.input === undefined ? {} : body.input);
-  if (new URL(request.url).searchParams.get('dry_run') === '1') return rpc(env.ACCOUNTS, auth.account, 'prepare-run', { id: 'preview', name, test_action: route.params.name, dry_run: true, input, trigger: 'manual', ...dbaRun(auth) });
+  if (new URL(request.url).searchParams.get('dry_run') === '1') return rpc(env.ACCOUNTS, auth.account, 'prepare-run', { id: 'preview', name, test_action: route.params.name, dry_run: true, input, key_id: auth.key_id, trigger: 'manual', ...dbaRun(auth) });
   return rpc(env.JOBS, `${auth.account}:${name}`, 'test-action', { account: auth.account, test_action: route.params.name, id: `${auth.account}:${name}:${auth.key_id || 'session'}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`, input, trigger: 'manual', scheduled_at: new Date().toISOString(), key_id: auth.key_id, ...dbaRun(auth) });
+}
+
+/** Explicit account-session takeover; device sessions cannot create authority that outlives them. */
+export async function adoptJob(route, request, env, auth) {
+  const name = validateName(route.params.name);
+  const dry_run = new URL(request.url).searchParams.get('dry_run') === '1';
+  const result = await rpc(env.ACCOUNTS, auth.account, 'adopt-job', { account: auth.account, name, id: request.headers.get('Idempotency-Key') || crypto.randomUUID(), dry_run });
+  if (!dry_run) { try { await rpc(env.ACCOUNTS, auth.account, 'sync-jobs'); } catch { /* Durable outbox retries. */ } }
+  return result;
 }

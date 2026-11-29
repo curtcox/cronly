@@ -1,3 +1,4 @@
+import { isDbaKeyId } from '../durable-objects/dba-account.js';
 import { assert } from '../utils/errors.js';
 import { validateTemplates, references } from '../executor/templates.js';
 import { validateDestination } from '../executor/destinations.js';
@@ -60,6 +61,6 @@ export function validateConfig(config, profile, now = Date.now()) {
   }
   for (const job of Object.values(config.jobs)) {
     assert(Object.hasOwn(config.actions, job.action), 'unknown_action', `Unknown action: ${job.action}`);
-    job.max_run_microdollars = price('run', config.actions[job.action]);
+    job.max_run_microdollars = price('run', config.actions[job.action], { dba: isDbaKeyId(job.creator_key_id) });
   }
 }

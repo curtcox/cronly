@@ -3,11 +3,11 @@ export const PRICES = Object.freeze({ run: 79, hook: 5, change: 100, read: 21, r
 /**
  * Quote the maximum integer charge before any billable work starts. `dba` is a request
  * authenticated by a devicebasedauth.org credential (`true`, or the number of verifications when
- * it answered timed challenges first): its reads and the first attempt of the runs it starts
+ * it answered timed challenges first): its reads and runs (including unattended attempts)
  * carry `dbaRequest` per verification. Other operations' margins already cover that.
  */
 export function price(op, action = {}, { dba = false } = {}) {
-  return operationPrice(op, action) + (['read', 'run'].includes(op) ? dbaVerifications(dba) * PRICES.dbaRequest : 0);
+  return operationPrice(op, action) + (['read', 'run', 'hook'].includes(op) ? dbaVerifications(dba) * PRICES.dbaRequest : 0);
 }
 function operationPrice(op, action) {
   if (op === 'dba_link') return PRICES.change;

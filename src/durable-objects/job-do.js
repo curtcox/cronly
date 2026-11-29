@@ -1,3 +1,4 @@
+import { price } from '../utils/pricing.js';
 import { assert, errorResponse } from '../utils/errors.js';
 import { rpc } from '../utils/rpc.js';
 import { nextFires } from '../services/cron.js';
@@ -144,14 +145,15 @@ export class JobDO {
       reservation = await rpc(this.env.ACCOUNTS, settings.account, 'prepare-run', { ...args, name: settings.name, account: settings.account, test_action: settings.job.test_action });
     } catch (error) {
       const moneyRefusal = error.status === 402 && ['insufficient_balance', 'budget_day', 'budget_month'].includes(error.code);
+      const creatorRefusal = error.details?.creator_bound && ((error.status === 401 && error.code === 'invalid_auth') || (error.status === 402 && ['key_budget_day', 'key_budget_month'].includes(error.code)));
       const scheduledInputRefusal = error.code === 'missing_input' && args.trigger === 'schedule';
-      if (moneyRefusal || scheduledInputRefusal) {
+      if (moneyRefusal || scheduledInputRefusal || creatorRefusal) {
         if (finalize) settings.last_outcome = finalize.last_outcome;
         const prior = JSON.stringify(settings);
         settings.paused = error.code;
         delete settings.resume_at;
-        if (error.code === 'budget_day') settings.resume_at = Date.parse(new Date(Date.now() + DAY).toISOString().slice(0, 10));
-        if (error.code === 'budget_month') { const date = new Date(); settings.resume_at = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1); }
+        if (['budget_day', 'key_budget_day'].includes(error.code)) settings.resume_at = Date.parse(new Date(Date.now() + DAY).toISOString().slice(0, 10));
+        if (['budget_month', 'key_budget_month'].includes(error.code)) { const date = new Date(); settings.resume_at = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1); }
         // Publish before committing the pause: a failed publication must leave
         // the due schedule available for alarm redelivery, even without a hold.
         await this.publish(settings);
@@ -170,6 +172,26 @@ export class JobDO {
     }
     if (reservation.duplicate && reservation.settled) return { id: args.id, duplicate: true, cost_microdollars: 0 };
     const run = { id: args.id, job: settings.name, status: 'queued', reserved_microdollars: reservation.amount, ...reservation.pending };
+    if (isDbaKeyId(reservation.pending.key_id) && !args.dba) {
+      try { await this.checkDbaCredential(reservation.pending.key_id); }
+      catch (error) {
+        // A status-provider outage is a failed, paid run (without customer HTTP or JS
+        // activation). Terminal revocations release the hold and pause only its creator's
+        // schedule: a separate run-only caller cannot disable somebody else's schedule.
+        if (![401, 403].includes(error.status)) {
+          await this.history(run, false, null, reservation.retry);
+          const completed = await this.result({ id: run.id, result: { status: 'failure', error: 'Creating credential status could not be checked', charge_microdollars: price(args.trigger === 'webhook' ? 'hook' : 'run', {}, { dba: true }) } });
+          return { run: completed, cost_microdollars: completed.cost_microdollars || 0 };
+        }
+        await rpc(this.env.ACCOUNTS, settings.account, 'settle', { id: args.id, actual: 0 });
+        if (reservation.job?.creator_key_id === reservation.pending.key_id) {
+          settings.paused = 'invalid_auth'; delete settings.resume_at;
+          await this.publish(settings); await this.storage.put('settings', settings);
+        }
+        if (rearm) await this.arm();
+        throw error;
+      }
+    }
     await this.history(run, false, null, reservation.retry);
     if (run.expires_at <= Date.now()) {
       const expired = await this.result({ id: run.id, result: { status: 'expired', error: 'Result was not received before the deadline' } });
@@ -270,8 +292,11 @@ export class JobDO {
     const account = (await this.storage.get('settings'))?.account; if (!account) return;
     const key = await rpc(this.env.ACCOUNTS, account, 'dba-key-status', { credential_id: credentialId });
     // Missing, revoked and expired rows are already refused by the reservation itself.
-    if (!key.found || key.revoked || !key.status || key.expires_at <= Date.now()) return;
-    if (await dbaStatusRevoked(this.env, key.status)) await rpc(this.env.ACCOUNTS, account, 'dba-key-revoked', { credential_id: credentialId });
+    assert(key.found && !key.revoked && key.status && key.expires_at > Date.now(), 'invalid_auth', 'The creating credential needs reapproval', 401);
+    if (await dbaStatusRevoked(this.env, key.status)) {
+      await rpc(this.env.ACCOUNTS, account, 'dba-key-revoked', { credential_id: credentialId });
+      assert(false, 'invalid_auth', 'The creating credential was revoked', 401);
+    }
   }
   async summaries() {
     if (!this.historyCache) this.historyCache = [...(await this.storage.list({ prefix: 'history:' })).values()];

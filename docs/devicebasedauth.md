@@ -168,7 +168,7 @@ account's own sign-in only.
 
 ## Prices
 
-See [`docs/business/pricing.md`](business/pricing.md): reads and first-attempt runs by a DBA
+See [`docs/business/pricing.md`](business/pricing.md): reads and runs by a DBA
 caller add `dbaRequest` (7 µ$) for verifying the credential, once more per timed challenge
 answered (at most 5); an online decision is `dbaDecision`
 (58 µ$); starting a link is a change (100 µ$).
@@ -189,3 +189,20 @@ answered (at most 5); an online decision is `dbaDecision`
 - Durable Objects (migration `v4` adds the last two): `DBA_LINKS` (`DbaLinkDO`),
   `DBA_REVOCATIONS` (`DbaRevocationsDO`) and `DBA_REPLAY` (`DbaReplayCacheDO`). List all three
   in `CRONLY_DO_NAMESPACES` so the cost monitor counts them.
+
+## Authority for unattended jobs
+
+A job saved by a scoped API key or DBA credential retains a read-only `creator_key_id`.
+Schedules, webhook invocations and retries reserve against that creator’s current UTC-month
+allowance across all its jobs. DBA attempts also pay the normal 7 µ$ verification fee. Expired
+or revoked creators stop before customer HTTP or JavaScript executes. A status-provider outage
+on a scheduled or webhook run produces a paid failure without customer execution or JavaScript
+activation. The existing pre-reservation retry credential check remains in place as well.
+
+Editing a delegated job through an account session preserves its creator. To take over its
+future authority and billing explicitly, use `POST /api/jobs/:name/adopt`; quote with
+`?dry_run=1` first. Adoption costs one normal change. DBA device sessions and API keys cannot
+adopt jobs. A fresh credential can instead reapprove the job by saving its definition again.
+
+Legacy jobs without stored provenance are not yet certified for composite budget reporting.
+Discovery keeps recurring-spend readiness disabled until the migration is complete.

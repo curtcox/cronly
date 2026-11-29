@@ -94,7 +94,7 @@ it('quotes matching jobs and dry-runs them without charging', async () => {
   expect((await rpc(env.ACCOUNTS, 'alice', 'account')).balance_microdollars).toBe(before);
   // Quoting reads of unfiltered runs counts only the granted jobs that have runs.
   await runAll();
-  expect(await send(device, 'GET', '/api/quote?op=run&job=pages--a')).toMatchObject({ status: 200, body: { quote_microdollars: price('run', { type: 'http' }), cost_microdollars: 0 } });
+  expect(await send(device, 'GET', '/api/quote?op=run&job=pages--a')).toMatchObject({ status: 200, body: { quote_microdollars: price('run', { type: 'http' }, { dba: true }), cost_microdollars: 0 } });
   for (const job of ['pages-x', 'pages-pro--x']) expect(await send(device, 'GET', `/api/quote?op=run&job=${job}`)).toMatchObject({ status: 403, body: { code: 'insufficient_scope' } });
   expect((await send(device, 'GET', '/api/quote?op=read&resource=runs')).body.quote_microdollars).toBe(price('read', { job_count: 2 }));
   expect((await send(device, 'GET', '/api/quote?op=read&resource=runs&prefix=pages--a')).body.quote_microdollars).toBe(price('read', { job_count: 1 }));
