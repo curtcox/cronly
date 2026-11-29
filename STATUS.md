@@ -96,4 +96,4 @@ Deployment and acceptance steps: [`docs/ops/launch.md`](docs/ops/launch.md).
 | B1 | Anything in master plan §11 that customers ask for | — | ⬜ | Add a row per request. |
 | B2 | Work down the file size ratchet | code | ✅ | Per-type limits enforced by the pre-push hook, unit tests and CI (`scripts/check-file-sizes.mjs`); baseline is empty. |
 
-| B3 | Joined accounts with DBA | code | 🚧 | J1: balance-only `account:read`, compact `/api/dba/summary` without job scans, and read-only service token opt-in (no credential/device row). Normal read + DBA verification price. Shared plan: `../device-based-auth/todo/joined_accounts.md`; further composite phases remain. |
+| B3 | Joined accounts with DBA | code | 🚧 | J1: balance-only `account:read`, compact `/api/dba/summary` without job scans, and read-only service token opt-in (no credential/device row). Normal read + DBA verification price. J8 discovery explicitly advertises deployed service-token support; summary errors also avoid job scans. Production deployment remains gated by CRONLY_DEPLOY_ENABLED. Shared plan: `../device-based-auth/todo/joined_accounts.md`; further composite phases remain. |
