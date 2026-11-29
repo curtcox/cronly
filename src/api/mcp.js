@@ -1,17 +1,21 @@
 import { assert, readJson } from '../utils/errors.js';
 const object = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const string = { type: 'string' };
+// Annotation hints, all four explicit (devicebasedauth.org STATUS B17 VX8): AI clients ask the user
+// before anything that is not read-only. Running a job reaches whatever URL its action names.
+const read = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const paid = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
 export const MCP_TOOLS = [
-  { name: 'list_jobs', description: 'Read jobs and account configuration.', inputSchema: object(), path: '/api/config' },
-  { name: 'upcoming', description: 'Read the next scheduled runs and maximum prices.', inputSchema: object({ from: string, to: string }), path: '/api/upcoming' },
-  { name: 'recent_runs', description: 'Read retained run history.', inputSchema: object({ job: string, status: string }), path: '/api/runs' },
-  { name: 'get_run', description: 'Read one run by ID.', inputSchema: object({ id: string }, ['id']), path: '/api/runs/:id' },
-  { name: 'explain_cron', description: 'Explain five-field cron deterministically for free.', inputSchema: object({ cron: string, timezone: string }, ['cron']), path: '/api/cron/explain', method: 'POST' },
-  { name: 'prose_to_cron', description: 'Translate prose; reserve and bill the maximum model price.', inputSchema: object({ text: string, timezone: string }, ['text']), path: '/api/prose/to-cron', method: 'POST' },
-  { name: 'quote', description: 'Get a maximum operation price before spending.', inputSchema: object({ op: string, job: string }, ['op']), path: '/api/quote' },
-  { name: 'apply_change', description: 'Quote a stored proposal, verify the supplied quote, then apply it.', inputSchema: object({ id: string, quote_microdollars: { type: 'integer' } }, ['id', 'quote_microdollars']), path: '/api/changes/:id/apply', method: 'POST', quoteFirst: true },
-  { name: 'run_job', description: 'Start a job with prepaid credit and its budgets.', inputSchema: object({ name: string }, ['name']), path: '/api/jobs/:name/run', method: 'POST' },
-  { name: 'balance', description: 'Read prepaid balance and holds.', inputSchema: object(), path: '/api/account' }
+  { name: 'list_jobs', title: 'List jobs', annotations: read, thirdParty: [], scope: 'read', description: 'Read jobs and account configuration.', inputSchema: object(), path: '/api/config' },
+  { name: 'upcoming', title: 'Upcoming runs', annotations: read, thirdParty: [], scope: 'read', description: 'Read the next scheduled runs and maximum prices.', inputSchema: object({ from: string, to: string }), path: '/api/upcoming' },
+  { name: 'recent_runs', title: 'Recent runs', annotations: read, thirdParty: ['items[].output.text', 'items[].error'], scope: 'read', description: 'Read retained run history.', inputSchema: object({ job: string, status: string }), path: '/api/runs' },
+  { name: 'get_run', title: 'Get run', annotations: read, thirdParty: ['output.text', 'error'], scope: 'read', description: 'Read one run by ID.', inputSchema: object({ id: string }, ['id']), path: '/api/runs/:id' },
+  { name: 'explain_cron', title: 'Explain cron', annotations: read, thirdParty: [], scope: null, description: 'Explain five-field cron deterministically for free.', inputSchema: object({ cron: string, timezone: string }, ['cron']), path: '/api/cron/explain', method: 'POST' },
+  { name: 'prose_to_cron', title: 'Prose to cron', annotations: paid, thirdParty: [], scope: 'prose', description: 'Translate prose; reserve and bill the maximum model price.', inputSchema: object({ text: string, timezone: string }, ['text']), path: '/api/prose/to-cron', method: 'POST' },
+  { name: 'quote', title: 'Quote a price', annotations: read, thirdParty: [], scope: null, description: 'Get a maximum operation price before spending.', inputSchema: object({ op: string, job: string }, ['op']), path: '/api/quote' },
+  { name: 'apply_change', title: 'Apply a change', annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, thirdParty: [], scope: 'change', description: 'Quote a stored proposal, verify the supplied quote, then apply it.', inputSchema: object({ id: string, quote_microdollars: { type: 'integer' } }, ['id', 'quote_microdollars']), path: '/api/changes/:id/apply', method: 'POST', quoteFirst: true },
+  { name: 'run_job', title: 'Run job', annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }, thirdParty: ['output.text'], scope: 'run', description: 'Start a job with prepaid credit and its budgets.', inputSchema: object({ name: string }, ['name']), path: '/api/jobs/:name/run', method: 'POST' },
+  { name: 'balance', title: 'Balance', annotations: read, thirdParty: [], scope: 'read', description: 'Read prepaid balance and holds.', inputSchema: object(), path: '/api/account' }
 ];
 /** Stateless Streamable HTTP MCP; each tool reuses the ordinary scoped API. */
 export async function mcp(request, env, auth, invoke) {
@@ -24,7 +28,7 @@ export async function mcp(request, env, auth, invoke) {
   const reply = result => Response.json({ jsonrpc: '2.0', id: message.id, result });
   if (message.method === 'initialize') return reply({ protocolVersion: '2025-11-25', capabilities: { tools: {} }, serverInfo: { name: 'cronly', version: '0.1.0' } });
   if (message.method === 'ping') return reply({});
-  if (message.method === 'tools/list') return reply({ tools: MCP_TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+  if (message.method === 'tools/list') return reply({ tools: MCP_TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations: { title, ...annotations } })) });
   if (message.method !== 'tools/call') return Response.json({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'Method not found' } });
   const tool = MCP_TOOLS.find(t => t.name === message.params?.name);
   if (!tool) return Response.json({ jsonrpc: '2.0', id: message.id, error: { code: -32602, message: 'Unknown tool' } });
@@ -40,4 +44,16 @@ export async function mcp(request, env, auth, invoke) {
     const response = await invoke(path, tool.method || 'GET', args); const result = await response.json();
     return reply({ content: [{ type: 'text', text: JSON.stringify(result) }], isError: !response.ok });
   } catch (error) { return reply({ content: [{ type: 'text', text: JSON.stringify({ error: error.message, code: error.code }) }], isError: true }); }
+}
+
+/**
+ * cronly's MCP tool catalog (dba-tools/1, devicebasedauth.org STATUS B17 VX8), copied into
+ * devicebasedauth.org's spec/tools/ for the gateway and plugins. Scopes are cronly's own API scopes.
+ */
+export function toolCatalog() {
+  return {
+    format: 'dba-tools/1', site: 'cronly.org', mcp_url: 'https://cronly.org/mcp',
+    tools: MCP_TOOLS.map(t => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations, securitySchemes: [{ type: 'oauth2', ...(t.scope ? { scopes: [t.scope] } : {}) }], third_party_content: t.thirdParty })),
+    removed: []
+  };
 }

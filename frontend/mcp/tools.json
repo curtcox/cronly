@@ -1,0 +1,333 @@
+{
+  "format": "dba-tools/1",
+  "site": "cronly.org",
+  "mcp_url": "https://cronly.org/mcp",
+  "tools": [
+    {
+      "name": "list_jobs",
+      "title": "List jobs",
+      "description": "Read jobs and account configuration.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "read"
+          ]
+        }
+      ],
+      "third_party_content": []
+    },
+    {
+      "name": "upcoming",
+      "title": "Upcoming runs",
+      "description": "Read the next scheduled runs and maximum prices.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "read"
+          ]
+        }
+      ],
+      "third_party_content": []
+    },
+    {
+      "name": "recent_runs",
+      "title": "Recent runs",
+      "description": "Read retained run history.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "read"
+          ]
+        }
+      ],
+      "third_party_content": [
+        "items[].output.text",
+        "items[].error"
+      ]
+    },
+    {
+      "name": "get_run",
+      "title": "Get run",
+      "description": "Read one run by ID.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "read"
+          ]
+        }
+      ],
+      "third_party_content": [
+        "output.text",
+        "error"
+      ]
+    },
+    {
+      "name": "explain_cron",
+      "title": "Explain cron",
+      "description": "Explain five-field cron deterministically for free.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cron": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cron"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2"
+        }
+      ],
+      "third_party_content": []
+    },
+    {
+      "name": "prose_to_cron",
+      "title": "Prose to cron",
+      "description": "Translate prose; reserve and bill the maximum model price.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "prose"
+          ]
+        }
+      ],
+      "third_party_content": []
+    },
+    {
+      "name": "quote",
+      "title": "Quote a price",
+      "description": "Get a maximum operation price before spending.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string"
+          },
+          "job": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2"
+        }
+      ],
+      "third_party_content": []
+    },
+    {
+      "name": "apply_change",
+      "title": "Apply a change",
+      "description": "Quote a stored proposal, verify the supplied quote, then apply it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "quote_microdollars": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "quote_microdollars"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "change"
+          ]
+        }
+      ],
+      "third_party_content": []
+    },
+    {
+      "name": "run_job",
+      "title": "Run job",
+      "description": "Start a job with prepaid credit and its budgets.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "run"
+          ]
+        }
+      ],
+      "third_party_content": [
+        "output.text"
+      ]
+    },
+    {
+      "name": "balance",
+      "title": "Balance",
+      "description": "Read prepaid balance and holds.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "read"
+          ]
+        }
+      ],
+      "third_party_content": []
+    }
+  ],
+  "removed": []
+}
