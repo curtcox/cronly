@@ -16,7 +16,7 @@ function completed() {
   return value;
 }
 
-it('keeps checked-in legal sections in sync with the offline placeholder snapshot', () => {
+it('keeps checked-in legal sections in sync with the offline snapshot', () => {
   expect(renderProfile(terms, snapshot, 'terms.html')).toBe(terms);
   expect(renderProfile(privacy, snapshot, 'privacy.html')).toBe(privacy);
   const check = () => execFileSync(process.execPath, [new URL('./operator-profile.mjs', import.meta.url).pathname, '--require-complete'], { stdio: 'pipe' });
@@ -32,16 +32,21 @@ it('renders escaped common facts with cronly contacts and keeps policy approval 
   expect(renderedTerms).toContain('support@example.com');
   expect(renderedPrivacy).toContain('privacy@example.com');
   expect(renderedPrivacy).not.toContain('other-privacy@example.com');
-  for (const page of [renderedTerms, renderedPrivacy]) {
-    expect(page).toContain('DRAFT — not in effect.');
-    expect(page).toContain('[OWNER APPROVAL DATE]');
-    expect(page).toContain('[LEGAL REVIEW');
+  // Even complete facts must never publish a draft policy on their own.
+  for (const [name, html] of [['terms.html', terms], ['privacy.html', privacy]]) {
+    const draft = `${html}<p>DRAFT — not in effect. [OWNER APPROVAL DATE] [LEGAL REVIEW]</p>`;
+    const rendered = renderProfile(draft, value, name);
+    expect(rendered).toContain('DRAFT — not in effect.');
+    expect(rendered).toContain('[OWNER APPROVAL DATE]');
+    expect(rendered).toContain('[LEGAL REVIEW');
   }
   expect(missingProfileFields(value)).toEqual([]);
   expect(renderProfile(renderedTerms, value, 'terms.html')).toBe(renderedTerms);
   expect(renderProfile(renderedPrivacy, value, 'privacy.html')).toBe(renderedPrivacy);
-  // Removing a previously known fact restores the visible draft placeholder.
+  // Restoring the snapshot preserves the published policy text.
   expect(renderProfile(renderedTerms, snapshot, 'terms.html')).toBe(terms);
+  const unknown = structuredClone(value); unknown.profile.operator.legal_name = null;
+  expect(renderProfile(renderedTerms, unknown, 'terms.html')).toContain('[LEGAL ENTITY NAME]');
 });
 
 it('fails closed on unknown schemas, unpinned sources, private fields and lost markers', () => {

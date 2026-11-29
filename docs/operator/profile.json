@@ -1,7 +1,7 @@
 {
   "source": {
-    "repository": null,
-    "revision": null
+    "repository": "https://github.com/curtcox/cronly",
+    "revision": "8c83ce4ed6b59f3b699ae04bd70e4f9c3bdc1ab9"
   },
   "profile": {
     "schema_version": 1,

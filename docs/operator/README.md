@@ -8,7 +8,7 @@ and St. Louis County state courts or the Eastern District of Missouri where fede
 jurisdiction applies, subject to mandatory consumer rights. Do not substitute example
 businesses, suggested jurisdictions or guessed mailboxes.
 
-`operator.json` is the interim source in this repository; the snapshot will pin its
+`operator.json` is the interim source in this repository; the snapshot pins its
 commit. Selection of a permanent shared repository and adoption in hashbin remain
 separate D7 work.
 
@@ -19,7 +19,7 @@ The script validates the supported fields and rejects additional operator/contac
 fields. Include only facts approved for publication, never credentials, private
 financial identifiers or private addresses.
 
-When the shared repository is selected, copy its `operator.json` into the snapshot's
+For each approved update, copy the source `operator.json` into the snapshot's
 `profile` field and record its HTTPS repository URL and exact 40-character commit in
 `source.repository` and `source.revision`. Both provenance fields are unknown together
 or pinned together. Review that the profile exactly matches that source revision;
