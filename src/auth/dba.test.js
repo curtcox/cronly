@@ -187,3 +187,11 @@ it('publishes joined discovery and does not scan jobs for a summary or its error
   const device = await dba.device({ acct: 'dba_alice', grants: grants('account:read') });
   expect((await send(device, 'GET', '/api/dba/summary')).status).toBe(200);
 });
+
+it('returns only the requested credential spend counters for the current UTC month (B11 J5)', async () => {
+  const device = await dba.device({ acct: 'dba_alice', grants: grants('account:read') });
+  const result = await send(device, 'GET', `/api/dba/summary?credentials=${device.payload.cid},crd_unused`);
+  expect(result.status).toBe(200);
+  expect(result.body).toMatchObject({ credential_spend_version: 1, credential_spend_month: new Date().toISOString().slice(0, 7), spent_month_by_credential: { [device.payload.cid]: READ, crd_unused: 0 } });
+  expect((await send(device, 'GET', '/api/dba/summary?credentials=bad')).status).toBe(400);
+});

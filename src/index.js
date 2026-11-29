@@ -1,3 +1,4 @@
+import { summaryCredentialIds } from './services/summary-credentials.js';
 import { worstCaseCost } from './utils/cost-policy.js';
 import { runCostMonitor } from './services/cost-monitor.js';
 import { proseQuote } from './services/llm.js';
@@ -128,8 +129,8 @@ async function handle(route, request, env, auth) {
       }
       return { quote_microdollars: op === 'prose' ? proseQuote('ask') : price(op, action), cost_microdollars: 0 };
     }
-    case 'dba-summary': return rpc(env.ACCOUNTS, auth.account, 'dba-summary');
-    case 'site-discovery': return {"name": "cronly.org", "namespace": "cronly", "origin": "https://cronly.org", "summary_url": "https://cronly.org/api/dba/summary", "openapi_url": "https://cronly.org/openapi.json", "llms_url": "https://cronly.org/llms.txt", "mcp_url": "https://cronly.org/mcp", "link_url": "https://cronly.org/app.html#account", "deposit_url": "https://cronly.org/app.html#account", "events_jwks_url": null, "service_tokens": ["joined-view"]};
+    case 'dba-summary': return rpc(env.ACCOUNTS, auth.account, 'dba-summary', { credentials: summaryCredentialIds(url.searchParams.get('credentials')) });
+    case 'site-discovery': return {"name": "cronly.org", "namespace": "cronly", "origin": "https://cronly.org", "summary_url": "https://cronly.org/api/dba/summary", "openapi_url": "https://cronly.org/openapi.json", "llms_url": "https://cronly.org/llms.txt", "mcp_url": "https://cronly.org/mcp", "link_url": "https://cronly.org/app.html#account", "deposit_url": "https://cronly.org/app.html#account", "events_jwks_url": null, "service_tokens": ["joined-view"], "credential_spend_version": 1};
     case 'account': return rpc(env.ACCOUNTS, auth.account, 'account');
     case 'dev-deposit': {
       assert(env.ENVIRONMENT === 'local', 'not_found', 'Not found', 404);

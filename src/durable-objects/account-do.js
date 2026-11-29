@@ -1,3 +1,4 @@
+import { summaryCredentialIds } from '../services/summary-credentials.js';
 import { errorResponse, assert } from '../utils/errors.js';
 import { digest } from '../auth/crypto.js';
 import { prepareRun, claimRun } from './runs.js';
@@ -44,7 +45,8 @@ export class AccountDO {
         const { balance_microdollars, held_microdollars } = await funds(tx);
         const state = await accountMoney(tx); const day = new Date().toISOString().slice(0, 10);
         const daily = await accountMetric(tx, day, state); const monthly = await accountMetric(tx, day.slice(0, 7), state);
-        return { site: 'cronly.org', account: profile.id, handle: null, status: profile.frozen ? 'frozen' : 'active', balance_microdollars, held_microdollars,
+        const spent = Object.fromEntries(await Promise.all(summaryCredentialIds(args.credentials).map(async cid => [cid, Object.hasOwn(monthly?.budget_spent?.key || {}, cid) ? monthly.budget_spent.key[cid] : (await tx.get(`spent:key:${cid}:${day.slice(0, 7)}`)) || 0])));
+        return { credential_spend_version: 1, credential_spend_month: day.slice(0, 7), spent_month_by_credential: spent, site: 'cronly.org', account: profile.id, handle: null, status: profile.frozen ? 'frozen' : 'active', balance_microdollars, held_microdollars,
           spent_today_microdollars: daily?.spent_microdollars || 0, spent_month_microdollars: monthly?.spent_microdollars || 0,
           caps: { daily_microdollars: null, monthly_microdollars: null }, refundable: true,
           links: { dashboard: 'https://cronly.org/app.html', deposit: 'https://cronly.org/app.html#account' }, as_of: new Date().toISOString() };
