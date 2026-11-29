@@ -177,3 +177,13 @@ it('account-only summary excludes jobs, runs and audit; service reads create no 
   const refused = await worker.fetch(new Request(`${ORIGIN}/api/dba/summary`, { headers: { Authorization: `Bearer ${unlinked.token}` } }), env);
   expect(refused.status).toBe(403); expect((await refused.json()).code).toBe('account_not_linked');
 });
+
+
+it('publishes joined discovery and does not scan jobs for a summary or its error path', async () => {
+  const response = await worker.fetch(new Request(`${ORIGIN}/.well-known/dba-site.json`), env);
+  expect(response.status).toBe(200); expect(await response.json()).toMatchObject({ namespace: 'cronly', summary_url: 'https://cronly.org/api/dba/summary' });
+  const object = env.ACCOUNTS.get('alice'); const original = object.storage.list.bind(object.storage);
+  object.storage.list = async args => { if (args?.prefix === 'runtime:' || args?.prefix === 'job-index:') throw new Error('Summary scanned jobs'); return original(args); };
+  const device = await dba.device({ acct: 'dba_alice', grants: grants('account:read') });
+  expect((await send(device, 'GET', '/api/dba/summary')).status).toBe(200);
+});

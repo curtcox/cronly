@@ -37,6 +37,7 @@ export { ReplayCacheDO as DbaReplayCacheDO } from './vendor/devicebasedauth/repl
 export const API_ROUTES = [
   { method: 'GET', path: '/openapi.json', access: PUBLIC, handler: 'openapi' },
   { method: 'GET', path: '/api/public/config', access: PUBLIC, handler: 'public-config' },
+  { method: 'GET', path: '/.well-known/dba-site.json', access: PUBLIC, handler: 'site-discovery' },
   { method: 'GET', path: '/health', access: PUBLIC, handler: 'health' },
   ...['upcoming', 'projection', 'costs', 'runs'].map(handler => ({ method: 'GET', path: `/api/${handler}`, access: 'read', handler })),
   { method: 'GET', path: '/api/runs/:id', access: 'read', handler: 'run-detail' },
@@ -128,6 +129,7 @@ async function handle(route, request, env, auth) {
       return { quote_microdollars: op === 'prose' ? proseQuote('ask') : price(op, action), cost_microdollars: 0 };
     }
     case 'dba-summary': return rpc(env.ACCOUNTS, auth.account, 'dba-summary');
+    case 'site-discovery': return {"name": "cronly.org", "namespace": "cronly", "origin": "https://cronly.org", "summary_url": "https://cronly.org/api/dba/summary", "openapi_url": "https://cronly.org/openapi.json", "llms_url": "https://cronly.org/llms.txt", "mcp_url": "https://cronly.org/mcp", "link_url": "https://cronly.org/app.html#account", "deposit_url": "https://cronly.org/app.html#account", "events_jwks_url": null};
     case 'account': return rpc(env.ACCOUNTS, auth.account, 'account');
     case 'dev-deposit': {
       assert(env.ENVIRONMENT === 'local', 'not_found', 'Not found', 404);
@@ -187,7 +189,7 @@ const worker = {
       if (route.handler === 'runs' && new URL(request.url).searchParams.get('format') === 'ndjson') return new Response(data.items.map(item => JSON.stringify(item)).join('\n') + '\n', { headers: { 'content-type': 'application/x-ndjson', 'X-Next-Before': String(data.next_before || ''), 'X-Next-Cursor': data.next_cursor || '', 'X-Cost-Microdollars': String(cost), 'X-Balance-Microdollars': String(balance.balance_microdollars) } });
       return Response.json({ balance_microdollars: balance.balance_microdollars, ...data, cost_microdollars: cost + (Number.isSafeInteger(data?.cost_microdollars) ? data.cost_microdollars : 0) }, { headers: path.startsWith('/hook/') ? { 'Access-Control-Allow-Origin': '*' } : {} });
     } catch (error) {
-      let balance; if (auth) { try { balance = (await rpc(env.ACCOUNTS, auth.account, 'account')).balance_microdollars; } catch { /* Preserve the original failure. */ } }
+      let balance; if (auth) { try { balance = (await rpc(env.ACCOUNTS, auth.account, path === '/api/dba/summary' ? 'dba-summary' : 'account')).balance_microdollars; } catch { /* Preserve the original failure. */ } }
       error.details = { cost_microdollars: cost, balance_microdollars: balance, ...error.details };
       const response = errorResponse(error); if (new URL(request.url).pathname.startsWith('/hook/')) response.headers.set('Access-Control-Allow-Origin', '*'); return response; }
   }
