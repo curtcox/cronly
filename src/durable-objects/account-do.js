@@ -1,4 +1,5 @@
 import { jobCredentialOp } from './job-credentials.js';
+import { pruneJobCredentials } from './job-retention.js';
 import { summaryCredentialIds } from '../services/summary-credentials.js';
 import { errorResponse, assert } from '../utils/errors.js';
 import { digest } from '../auth/crypto.js';
@@ -291,6 +292,8 @@ export class AccountDO {
         if (hold.expires_at <= now) await settle(tx, hold.id, hold.amount, now);
         else next = Math.min(next || Infinity, hold.expires_at);
       }
+      const expiry = await pruneJobCredentials(tx, now);
+      if (expiry) next = Math.min(next || Infinity, expiry);
       if (next) await tx.setAlarm(next);
     });
     try { await this.syncJobs(); } catch {

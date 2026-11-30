@@ -2,6 +2,7 @@
 // External issuer HTTP belongs to the API/queue coordinator, never this storage turn.
 import { assert } from '../utils/errors.js';
 import { dbaIssuer } from '../auth/dba.js';
+import { retainJobCredential } from './job-retention.js';
 import { digest } from '../auth/crypto.js';
 import { keyBudget } from './definitions.js';
 import { validateName } from '../services/definitions.js';
@@ -21,7 +22,7 @@ export function jobCredentialView(row) {
   return { status: row.phase === 'active' && !active(row) ? 'expired' : row.phase, jkt: row.identity?.jkt, key_version: row.identity?.sealed.key_version,
     ...(row.phase === 'pending' ? { approval_url: row.approval_url, request_expires_at: row.request_expires_at } : {}),
     ...(row.meta ? { cid: row.meta.cid, device_id: row.meta.sub, audiences: row.meta.aud, expires_at: row.meta.exp * 1000, renew_at: row.renew_at } : {}),
-    created_at: row.created_at };
+    created_at: row.created_at, retained_until: row.retention_deadline };
 }
 async function save(tx, key, row) {
   assert(new TextEncoder().encode(JSON.stringify(row)).length <= JOB_BROKER_MAX_BYTES, 'job_access_size', 'Job credential state exceeds its storage allowance', 502);
@@ -81,7 +82,10 @@ export async function jobCredentialOp(tx, args, env) {
       row.start_attempts++; await save(tx, key, row);
       return { ...reply(row, prior), request: row.request, operation_id: args.id };
     }
-    assert(!row || ['off', 'denied', 'expired', 'starting', 'needs_reapproval'].includes(jobCredentialView(row).status), 'job_access_exists', 'Remove existing job access before replacing it', 409);
+    // A lost start reply or an expired poll ticket does not prove that the owner did
+    // not approve. Retain that key until safe retirement or the last possible expiry.
+    assert(!row?.identity, 'job_access_retained', 'Previous job access must be retired before creating another key', 409);
+    assert(!row || ['off', 'denied', 'expired', 'retired'].includes(row.phase), 'job_access_exists', 'Remove existing job access before replacing it', 409);
     const account = await linked(tx, env);
     if (args.dry_run) return { quote_microdollars: price('dba_job', {}, { dba: args.dba }), cost_microdollars: 0 };
     const billing = await bill(tx, args, name, 'start', hash, job.budget);
@@ -89,6 +93,7 @@ export async function jobCredentialOp(tx, args, env) {
     row = { phase: 'starting', issuer: dbaIssuer(env), dba_account: account, created_at: Date.now(), identity: record, operations: [], start_attempts: 1 };
     remember(row, { kind: 'start', id: args.id, hash, billing });
     row.request = await jobEnrollmentRequest(env, profile.id, name, record);
+    await retainJobCredential(tx, name, row, access.lifetime_seconds);
     await save(tx, key, row);
     return { ...reply(row, row.operations[0]), request: row.request, operation_id: args.id };
   }
@@ -140,7 +145,7 @@ export async function jobCredentialOp(tx, args, env) {
       delete row.approval_url;
     } else {
       operation.done = true;
-      if (args.status !== 'pending') { row.phase = args.status; delete row.identity; delete row.sealed; delete row.approval_url; }
+      if (args.status !== 'pending') { row.phase = args.status; delete row.approval_url; }
     }
     await save(tx, key, row); return reply(row, operation);
   }

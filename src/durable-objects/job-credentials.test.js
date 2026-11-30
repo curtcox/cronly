@@ -89,3 +89,15 @@ it('honors the job spending cap before key creation as well as ordinary wallet h
   expect((await account('account')).balance_microdollars).toBe(before);
   expect(await storage().get('dba-job:nightly')).toBeUndefined();
 });
+
+it('retains a key after an ambiguous ticket expiry and refuses silently replacing it', async () => {
+  await begin(); const original = await storage().get('dba-job:nightly');
+  await expect(begin('replacement')).rejects.toMatchObject({ code: 'job_access_retained' });
+  expect((await storage().get('dba-job:nightly')).identity).toEqual(original.identity);
+  await account('job-dba-started', { name: 'nightly', id: 'start', enrollment: { expires_at: Date.now() + 1000, poll_url: 'https://devicebasedauth.org/poll', approval_url: 'https://devicebasedauth.org/approve.html#enr_ticket' } });
+  await account('job-dba-poll', { name: 'nightly', id: 'finish' });
+  await account('job-dba-polled', { name: 'nightly', id: 'finish', status: 'expired' });
+  await expect(begin('after-expiry')).rejects.toMatchObject({ code: 'job_access_retained' });
+  expect((await storage().get('dba-job:nightly')).identity).toEqual(original.identity);
+  expect((await account('job-dba-status', { name: 'nightly' })).retained_until).toBeGreaterThan(Date.now());
+});

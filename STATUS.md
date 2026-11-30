@@ -139,3 +139,10 @@ verifies the real signature/key/account/grants and registers a revocation watch 
 Retry after watch failure reuses the saved verified approval without polling or charging twice;
 earlier revocation and a callback during activation both win. No public route is exposed yet;
 retention/retirement, renewal and execution are still required.
+
+B3 / joined J6 retention: setup prepays a <=20 KiB encrypted row and <=256-byte sorted expiry
+index. Account alarms prune at most 25 expired keys per turn, preserving earlier run-hold
+alarms and permanent billing receipts. Interrupted/denied/expired enrollment keys are retained
+through the last possible credential expiry (requested lifetime plus bounded enrollment/skew),
+and cannot be silently replaced. This closes indefinite key storage and premature key loss;
+early upstream retirement, renewal and runtime integration remain before public setup.
