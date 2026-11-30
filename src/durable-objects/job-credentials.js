@@ -62,7 +62,7 @@ export async function jobCredentialOp(tx, args, env) {
   let row = await tx.get(key);
   if (args.op === 'job-dba-status') return jobCredentialView(row);
   if (args.op === 'job-dba-revoked') {
-    if (row?.meta?.cid === args.cid) { row.phase = 'needs_reapproval'; await save(tx, key, row); }
+    if (row?.meta?.cid === args.cid && row.phase !== 'needs_reapproval') { row.phase = 'needs_reapproval'; await save(tx, key, row); }
     return jobCredentialView(row);
   }
   assert(profile && job, 'not_found', 'Job not found', 404);

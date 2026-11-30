@@ -1,54 +1,90 @@
 import { assert, errorResponse } from '../utils/errors.js';
+import { rpc } from '../utils/rpc.js';
+import { validateName } from '../services/definitions.js';
 
 const PRUNE_EVERY_MS = 3600 * 1000;
+const watchKey = cid => `w:${cid}`;
+const statusKey = status => `r:${status.uri}#${status.idx}`;
+function validStatus(status) {
+  return typeof status?.uri === 'string' && new TextEncoder().encode(status.uri).length <= 2048 && Number.isSafeInteger(status.idx) && status.idx >= 0 && status.idx < 2 ** 31;
+}
 
-/**
- * devicebasedauth.org credentials DBA told cronly were revoked, through its revocation webhook
- * (`POST /api/dba/events`, spec/events.md at DBA). One object, named "global"; ported from
- * hashbin's DbaRevocations.
- *
- * Each revoked status entry (`<status list uri>#<idx>`) is kept until that credential expires.
- * Isolates read the whole set at most every 30 seconds (src/auth/dba.js), so a revocation takes
- * effect well before the status list's cache runs out. The status lists stay authoritative:
- * this only ever adds revocations.
- */
+/** Shared signed revocations and private per-job watches, retained until credential expiry. */
 export class DbaRevocationsDO {
   constructor(ctx, env) { this.storage = ctx.storage; this.env = env; }
   async fetch(request) {
     try {
       const args = await request.json();
-      const now = Math.floor(Date.now() / 1000);
-      switch (args.op) {
-        case 'revoked': {
-          // Every entry: a truncated set would quietly let revoked credentials back in. Entries
-          // only live until their credential expires, and the alarm prunes the rest.
-          const rows = await this.storage.list({ prefix: 'r:' });
-          return Response.json({ revoked: [...rows].filter(([, entry]) => entry.exp >= now).map(([key]) => key.slice(2)) });
-        }
-        case 'revoke': {
-          const credentials = Array.isArray(args.credentials) ? args.credentials : [];
-          assert(credentials.length > 0 && credentials.length <= 100, 'invalid_request', 'Expected 1–100 revoked credentials');
-          let recorded = 0;
-          for (const credential of credentials) {
-            const { uri, idx } = credential?.status || {};
-            assert(typeof uri === 'string' && uri.length <= 2048 && Number.isSafeInteger(idx) && Number.isSafeInteger(credential.exp), 'invalid_request', 'Each credential needs status { uri, idx } and exp');
-            if (credential.exp < now) continue;
-            await this.storage.put(`r:${uri}#${idx}`, { exp: credential.exp, cid: typeof credential.cid === 'string' ? credential.cid : null, recorded_at: now });
-            recorded++;
-          }
-          if (!(await this.storage.getAlarm())) await this.storage.setAlarm(Date.now() + PRUNE_EVERY_MS);
-          return Response.json({ recorded });
-        }
-        default: assert(false, 'unknown_operation', 'Unknown internal operation', 404);
+      const result = await this.storage.transaction(tx => this.dispatch(tx, args));
+      // Never call back while the storage transaction is held. Watch registration returns an
+      // existing revocation, allowing the coordinator to mark its account without a deadlock.
+      if (result.callbacks) {
+        const delivered = await Promise.allSettled(result.callbacks.map(watch => rpc(this.env.ACCOUNTS, watch.account, 'job-dba-revoked', { name: watch.name, cid: watch.cid })));
+        assert(delivered.every(item => item.status === 'fulfilled'), 'unavailable', 'Could not notify every job; retry the signed event', 503);
+        delete result.callbacks;
       }
+      return Response.json(result);
     } catch (error) { return errorResponse(error); }
   }
-  /** Forget entries whose credential has expired: an expired credential is refused anyway. */
-  async alarm() {
+  async dispatch(tx, args) {
     const now = Math.floor(Date.now() / 1000);
-    const rows = await this.storage.list({ prefix: 'r:' });
-    const expired = [...rows].filter(([, entry]) => entry.exp < now).map(([key]) => key);
-    for (const key of expired) await this.storage.delete(key);
-    if (rows.size > expired.length) await this.storage.setAlarm(Date.now() + PRUNE_EVERY_MS);
+    switch (args.op) {
+      case 'revoked': {
+        // The whole status set: truncation could silently restore a revoked credential.
+        const rows = await tx.list({ prefix: 'r:' });
+        return { revoked: [...rows].filter(([, entry]) => entry.exp >= now).map(([key]) => key.slice(2)) };
+      }
+      case 'watch': {
+        assert(/^crd_[A-Za-z0-9]{8,64}$/.test(args.cid) && typeof args.account === 'string' && /^[A-Za-z0-9_:@.-]{1,128}$/.test(args.account) && Number.isSafeInteger(args.exp) && args.exp > now && validStatus(args.status), 'invalid_watch', 'Invalid private job revocation watch');
+        validateName(args.name);
+        const prior = await tx.get(watchKey(args.cid));
+        assert(!prior || (prior.account === args.account && prior.name === args.name), 'watch_conflict', 'This credential belongs to another job', 409);
+        const revoked = prior?.revoked === true || (await tx.get(statusKey(args.status)))?.exp >= now;
+        const watch = { cid: args.cid, account: args.account, name: args.name, status: args.status, exp: Math.max(prior?.exp || 0, args.exp), revoked: !!revoked };
+        // First registration is before activation. Renewals retain this CID watch and its
+        // sticky revocation bit, even if the issuer moves the status entry on renewal.
+        assert(new TextEncoder().encode(JSON.stringify(watch)).length <= 3072, 'invalid_watch', 'Revocation watch is too large');
+        if (JSON.stringify(prior) !== JSON.stringify(watch)) await tx.put(watchKey(args.cid), watch);
+        if (!(await tx.getAlarm())) await tx.setAlarm(Date.now() + PRUNE_EVERY_MS);
+        return { revoked: watch.revoked };
+      }
+      case 'revoke': {
+        const credentials = Array.isArray(args.credentials) ? args.credentials : [];
+        assert(credentials.length > 0 && credentials.length <= 100, 'invalid_request', 'Expected 1–100 revoked credentials');
+        let recorded = 0; const callbacks = new Map();
+        for (const credential of credentials) {
+          assert(validStatus(credential?.status) && Number.isSafeInteger(credential.exp), 'invalid_request', 'Each credential needs status { uri, idx } and exp');
+          if (credential.exp < now) continue;
+          const key = statusKey(credential.status); const prior = await tx.get(key);
+          const cid = typeof credential.cid === 'string' ? credential.cid : null;
+          if (!prior || prior.exp < credential.exp || prior.cid !== cid) await tx.put(key, { exp: Math.max(prior?.exp || 0, credential.exp), cid, recorded_at: prior?.recorded_at || now });
+          const watch = cid ? await tx.get(watchKey(cid)) : null;
+          if (watch) {
+            if (!watch.revoked) { watch.revoked = true; await tx.put(watchKey(cid), watch); }
+            callbacks.set(cid, watch); // repeats recover a previously failed cross-object callback
+          }
+          recorded++;
+        }
+        if (!(await tx.getAlarm())) await tx.setAlarm(Date.now() + PRUNE_EVERY_MS);
+        return { recorded, callbacks: [...callbacks.values()] };
+      }
+      default: assert(false, 'unknown_operation', 'Unknown internal operation', 404);
+    }
+  }
+  /** Expired status entries and job watches cannot authorize work and need no further retention. */
+  async alarm() {
+    // Renewal may extend a watch while an alarm is pruning. Read/delete together so
+    // an old snapshot cannot remove a freshly extended credential's revocation state.
+    await this.storage.transaction(async tx => {
+      let remaining = 0;
+      for (const prefix of ['r:', 'w:']) {
+        const rows = await tx.list({ prefix });
+        for (const [key, entry] of rows) {
+          if (entry.exp < Math.floor(Date.now() / 1000)) await tx.delete(key);
+          else remaining++;
+        }
+      }
+      if (remaining) await tx.setAlarm(Date.now() + PRUNE_EVERY_MS);
+    });
   }
 }

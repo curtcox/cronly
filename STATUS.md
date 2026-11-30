@@ -124,3 +124,10 @@ state; failed key sealing rolls back the charge. Setup/completion/rotation use t
 100 µ$ change price, with normal DBA verification fees when applicable; the bounded operation
 model passes the floor at 61 µ$ worst-case cost. This private foundation has no public routes yet;
 retention, retirement, queue renewal, coordinator, execution templates and UI remain before rollout.
+
+B3 / joined J6 revocation watches: private cid-to-job registrations are installed before
+activation and report earlier signed revocations. Renewals cannot clear a revocation. Failed
+AccountDO notifications return 503 so the issuer retries; duplicate callbacks do not rewrite
+job state. Watches expire with the credential and pruning is transactional. The 100 µ$ broker
+operation still passes its minimum cost floor with watch storage included. Setup routes remain
+private pending coordinator, retention/retirement and runtime integration.

@@ -51,7 +51,7 @@ function operationCost(op, action) {
   // Broker setup covers bounded issuer retries, private state (20 KiB for <=30 days),
   // key rotation bookkeeping and at most five queued retirement attempts. HTTP waits
   // stay outside the DO. Incoming DBA verification is added separately above.
-  if (op === 'dba_job') return 20 + 20 * c.rowWritten + 20 * c.doRequest + 12 * c.workerRequest + 15 * c.queueOperation + 100 * c.workerCpuMs + 24 * c.storageKBMonth + 0.5 * c.doSecond + 500 * c.rowRead;
+  if (op === 'dba_job') return 20 + 20 * c.rowWritten + 20 * c.doRequest + 12 * c.workerRequest + 15 * c.queueOperation + 100 * c.workerCpuMs + 25 * c.storageKBMonth + 0.5 * c.doSecond + 500 * c.rowRead;
   if (op === 'dba_link') return 20 + c.dbaLogin;
   if (op === 'dba_decision') return 20 + c.dbaDecision;
   return op === 'change' ? 20 : op === 'read' ? 12 + (action.job_count || 0) * 1.2 : 0;
