@@ -1,0 +1,21 @@
+import { rpc } from '../utils/rpc.js';
+import { assert } from '../utils/errors.js';
+
+/** Separate from context.secret: customer JavaScript never receives broker credentials/proofs. */
+export function jobHttpSigner(env, context, redactions) {
+  let nonce = null; let index = 0;
+  return {
+    nonce(value) { nonce = value; },
+    async sign(request) {
+      const signed = await rpc(env.ACCOUNTS, context.account.id, 'job-dba-proof', { name: context.job.name, id: context.run.id, method: request.method, url: request.url, nonce });
+      const link = await rpc(env.DBA_LINKS, signed.dba_account, 'get');
+      const watch = await rpc(env.DBA_REVOCATIONS, 'global', 'watch-status', { cid: signed.cid, account: context.account.id, name: context.job.name });
+      assert(link.account === context.account.id && watch.active && !watch.revoked, 'job_access_unavailable', 'Job access was unlinked or revoked', 409);
+      // Dots cannot occur in customer secret names, so broker labels cannot overwrite one.
+      redactions['dba.credential'] = signed.credential; redactions[`dba.proof.${index++}`] = signed.proof;
+      const headers = new Headers(request.headers);
+      headers.set('Authorization', `DBA ${signed.credential}`); headers.set('DPoP', signed.proof);
+      return new Request(request, { headers });
+    }
+  };
+}

@@ -154,3 +154,12 @@ collected solely to revoke it, never activated; ambiguous expired tickets and ex
 retain keys with needs_attention until safe expiry. Confirmed single-ticket revocation frees
 the encrypted key. Signed webhook confirmation avoids redundant issuer calls. Public routes,
 automatic maintenance/renewal, template execution and UI still remain.
+
+B3 / joined J6 HTTP runtime: only whole Authorization headers may use {{dba.hashbin.org}} or
+{{dba.subetha.us}}. A claimed prepaid hold binds the job/key/template; at most six fresh proofs
+are signed for exact method/audience URLs, including nonce retries and same-origin redirects.
+Cross-origin forwarding is refused. Local/global links, revocation watch, enabled job and
+creator-key expiry/revocation are checked; broker material never enters customer secret context.
+Echoed credentials/proofs are redacted without replacing customer redaction labels. Runs reserve
+a minimum-floor 20 µ$ surcharge before signing (six writes, 18 private requests). Public broker
+routes, automatic renewal/retirement queue and UI remain.

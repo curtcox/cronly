@@ -3,6 +3,7 @@
 import { assert } from '../utils/errors.js';
 import { dbaIssuer } from '../auth/dba.js';
 import { retainJobCredential } from './job-retention.js';
+import { jobRunProof } from './job-proofs.js';
 import { jobRetirementOp } from './job-retirement.js';
 import { digest } from '../auth/crypto.js';
 import { keyBudget } from './definitions.js';
@@ -65,6 +66,7 @@ export async function jobCredentialOp(tx, args, env) {
   const profile = await tx.get('profile');
   const job = await tx.get(`def:jobs:${name}`);
   let row = await tx.get(key);
+  if (args.op === 'job-dba-proof') return jobRunProof(tx, args, env, { name, row, profile, job });
   if (args.op === 'job-dba-status') return jobCredentialView(row);
   if (['job-dba-stop', 'job-dba-retire', 'job-dba-retired'].includes(args.op)) {
     const result = await jobRetirementOp(tx, args, env, { name, key, row, profile, save });

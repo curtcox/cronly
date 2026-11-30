@@ -2,6 +2,8 @@ import { destinationHostname, validateDestination } from './destinations.js';
 import { render } from './templates.js';
 import { redact } from './secrets.js';
 import { rpc } from '../utils/rpc.js';
+import { jobAudience } from '../utils/job-templates.js';
+import { jobHttpSigner } from './job-http.js';
 import { assert } from '../utils/errors.js';
 /**
  * Read a capped stream; include lookahead so truncation cannot expose a secret prefix. Returns the
@@ -23,17 +25,26 @@ export async function readExcerpt(response, secrets, max = 8192) {
   return { text: redacted.slice(0, max), truncated: !complete || redacted.length > max };
 }
 /** Every redirect is checked and counted; credentials do not follow cross-origin redirects. */
-export async function guardedFetch(request, env, account, signal, redirects = 0, maxRequests = 6) {
+export async function guardedFetch(request, env, account, signal, redirects = 0, maxRequests = 6, broker = null) {
   let current = request;
   for (let index = 0; ; index++) {
     const url = validateDestination(current.url);
     assert(index < maxRequests, 'subrequest_limit', 'Subrequest limit reached');
     await rpc(env.ACCOUNTS, account, 'rate-limit', { id: `destination:${destinationHostname(url)}`, limit: 60 });
+    if (broker) current = await broker.sign(current);
     const replayBody = ['GET', 'HEAD'].includes(current.method) ? undefined : await current.clone().arrayBuffer();
     const response = await (env.OUTBOUND_FETCH || fetch)(current, { redirect: 'manual', signal });
+    const nonce = response.headers.get('DPoP-Nonce');
+    if (broker && response.status === 401 && nonce && nonce.length <= 2048 && index + 1 < maxRequests) {
+      broker.nonce(nonce); await response.body?.cancel();
+      current = new Request(current.url, { method: current.method, headers: current.headers, body: replayBody });
+      continue;
+    }
     if (![301, 302, 303, 307, 308].includes(response.status) || !response.headers.has('location') || index >= redirects) return { response, subrequests: index + 1 };
     try {
       const destination = validateDestination(new URL(response.headers.get('location'), current.url).href);
+      assert(!broker || destination.origin === url.origin, 'invalid_job_destination', 'Job credentials cannot follow a cross-origin redirect', 403);
+      if (broker) broker.nonce(null);
       const headers = new Headers(current.headers);
       if (destination.origin !== url.origin) for (const name of [...headers.keys()]) headers.delete(name);
       // Follow Fetch's method rewrite rules, including HEAD preservation on 303.
@@ -51,18 +62,21 @@ export async function guardedFetch(request, env, account, signal, redirects = 0,
 /** Render, execute and redact an HTTP action within a wall-clock deadline. */
 export async function executeHttp(execution, context, env, secrets) {
   const { action } = execution;
-  const url = render(action.url, context); const headers = Object.fromEntries(Object.entries(action.headers).map(([name, value]) => [name, render(value, context)]));
+  const audience = jobAudience(action);
+  const redactions = { ...secrets };
+  const broker = audience ? jobHttpSigner(env, context, redactions) : null;
+  const url = render(action.url, context); const headers = Object.fromEntries(Object.entries(action.headers).map(([name, value]) => [name, audience && name.toLowerCase() === 'authorization' ? value : render(value, context)]));
   const body = render(action.body, context);
   const request = new Request(url, { method: action.method, headers, body: ['GET', 'HEAD'].includes(action.method) ? undefined : body });
   const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), action.timeout_seconds * 1000);
   const started = Date.now();
   try {
-    const { response, subrequests } = await guardedFetch(request, env, context.account.id, controller.signal, action.follow_redirects ? 5 : 0);
-    const excerpt = await readExcerpt(response, secrets);
+    const { response, subrequests } = await guardedFetch(request, env, context.account.id, controller.signal, action.follow_redirects ? 5 : 0, 6, broker);
+    const excerpt = await readExcerpt(response, redactions);
     const contentType = response.headers.get('content-type');
     return { status: action.success_status.some(([min, max]) => response.status >= min && response.status <= max) ? 'success' : 'failure', http_status: response.status, subrequests, duration_ms: Date.now() - started,
-      request: redact(JSON.stringify({ url, method: action.method, headers, body }), secrets).slice(0, 4096), response_headers: redact(JSON.stringify(Object.fromEntries(response.headers)), secrets).slice(0, 2048), response_excerpt: excerpt.text,
+      request: redact(JSON.stringify({ url, method: action.method, headers, body }), redactions).slice(0, 4096), response_headers: redact(JSON.stringify(Object.fromEntries(response.headers)), redactions).slice(0, 2048), response_excerpt: excerpt.text,
       // Kept apart from the bounded headers so a run's result can always state them (services/run-result.js).
-      content_type: contentType === null ? null : redact(contentType, secrets).slice(0, 256), response_truncated: excerpt.truncated };
+      content_type: contentType === null ? null : redact(contentType, redactions).slice(0, 256), response_truncated: excerpt.truncated };
   } finally { clearTimeout(timeout); }
 }

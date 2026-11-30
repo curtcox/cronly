@@ -1,3 +1,4 @@
+import { jobAudience } from '../utils/job-templates.js';
 import { isDbaKeyId } from './dba-account.js';
 import { javascriptVersion } from '../executor/javascript.js';
 import { PRICES } from '../utils/pricing.js';
@@ -30,6 +31,12 @@ export async function prepareRun(tx, args, env = {}) {
   assert(job, 'not_found', 'Job not found', 404); assert(job.enabled, 'job_disabled', 'Job is disabled', 409);
   const action = await tx.get(`def:actions:${job.action}`); assert(action, 'unknown_action', 'Action missing', 409);
   if (action.type === 'javascript' && env.ENVIRONMENT === 'production') assert(env.JS_LIVE_ACCEPTED === 'true' || (await tx.get('profile')).id === env.JS_ACCEPTANCE_ACCOUNT, 'sandbox_acceptance_required', 'JavaScript requires live sandbox acceptance', 503);
+  const audience = jobAudience(action);
+  let broker;
+  if (audience) {
+    broker = await tx.get(`dba-job:${args.name}`);
+    assert(!args.test_action && broker?.phase === 'active' && !broker.upstream_revoked && broker.meta.exp * 1000 > Date.now() && broker.meta.aud.includes(audience), 'job_access_unavailable', 'Give this job approved access before running it', 409);
+  }
   const holds = await listHolds(tx);
   assert(holds.filter(h => h.kind === 'run').length < COST_POLICY.concurrency, 'concurrency_limit', 'Maximum concurrent account runs reached', 429);
   if (job.overlap === 'skip') assert(!holds.some(h => h.job === args.name), 'overlap', 'Previous run is unfinished', 409);
@@ -56,7 +63,7 @@ export async function prepareRun(tx, args, env = {}) {
   // deletion. Activity already tracks recency in the reservation's balance row.
   if (args.test_action && !await tx.get(`job-index:${args.name}`)) await tx.put(`job-index:${args.name}`, { name: args.name, account: args.account, updated_at: now });
   let hold;
-  try { hold = await reserve(tx, { id: args.id, amount, job: args.name, action: job.action, kind: 'run', budget: job.budget, ...(dba ? { dba } : {}), ...await keyBudget(tx, keyId), execution: { version: action.type === 'javascript' ? await javascriptVersion(action) : null, action, vars, secrets, job, input: args.input, trigger: args.trigger, scheduled_at: args.scheduled_at, attempt: args.attempt || 0 }, ttl_ms: 120000 }, now, { name: args.name, now, items: activity }); }
+  try { hold = await reserve(tx, { id: args.id, amount, job: args.name, action: job.action, kind: 'run', budget: job.budget, ...(dba ? { dba } : {}), ...await keyBudget(tx, keyId), execution: { ...(broker ? { broker_jkt: broker.identity.jkt } : {}), version: action.type === 'javascript' ? await javascriptVersion(action) : null, action, vars, secrets, job, input: args.input, trigger: args.trigger, scheduled_at: args.scheduled_at, attempt: args.attempt || 0 }, ttl_ms: 120000 }, now, { name: args.name, now, items: activity }); }
   catch (error) {
     if (keyId && keyId === job.creator_key_id) error.details = { ...error.details, creator_bound: true };
     throw error;

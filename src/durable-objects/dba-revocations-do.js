@@ -34,6 +34,10 @@ export class DbaRevocationsDO {
         const rows = await tx.list({ prefix: 'r:' });
         return { revoked: [...rows].filter(([, entry]) => entry.exp >= now).map(([key]) => key.slice(2)) };
       }
+      case 'watch-status': {
+        const watch = await tx.get(watchKey(args.cid));
+        return { active: !!watch && watch.exp > now && watch.account === args.account && watch.name === args.name, revoked: watch?.revoked === true };
+      }
       case 'watch': {
         assert(/^crd_[A-Za-z0-9]{8,64}$/.test(args.cid) && typeof args.account === 'string' && /^[A-Za-z0-9_:@.-]{1,128}$/.test(args.account) && Number.isSafeInteger(args.exp) && args.exp > now && validStatus(args.status), 'invalid_watch', 'Invalid private job revocation watch');
         validateName(args.name);

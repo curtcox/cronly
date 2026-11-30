@@ -1,3 +1,4 @@
+import { jobAudience } from './job-templates.js';
 // Provider list prices checked 2026-11-15; source links in docs/business/pricing.md.
 export const COST_POLICY = Object.freeze({
   workerRequest: 0.30, workerCpuMs: 0.02, doRequest: 0.15,
@@ -45,7 +46,10 @@ export function worstCaseCost(op, action = {}, { dba = false } = {}) {
 function operationCost(op, action) {
   const c = COST_POLICY;
   const base = c.runDoRequests * c.doRequest + c.runRowWrites * c.rowWritten + 6 * c.queueOperation + c.runWorkerRequests * c.workerRequest + 20 * c.workerCpuMs + 16 * c.storageKBMonth + c.doSecond * 0.2 + 3000 * c.rowRead;
-  if (op === 'run' || op === 'hook') return base + (op === 'hook' ? 2 : 0) + (action.type === 'javascript' ? c.dynamicWorkerDay + c.workerRequest + action.cpu_ms * c.workerCpuMs + action.subrequests * 2.3 : 0);
+  // Six fresh signatures: hold counters, local/global link and watch reads, crypto CPU,
+  // bounded DO turns and counter storage. This is added before reserving the HTTP run.
+  if (op === 'dba_job_proof') return 6 * c.rowWritten + 18 * c.doRequest + 100 * c.workerCpuMs + 150 * c.rowRead + c.storageKBMonth + 0.5 * c.doSecond;
+  if (op === 'run' || op === 'hook') return base + (jobAudience(action) ? operationCost('dba_job_proof', {}) : 0) + (op === 'hook' ? 2 : 0) + (action.type === 'javascript' ? c.dynamicWorkerDay + c.workerRequest + action.cpu_ms * c.workerCpuMs + action.subrequests * 2.3 : 0);
   // A DBA link charges a change before cronly pays DBA for the OIDC sign-in; an online decision
   // is a durable hold settled after DBA answers (change-sized bookkeeping plus DBA's price).
   // Broker setup covers bounded issuer retries, private state (20 KiB for <=30 days),
