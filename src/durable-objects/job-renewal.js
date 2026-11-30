@@ -27,8 +27,10 @@ export async function jobRenewalOp(tx, args, env, { name, key, row, profile, job
     const keyId = args.key_id || job.creator_key_id;
     const billed = { ...args, key_id: keyId, dba: args.dba || isDbaKeyId(keyId) };
     if (args.dry_run) return { row, billing: { quote_microdollars: price('dba_job', {}, { dba: billed.dba }), cost_microdollars: 0 } };
+    delete row.maintenance_paused;
     assert(!row.maintenance_id || row.maintenance_id === args.id, 'job_renewal_pending', 'Finish the current renewal before starting another', 409);
     if (!operation) {
+      delete row.maintenance_paused;
       operation = { kind: 'renew', id: args.id, hash, key_id: keyId, previous: row.meta, attempts: 0, billing: await bill(tx, billed, name, 'renew', hash, job.budget) };
       row.operations = [...row.operations, operation].slice(-8); row.maintenance_id = args.id;
       const opened = await openJobIdentity(env, profile.id, name, row.identity);
@@ -51,7 +53,7 @@ export async function jobRenewalOp(tx, args, env, { name, key, row, profile, job
   assert(operation && row.maintenance_id === args.id, 'job_operation_changed', 'Job renewal changed', 409);
   if (args.op === 'job-dba-renew-activate') {
     assert(operation.needs_watch && row.meta.cid === args.cid, 'job_operation_changed', 'Renewal watch changed', 409);
-    operation.done = true; delete operation.needs_watch; delete operation.nonce; delete row.maintenance_id;
+    operation.done = true; delete operation.needs_watch; delete operation.nonce; delete row.maintenance_id; delete row.queue_deadline;
   } else {
     assert(args.op === 'job-dba-renewed' && operation.attempts === args.attempt && !operation.done && !operation.needs_watch, 'job_operation_changed', 'Job renewal attempt changed', 409);
     assert(['renewed', 'nonce', 'failed', 'refused'].includes(args.status), 'invalid_job_renewal', 'Invalid renewal result', 502);
@@ -68,7 +70,7 @@ export async function jobRenewalOp(tx, args, env, { name, key, row, profile, job
     if (!operation.needs_watch && (args.status === 'refused' || operation.attempts >= JOB_RENEWAL_ATTEMPTS)) {
       // Keep the old credential/key for self-revocation, including an unknown renewed version
       // with this same cid. Do not restart automatic billing with another operation id.
-      row.phase = 'needs_reapproval'; delete row.maintenance_id;
+      row.phase = 'needs_reapproval'; delete row.maintenance_id; delete row.queue_deadline;
     }
   }
   await save(tx, key, row);

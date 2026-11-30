@@ -89,7 +89,7 @@ it('stops a claimed job when disabled or unlinked, with no outgoing call', async
   await claim(); await call('toggle-job', { account: 'alice', name: 'nightly', id: 'disable', enabled: false });
   await expect(executeHttp(execution, context, env, {})).rejects.toMatchObject({ code: 'job_access_unavailable' });
   await call('toggle-job', { account: 'alice', name: 'nightly', id: 'enable', enabled: true }); await call('dba-unlink');
-  await expect(executeHttp(execution, context, env, {})).rejects.toMatchObject({ code: 'job_link_changed' }); expect(env.OUTBOUND_FETCH).not.toHaveBeenCalled();
+  await expect(executeHttp(execution, context, env, {})).rejects.toMatchObject({ code: 'job_access_unavailable' }); expect(env.OUTBOUND_FETCH).not.toHaveBeenCalled();
 });
 it('checks the global link and signed revocation watch even when the local row looks active', async () => {
   await claim(); await rpc(env.DBA_LINKS, 'dba_alice', 'release', { account: 'alice' });

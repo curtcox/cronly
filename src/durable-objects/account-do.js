@@ -1,4 +1,5 @@
 import { jobCredentialOp } from './job-credentials.js';
+import { runDueJobTask, flushJobTask, nextRetirementWatchdog, runRetirementWatchdog } from './job-schedule.js';
 import { pruneJobCredentials } from './job-retention.js';
 import { summaryCredentialIds } from '../services/summary-credentials.js';
 import { errorResponse, assert } from '../utils/errors.js';
@@ -292,10 +293,17 @@ export class AccountDO {
         if (hold.expires_at <= now) await settle(tx, hold.id, hold.amount, now);
         else next = Math.min(next || Infinity, hold.expires_at);
       }
+      const due = (await tx.get('dba-job-schedule') || [])[0]?.at;
+      if (due) next = Math.min(next || Infinity, Math.max(now + 1000, due));
+      const watchdog = await nextRetirementWatchdog(tx);
+      if (watchdog) next = Math.min(next || Infinity, Math.max(now + 1000, watchdog));
       const expiry = await pruneJobCredentials(tx, now);
       if (expiry) next = Math.min(next || Infinity, expiry);
       if (next) await tx.setAlarm(next);
     });
+    await runRetirementWatchdog(this);
+    await runDueJobTask(this);
+    await flushJobTask(this);
     try { await this.syncJobs(); } catch {
       // Synchronization may yield to new reservations. Its retry must not delay
       // either the next existing expiry or a newly committed hold's deadline.

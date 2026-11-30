@@ -171,3 +171,12 @@ registration retries do not renew or charge again. Job/creator caps, expiry and 
 are checked; disabled/unlinked jobs cannot renew. Refusal/exhaustion stops further automatic
 billing and retains the old key/credential for revoking the same cid. Queue scheduling at
 two-thirds lifetime and public surfaces are still unbuilt.
+
+B3 / joined J6 scheduling: Account alarms prepay one renewal at two-thirds lifetime, then a
+secret-free Queue message performs at most three issuer attempts under the same receipt.
+Deleted/unlinked jobs stop in the definition/link transaction and queue at most five prepaid
+retirement attempts. Disabled jobs leave the renewal schedule. Empty wallets/caps pause once;
+failed or interrupted enqueue has a watchdog, and stale/replayed queue messages cannot create
+new billing or use a replacement key. Issuer HTTP stays in Worker turns. Bounded watch/status
+metadata, schedule/outbox/watchdog sizes and a month-rollover/redelivery test preserve the
+100 µ$ broker cost floor. Public routes/UI, rotation tooling and real J9 job checks remain.

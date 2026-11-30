@@ -1,3 +1,4 @@
+import { consumeJobMaintenance } from './executor/job-maintenance.js';
 import { isDbaKeyId } from './durable-objects/dba-account.js';
 import { summaryCredentialIds } from './services/summary-credentials.js';
 import { worstCaseCost } from './utils/cost-policy.js';
@@ -150,7 +151,7 @@ async function handle(route, request, env, auth) {
 const worker = {
   async scheduled(_event, env, ctx) { ctx.waitUntil(runCostMonitor(env)); },
   async queue(batch, env, ctx) {
-    for (const message of batch.messages) { try { await consume(message, env, ctx); } catch (error) { console.error('Queue operation failed', error.code || 'internal_error'); message.retry(); } }
+    for (const message of batch.messages) { try { if (message.body.kind === 'job-maintenance') await consumeJobMaintenance(message, env); else await consume(message, env, ctx); } catch (error) { console.error('Queue operation failed', error.code || 'internal_error'); message.retry(); } }
   },
   async fetch(request, env) {
     const path = new URL(request.url).pathname;

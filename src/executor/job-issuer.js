@@ -106,7 +106,7 @@ export async function verifyJobCredential(env, expected, credential, previous = 
     throw new ApiError(502, 'invalid_job_credential', 'The issuer returned an invalid job credential');
   }
   const { payload } = result;
-  assert(payload.svc === undefined && payload.acct === expected.requested_account && payload.cnf?.jkt === expected.jkt && payload.aud.length > 0 && payload.aud.every(name => expected.access.aud.includes(name)) && payload.grants.every(child => expected.access.grants.some(parent => budgetNarrower(child, parent))) && payload.exp > Date.now() / 1000 && payload.exp - payload.iat <= expected.access.lifetime_seconds, 'invalid_job_credential', 'The issued job credential does not match its approval', 502);
+  assert(new TextEncoder().encode(payload.status.status_list.uri).length <= 512 && payload.svc === undefined && payload.acct === expected.requested_account && payload.cnf?.jkt === expected.jkt && payload.aud.length > 0 && payload.aud.every(name => expected.access.aud.includes(name)) && payload.grants.every(child => expected.access.grants.some(parent => budgetNarrower(child, parent))) && payload.exp > Date.now() / 1000 && payload.exp - payload.iat <= expected.access.lifetime_seconds, 'invalid_job_credential', 'The issued job credential does not match its approval', 502);
   assert(!previous || (payload.cid === previous.cid && payload.sub === previous.sub && payload.iat >= previous.iat && payload.exp >= previous.exp), 'invalid_job_credential', 'Renewal changed the job identity', 502);
   return payload;
 }

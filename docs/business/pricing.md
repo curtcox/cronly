@@ -163,7 +163,8 @@ Verify actual domain/account bills and analytics schema during L14.
 
 ### Delegated job broker (joined J6, private implementation)
 
-Public setup routes and the approval UI are not exposed yet. A broker setup, explicit
+Public setup routes and the approval UI are not exposed yet. Automatic renewal at two-thirds
+lifetime and bounded retirement queue processing are implemented privately. A broker setup, explicit
 completion, master-key rewrap or renewal prepays one 100 µ$ operation, plus normal incoming
 DBA verification fees. Job and authorizing-key budgets apply. Setup/renewal limits issuer
 retries to three; setup also covers at most five retirement attempts. Unknown approvals retain
@@ -181,3 +182,9 @@ Renewal preserves the approved key/account/cid and may only retain narrowed perm
 refusal or three failed attempts stops further automatic billing and requires reapproval; the
 old credential/key stays available for self-revoking the same cid, including a lost renewal
 reply. No failed operation starts another fee by choosing a new background operation id.
+
+Maintenance uses one secret-free queue message and the original operation id across retries
+and redelivery. A failed or interrupted send pauses maintenance for owner recovery; watchdogs
+retain the key and expose the pause. No empty-wallet retry loop or new background fee is
+started. Private state (20 KiB), a 1 KiB revocation watch, and bounded expiry/schedule/outbox/
+watchdog metadata fit the existing 25 KB-month allowance even across a short February.

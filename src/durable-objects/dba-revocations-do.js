@@ -39,7 +39,7 @@ export class DbaRevocationsDO {
         return { active: !!watch && watch.exp > now && watch.account === args.account && watch.name === args.name, revoked: watch?.revoked === true };
       }
       case 'watch': {
-        assert(/^crd_[A-Za-z0-9]{8,64}$/.test(args.cid) && typeof args.account === 'string' && /^[A-Za-z0-9_:@.-]{1,128}$/.test(args.account) && Number.isSafeInteger(args.exp) && args.exp > now && validStatus(args.status), 'invalid_watch', 'Invalid private job revocation watch');
+        assert(/^crd_[A-Za-z0-9]{8,64}$/.test(args.cid) && typeof args.account === 'string' && /^[A-Za-z0-9_:@.-]{1,128}$/.test(args.account) && Number.isSafeInteger(args.exp) && args.exp > now && validStatus(args.status) && new TextEncoder().encode(args.status.uri).length <= 512, 'invalid_watch', 'Invalid private job revocation watch');
         validateName(args.name);
         const prior = await tx.get(watchKey(args.cid));
         assert(!prior || (prior.account === args.account && prior.name === args.name), 'watch_conflict', 'This credential belongs to another job', 409);
@@ -47,7 +47,7 @@ export class DbaRevocationsDO {
         const watch = { cid: args.cid, account: args.account, name: args.name, status: args.status, exp: Math.max(prior?.exp || 0, args.exp), revoked: !!revoked };
         // First registration is before activation. Renewals retain this CID watch and its
         // sticky revocation bit, even if the issuer moves the status entry on renewal.
-        assert(new TextEncoder().encode(JSON.stringify(watch)).length <= 3072, 'invalid_watch', 'Revocation watch is too large');
+        assert(new TextEncoder().encode(watchKey(args.cid) + JSON.stringify(watch)).length <= 1024, 'invalid_watch', 'Revocation watch is too large');
         if (JSON.stringify(prior) !== JSON.stringify(watch)) await tx.put(watchKey(args.cid), watch);
         if (!(await tx.getAlarm())) await tx.setAlarm(Date.now() + PRUNE_EVERY_MS);
         return { revoked: watch.revoked };

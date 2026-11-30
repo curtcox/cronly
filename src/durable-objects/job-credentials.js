@@ -3,6 +3,7 @@
 import { assert } from '../utils/errors.js';
 import { dbaIssuer } from '../auth/dba.js';
 import { retainJobCredential } from './job-retention.js';
+import { syncJobSchedule } from './job-schedule.js';
 import { jobRenewalOp } from './job-renewal.js';
 import { jobRunProof } from './job-proofs.js';
 import { jobRetirementOp } from './job-retirement.js';
@@ -25,10 +26,11 @@ export function jobCredentialView(row) {
   return { status: row.phase === 'active' && !active(row) ? 'expired' : row.phase, jkt: row.identity?.jkt, key_version: row.identity?.sealed.key_version,
     ...(row.phase === 'pending' ? { approval_url: row.approval_url, request_expires_at: row.request_expires_at } : {}),
     ...(row.meta ? { cid: row.meta.cid, device_id: row.meta.sub, audiences: row.meta.aud, expires_at: row.meta.exp * 1000, renew_at: row.renew_at } : {}),
-    created_at: row.created_at, retained_until: row.retention_deadline, ...(row.retirement_attempts !== undefined ? { cleanup_attempts: row.retirement_attempts } : {}) };
+    maintenance_paused: !!row.maintenance_paused, created_at: row.created_at, retained_until: row.retention_deadline, ...(row.retirement_attempts !== undefined ? { cleanup_attempts: row.retirement_attempts } : {}) };
 }
 async function save(tx, key, row) {
   assert(new TextEncoder().encode(JSON.stringify(row)).length <= JOB_BROKER_MAX_BYTES, 'job_access_size', 'Job credential state exceeds its storage allowance', 502);
+  await syncJobSchedule(tx, key.slice(8), row);
   await tx.put(key, row);
 }
 async function linked(tx, env) {
@@ -72,6 +74,16 @@ export async function jobCredentialOp(tx, args, env) {
     return { view: jobCredentialView(result.row), ...result.billing, ...result.private };
   }
   if (args.op === 'job-dba-proof') return jobRunProof(tx, args, env, { name, row, profile, job });
+  if (args.op === 'job-dba-task') {
+    const operation = row?.operations.find(item => item.kind === 'renew' && item.id === args.id);
+    return { stale: !row?.identity || row.identity.jkt !== args.jkt || (args.task === 'renew' && (row.maintenance_paused || row.maintenance_id !== args.id || operation?.done)), status: jobCredentialView(row).status };
+  }
+  if (['job-dba-queued', 'job-dba-maintenance-pause'].includes(args.op)) {
+    if (!row?.identity || row.identity.jkt !== args.jkt || (args.id && row.maintenance_id !== args.id)) return jobCredentialView(row);
+    if (args.op === 'job-dba-queued') { row.queue_deadline = args.deadline; }
+    else { row.maintenance_paused = true; delete row.queue_deadline; if (args.retiring) row.phase = 'needs_attention'; }
+    await save(tx, key, row); return jobCredentialView(row);
+  }
   if (args.op === 'job-dba-status') return jobCredentialView(row);
   if (['job-dba-stop', 'job-dba-retire', 'job-dba-retired'].includes(args.op)) {
     const result = await jobRetirementOp(tx, args, env, { name, key, row, profile, save });

@@ -1,3 +1,4 @@
+import { stopJobBroker } from './job-schedule.js';
 import { assert } from '../utils/errors.js';
 import { charge } from './ledger.js';
 import { price } from '../utils/pricing.js';
@@ -100,5 +101,7 @@ export async function dbaAccountOp(tx, args) {
 
 // Credentials belong to the DBA account; a different (or no) link must not inherit them.
 async function deleteCredentials(tx) {
+  const profile = await tx.get('profile');
+  for (const [key] of await tx.list({ prefix: 'def:jobs:' })) await stopJobBroker(tx, profile.id, key.slice('def:jobs:'.length));
   for (const key of (await tx.list({ prefix: 'dba-key:' })).keys()) await tx.delete(key);
 }

@@ -39,3 +39,11 @@ it('prevents another job from taking a watch and prunes expired state', async ()
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime((value.exp + 1) * 1000);
   await object.alarm(); expect(await storage.list({})).toEqual(new Map());
 });
+
+it('bounds maximal private watches including their storage key', async () => {
+  const value = { ...watch(), cid: `crd_${'c'.repeat(64)}`, account: 'a'.repeat(128), name: 'j'.repeat(64), status: { uri: 'u'.repeat(512), idx: 2147483647 } };
+  expect((await call('watch', value)).status).toBe(200);
+  const [key, saved] = [...await storage.list({ prefix: 'w:' })][0];
+  expect(new TextEncoder().encode(key + JSON.stringify(saved)).length).toBeLessThanOrEqual(1024);
+  expect((await call('watch', { ...value, status: { ...value.status, uri: 'u'.repeat(513) } })).status).toBe(400);
+});

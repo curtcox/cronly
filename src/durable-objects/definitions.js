@@ -1,3 +1,4 @@
+import { stopJobBroker, syncJobSchedule } from './job-schedule.js';
 import { COLLECTIONS, normalize, validateConfig, validateName } from '../services/definitions.js';
 import { assert } from '../utils/errors.js';
 import { encryptSecret, secretMetadata } from '../executor/secrets.js';
@@ -98,7 +99,11 @@ export async function mutate(tx, args, env, receipt = {}) {
     else await tx.put(`def:${kind}:${name}`, config[kind][name]);
     // Only explicit job edits change scheduling state. Reservations load the
     // current action, and public reads derive its quote without rewriting jobs.
-    if (kind === 'jobs') await tx.put(`sync:${name}`, { name, account: args.account, version: crypto.randomUUID() });
+    if (kind === 'jobs') {
+      await tx.put(`sync:${name}`, { name, account: args.account, version: crypto.randomUUID() });
+      if (operation.delete) await stopJobBroker(tx, args.account, name);
+      else await syncJobSchedule(tx, name, await tx.get(`dba-job:${name}`));
+    }
   }
   await tx.put(`audit:${Date.now()}:${receipt.chargeId || args.id}`, { id: receipt.chargeId || args.id, changes, created_at: Date.now(), key_id: args.key_id || null });
   const result = { changes, quote_microdollars: quote, cost_microdollars: quote, balance_microdollars: balance_microdollars - quote };
