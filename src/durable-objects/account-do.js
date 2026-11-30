@@ -1,3 +1,4 @@
+import { jobCredentialOp } from './job-credentials.js';
 import { summaryCredentialIds } from '../services/summary-credentials.js';
 import { errorResponse, assert } from '../utils/errors.js';
 import { digest } from '../auth/crypto.js';
@@ -32,6 +33,7 @@ export class AccountDO {
     } catch (error) { return errorResponse(error); }
   }
   async dispatch(tx, args) {
+    if (typeof args.op === 'string' && args.op.startsWith('job-dba-')) return jobCredentialOp(tx, args, this.env);
     switch (args.op) {
       case 'init': {
         if (!await tx.get('profile')) {

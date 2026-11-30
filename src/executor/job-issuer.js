@@ -1,0 +1,112 @@
+// All issuer HTTP runs in Worker/queue turns, outside JobDO's billable wall-clock waits.
+import { dbaIssuer } from '../auth/dba.js';
+import { assert, ApiError } from '../utils/errors.js';
+import { createVerifier } from '../vendor/devicebasedauth/verifier.js';
+import { decodeJws } from '../vendor/devicebasedauth/jose.js';
+import { isNarrowing } from '../vendor/devicebasedauth/grants.js';
+
+const verifiers = new Map();
+const CLIENTS = new WeakMap();
+const JSON_LIMIT = 32768;
+
+function issuer(env) {
+  const value = dbaIssuer(env);
+  assert(value, 'job_issuer_unavailable', 'The job credential issuer is not configured', 503);
+  return value;
+}
+async function bytes(response, max) {
+  const chunks = []; let size = 0;
+  const reader = response.body?.getReader();
+  if (!reader) return new Uint8Array();
+  try {
+    for (;;) {
+      const part = await reader.read(); if (part.done) break;
+      size += part.value.byteLength;
+      assert(size <= max, 'job_issuer_response', 'The credential issuer returned an oversized response', 502);
+      chunks.push(part.value);
+    }
+  } finally { await reader.cancel().catch(() => {}); }
+  const result = new Uint8Array(size); let offset = 0;
+  for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.byteLength; }
+  return result;
+}
+async function boundedFetch(env, url, init = {}, max = JSON_LIMIT) {
+  try {
+    const response = await (env.JOB_DBA_FETCH || fetch)(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(3000) });
+    if (response.status >= 300 && response.status < 400) {
+      await response.body?.cancel(); throw new ApiError(502, 'job_issuer_redirect', 'The credential issuer redirected a request');
+    }
+    // Only parsed content reaches the verifier; upstream encoding/length headers describe the
+    // original stream and cannot be reused after buffering a decoded response.
+    return new Response(await bytes(response, max), { status: response.status, headers: { 'Content-Type': response.headers.get('Content-Type') || 'application/json' } });
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(503, 'job_issuer_unavailable', 'The credential issuer could not be reached');
+  }
+}
+async function json(env, url, init) {
+  const target = new URL(url);
+  assert(target.origin === issuer(env) && !target.username && !target.password && !target.hash, 'invalid_job_issuer_url', 'Credential requests must stay on the configured issuer', 502);
+  const response = await boundedFetch(env, target.href, init);
+  let data;
+  try { data = await response.json(); } catch { throw new ApiError(502, 'job_issuer_response', 'The credential issuer returned invalid JSON'); }
+  assert(data && typeof data === 'object' && !Array.isArray(data), 'job_issuer_response', 'The credential issuer returned an invalid object', 502);
+  assert(response.ok, response.status === 401 ? 'job_credential_refused' : 'job_issuer_refused', 'The credential issuer refused the request', response.status === 401 ? 401 : 502);
+  return data;
+}
+
+/** Start a paid-by-the-coordinator enrollment; only the public signed request leaves Cronly. */
+export async function startJobEnrollment(env, request, now = Date.now()) {
+  assert(typeof request === 'string' && request.length <= 8192, 'invalid_job_request', 'Invalid signed job enrollment');
+  const data = await json(env, `${issuer(env)}/api/v1/enrollments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request }) });
+  let approval, poll;
+  try { approval = new URL(data.approval_url); poll = new URL(data.poll_url); } catch { /* refused below */ }
+  assert(/^enr_[A-Za-z0-9_-]{8,100}$/.test(data.enrollment_id) && approval?.origin === issuer(env) && !approval.username && !approval.password && approval.pathname === '/approve.html' && !approval.search && approval.hash.startsWith('#enr_') && approval.href.length <= 16384 && poll?.origin === issuer(env) && !poll.username && !poll.password && !poll.hash && poll.pathname === `/api/v1/enrollments/${data.enrollment_id}` && [...poll.searchParams.keys()].length === 1 && (poll.searchParams.get('poll_token')?.length || 0) >= 8 && poll.href.length <= 4096, 'job_issuer_response', 'The credential issuer returned invalid enrollment URLs', 502);
+  assert(Number.isInteger(data.expires_in) && data.expires_in > 0 && data.expires_in <= 3600 && Number.isInteger(data.interval) && data.interval >= 1 && data.interval <= 60, 'job_issuer_response', 'Invalid enrollment timing', 502);
+  return { id: data.enrollment_id, approval_url: approval.href, poll_url: poll.href, expires_at: now + data.expires_in * 1000, interval: data.interval };
+}
+
+/** Poll once after explicit completion; never start an unpaid background polling loop. */
+export async function pollJobEnrollment(env, enrollment) {
+  const url = new URL(enrollment.poll_url);
+  assert(url.pathname === `/api/v1/enrollments/${enrollment.id}` && url.searchParams.has('poll_token'), 'invalid_job_issuer_url', 'Invalid enrollment poll URL', 502);
+  const data = await json(env, url.href);
+  assert(['pending', 'denied', 'expired', 'approved'].includes(data.status), 'job_issuer_response', 'Invalid enrollment result', 502);
+  if (data.status === 'approved') assert(typeof data.credential === 'string' && data.credential.length <= 16384, 'job_issuer_response', 'Invalid issued credential', 502);
+  return data;
+}
+
+function budgetNarrower(child, parent) {
+  const childBudget = child.limits?.spend_usd_per_month;
+  const parentBudget = parent.limits?.spend_usd_per_month;
+  if (typeof childBudget !== 'number' || childBudget < 0 || childBudget > parentBudget) return false;
+  // The shared delegator conservatively requires identical limits. Compare the decreasing
+  // spend ceiling separately, retaining its exact checks for every other constraint.
+  const withoutBudget = grant => { const copy = structuredClone(grant); if (copy.limits) { delete copy.limits.spend_usd_per_month; if (!Object.keys(copy.limits).length) delete copy.limits; } return copy; };
+  return isNarrowing(withoutBudget(child), withoutBudget(parent));
+}
+function verifier(env, audience) {
+  // A function binding exists only in tests; never share its cache with another fake issuer.
+  let cache = verifiers;
+  if (typeof env.JOB_DBA_FETCH === 'function') { if (!CLIENTS.has(env.JOB_DBA_FETCH)) CLIENTS.set(env.JOB_DBA_FETCH, new Map()); cache = CLIENTS.get(env.JOB_DBA_FETCH); }
+  const key = `${issuer(env)} ${audience}`;
+  if (!cache.has(key)) cache.set(key, createVerifier({ issuer: issuer(env), audience, fetch: (url, init) => boundedFetch(env, url, init, 131072) }));
+  return cache.get(key);
+}
+
+/** Verify the issuer signature/status, then enforce the exact saved key, owner and approval. */
+export async function verifyJobCredential(env, expected, credential, previous = null) {
+  let result, audience;
+  try { const { payload } = decodeJws(credential, 16384); audience = expected.access.aud.find(name => Array.isArray(payload.aud) && payload.aud.includes(name)); } catch { /* refused below */ }
+  assert(audience, 'invalid_job_credential', 'The issued credential does not name a requested audience', 502);
+  try { result = await verifier(env, audience).verify(credential); }
+  catch (error) {
+    if (['revoked', 'expired'].includes(error.code)) throw new ApiError(401, 'job_credential_refused', 'The job credential needs reapproval');
+    if (error instanceof ApiError || ['jwks_unavailable', 'status_unavailable'].includes(error.code)) throw new ApiError(503, 'job_issuer_unavailable', 'The job credential could not be verified');
+    throw new ApiError(502, 'invalid_job_credential', 'The issuer returned an invalid job credential');
+  }
+  const { payload } = result;
+  assert(payload.svc === undefined && payload.acct === expected.requested_account && payload.cnf?.jkt === expected.jkt && payload.aud.length > 0 && payload.aud.every(name => expected.access.aud.includes(name)) && payload.grants.every(child => expected.access.grants.some(parent => budgetNarrower(child, parent))) && payload.exp > Date.now() / 1000 && payload.exp - payload.iat <= expected.access.lifetime_seconds, 'invalid_job_credential', 'The issued job credential does not match its approval', 502);
+  assert(!previous || (payload.cid === previous.cid && payload.sub === previous.sub && payload.iat >= previous.iat && payload.exp >= previous.exp), 'invalid_job_credential', 'Renewal changed the job identity', 502);
+  return payload;
+}

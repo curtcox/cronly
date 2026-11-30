@@ -3,13 +3,14 @@ export const PRICES = Object.freeze({ run: 79, hook: 5, change: 100, read: 21, r
 /**
  * Quote the maximum integer charge before any billable work starts. `dba` is a request
  * authenticated by a devicebasedauth.org credential (`true`, or the number of verifications when
- * it answered timed challenges first): its reads and runs (including unattended attempts)
+ * it answered timed challenges first): its reads, runs (including unattended attempts) and job-broker operations
  * carry `dbaRequest` per verification. Other operations' margins already cover that.
  */
 export function price(op, action = {}, { dba = false } = {}) {
-  return operationPrice(op, action) + (['read', 'run', 'hook'].includes(op) ? dbaVerifications(dba) * PRICES.dbaRequest : 0);
+  return operationPrice(op, action) + (['read', 'run', 'hook', 'dba_job'].includes(op) ? dbaVerifications(dba) * PRICES.dbaRequest : 0);
 }
 function operationPrice(op, action) {
+  if (op === 'dba_job') return PRICES.change;
   if (op === 'dba_link') return PRICES.change;
   if (op === 'dba_decision') return PRICES.dbaDecision;
   if (op === 'run' || op === 'hook') return PRICES.run + (op === 'hook' ? PRICES.hook : 0) + (action.type === 'javascript' ? PRICES.jsActivation + Math.ceil(action.cpu_ms * PRICES.jsCpuMs) + action.subrequests * PRICES.jsSubrequest : 0);

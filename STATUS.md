@@ -110,3 +110,17 @@ Enrollment requests pin the already-linked DBA account and notify Cronly on revo
 adding audience authority. Explicit sibling grants and finite micro-dollar budgets are bounded
 to 4 KiB; master-key rotation preserves the device identity. Crypto/rotation tests pass. This
 foundation is not yet exposed by an API; enrollment polling, renewal, templates and UI remain.
+
+B3 / joined J6 issuer boundary: bounded enrollment/poll helpers reject redirects and foreign
+issuer URLs; returned credentials must pass real signature/status verification plus saved
+owner/key, audience, action/resource/budget and lifetime checks. Owner-narrowed audiences are
+accepted. These helpers remain internal; paid state/queue/runtime integration is next. External
+issuer HTTP must stay in Worker/queue turns so Durable Objects do not wait on remote networks.
+
+B3 / joined J6 paid state: private AccountDO broker rows now keep key creation and its fixed
+prepayment atomic, encrypt poll tokens and issued credentials, bound same-operation retries,
+and separate verified approval from activation so a concurrent revocation wins. Quotes preserve
+state; failed key sealing rolls back the charge. Setup/completion/rotation use the existing
+100 µ$ change price, with normal DBA verification fees when applicable; the bounded operation
+model passes the floor at 61 µ$ worst-case cost. This private foundation has no public routes yet;
+retention, retirement, queue renewal, coordinator, execution templates and UI remain before rollout.
