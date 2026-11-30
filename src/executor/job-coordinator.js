@@ -1,0 +1,74 @@
+// Worker/queue orchestration only: no issuer HTTP runs inside an AccountDO turn.
+import { rpc } from '../utils/rpc.js';
+import { assert } from '../utils/errors.js';
+import { validateName } from '../services/definitions.js';
+import { validateDestination } from './destinations.js';
+import { normalizeJobAccess } from './job-identity.js';
+import { startJobEnrollment, pollJobEnrollment, verifyJobCredential } from './job-issuer.js';
+
+const call = (env, account, name, op, args = {}) => rpc(env.ACCOUNTS, account, `job-dba-${op}`, { ...args, name });
+// Deliberately select public fields: private RPC results include poll tokens and signed requests.
+const publicResult = result => ({ ...result.view, ...Object.fromEntries(['cost_microdollars', 'balance_microdollars', 'quote_microdollars'].filter(key => result[key] !== undefined).map(key => [key, result[key]])) });
+async function linked(env, account, name) {
+  const link = await call(env, account, name, 'link');
+  assert(env.DBA_LINKS && (await rpc(env.DBA_LINKS, link.dba_account, 'get')).account === account, 'account_not_linked', 'Confirm this account’s devicebasedauth.org link before giving a job access', 409);
+  return link;
+}
+function options(value, auth) {
+  assert(value && typeof value.id === 'string' && value.id.length > 0 && value.id.length <= 128, 'invalid_idempotency_key', 'Expected an idempotency key');
+  // Public JSON never becomes a private RPC argument (especially verified_payload/credential).
+  return { id: value.id, ...(auth.key_id ? { key_id: auth.key_id } : {}), ...(auth.dba ? { dba: auth.dba } : {}), ...(value.dry_run ? { dry_run: true } : {}) };
+}
+
+/** Prepay setup, create the job key atomically, then start one bounded issuer enrollment. */
+export async function beginJobAccess(env, account, name, value, auth = {}) {
+  validateName(name);
+  const args = options(value, auth); const access = normalizeJobAccess(value.access);
+  // Preserve Cronly's anti-loop guard: job credentials do not authorize calling Cronly itself.
+  for (const audience of access.aud) validateDestination(`https://${audience}/`);
+  await linked(env, account, name);
+  const started = await call(env, account, name, 'begin', { ...args, access });
+  if (!started.request) return publicResult(started);
+  const enrollment = await startJobEnrollment(env, started.request);
+  return publicResult(await call(env, account, name, 'started', { id: started.operation_id, enrollment }));
+}
+
+async function activate(env, account, name, id, meta) {
+  const watched = await rpc(env.DBA_REVOCATIONS, 'global', 'watch', { account, name, cid: meta.cid, status: meta.status, exp: meta.exp });
+  if (watched.revoked) {
+    const view = await call(env, account, name, 'revoked', { cid: meta.cid });
+    return { view };
+  }
+  // A callback arriving after registration but before this turn wins: AccountDO refuses
+  // activation from needs_reapproval. No synchronous callback is made by watch registration.
+  return call(env, account, name, 'activate', { id, cid: meta.cid });
+}
+
+/** Explicit paid completion polls once, verifies the real credential, and watches before use. */
+export async function finishJobAccess(env, account, name, value, auth = {}) {
+  validateName(name);
+  const args = options(value, auth);
+  await linked(env, account, name);
+  const polled = await call(env, account, name, 'poll', args);
+  if (args.dry_run || (!polled.enrollment && !polled.needs_watch)) return publicResult(polled);
+  let meta = polled.meta;
+  let result = polled;
+  if (!polled.needs_watch) {
+    const response = await pollJobEnrollment(env, polled.enrollment);
+    const payload = response.status === 'approved' ? await verifyJobCredential(env, polled.expected, response.credential) : null;
+    result = await call(env, account, name, 'polled', { id: polled.operation_id, status: response.status,
+      ...(payload ? { credential: response.credential, verified_payload: payload } : {}) });
+    if (!payload) return publicResult(result);
+    meta = { cid: payload.cid, status: payload.status.status_list, exp: payload.exp };
+  }
+  await linked(env, account, name);
+  const activated = await activate(env, account, name, polled.operation_id, meta);
+  return publicResult({ ...polled, ...activated });
+}
+
+/** Rewrap private broker state with the active master; a fresh operation pays before crypto. */
+export async function rotateJobAccess(env, account, name, value, auth = {}) {
+  validateName(name);
+  await linked(env, account, name);
+  return publicResult(await call(env, account, name, 'rotate', options(value, auth)));
+}

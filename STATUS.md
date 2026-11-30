@@ -131,3 +131,11 @@ AccountDO notifications return 503 so the issuer retries; duplicate callbacks do
 job state. Watches expire with the credential and pruning is transactional. The 100 µ$ broker
 operation still passes its minimum cost floor with watch storage included. Setup routes remain
 private pending coordinator, retention/retirement and runtime integration.
+
+B3 / joined J6 coordinator: Worker-only setup/completion/rotation now select public response
+fields, confirm both link halves and the configured issuer, and refuse Cronly self-call grants.
+Issuer I/O runs after atomic prepayment, outside AccountDO transactions. Completion polls once,
+verifies the real signature/key/account/grants and registers a revocation watch before activation.
+Retry after watch failure reuses the saved verified approval without polling or charging twice;
+earlier revocation and a callback during activation both win. No public route is exposed yet;
+retention/retirement, renewal and execution are still required.
