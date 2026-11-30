@@ -38,7 +38,7 @@ async function boundedFetch(env, url, init = {}, max = JSON_LIMIT) {
     }
     // Only parsed content reaches the verifier; upstream encoding/length headers describe the
     // original stream and cannot be reused after buffering a decoded response.
-    return new Response(await bytes(response, max), { status: response.status, headers: { 'Content-Type': response.headers.get('Content-Type') || 'application/json' } });
+    return new Response(await bytes(response, max), { status: response.status, headers: { 'Content-Type': response.headers.get('Content-Type') || 'application/json', ...(response.headers.has('DPoP-Nonce') ? { 'DPoP-Nonce': response.headers.get('DPoP-Nonce') } : {}) } });
   } catch (error) {
     if (error instanceof ApiError) throw error;
     throw new ApiError(503, 'job_issuer_unavailable', 'The credential issuer could not be reached');
@@ -109,4 +109,15 @@ export async function verifyJobCredential(env, expected, credential, previous = 
   assert(payload.svc === undefined && payload.acct === expected.requested_account && payload.cnf?.jkt === expected.jkt && payload.aud.length > 0 && payload.aud.every(name => expected.access.aud.includes(name)) && payload.grants.every(child => expected.access.grants.some(parent => budgetNarrower(child, parent))) && payload.exp > Date.now() / 1000 && payload.exp - payload.iat <= expected.access.lifetime_seconds, 'invalid_job_credential', 'The issued job credential does not match its approval', 502);
   assert(!previous || (payload.cid === previous.cid && payload.sub === previous.sub && payload.iat >= previous.iat && payload.exp >= previous.exp), 'invalid_job_credential', 'Renewal changed the job identity', 502);
   return payload;
+}
+
+/** Retire only this credential on the pinned issuer; challenges consume a bounded cleanup turn. */
+export async function revokeJobCredential(env, { credential, proof, cid }) {
+  const response = await boundedFetch(env, `${issuer(env)}/api/v1/self/revoke`, { method: 'POST', headers: { Authorization: `DBA ${credential}`, DPoP: proof } });
+  let data;
+  try { data = await response.json(); } catch { throw new ApiError(502, 'job_issuer_response', 'The credential issuer returned invalid cleanup JSON'); }
+  const nonce = response.headers.get('DPoP-Nonce') || data?.dpop_nonce;
+  if (response.status === 401 && data?.code === 'use_dpop_nonce' && typeof nonce === 'string' && nonce.length > 0 && nonce.length <= 2048) return { status: 'nonce', nonce };
+  assert(response.ok && Array.isArray(data?.revoked) && data.revoked.includes(cid), 'job_retirement_unconfirmed', 'Upstream credential retirement has not been confirmed', 502);
+  return { status: 'revoked', cid };
 }

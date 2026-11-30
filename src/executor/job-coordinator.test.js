@@ -1,11 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { beginJobAccess, finishJobAccess, rotateJobAccess } from './job-coordinator.js';
+import { beginJobAccess, finishJobAccess, rotateJobAccess, retireJobAccess } from './job-coordinator.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { DbaLinkDO } from '../durable-objects/dba-link-do.js';
 import { DbaRevocationsDO } from '../durable-objects/dba-revocations-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { fakeDbaIssuer } from '../../test-utils/dba-issuer.js';
 import { rpc } from '../utils/rpc.js';
+import { verifyProof } from '../vendor/devicebasedauth/credential.js';
 import { decodeJws } from '../vendor/devicebasedauth/jose.js';
 import { price } from '../utils/pricing.js';
 let env, issuer, approval, signedRequest, issued, pollCount;
@@ -118,4 +119,71 @@ it('rejects an issuer-signed credential for a different key without activating i
   issued = await issuer.device({ acct: 'dba_alice', aud: access().aud, grants: access().grants }); approval = 'approved';
   await expect(finish()).rejects.toMatchObject({ code: 'invalid_job_credential' });
   expect((await account('job-dba-status', { name: 'nightly' })).status).toBe('pending');
+});
+
+it('stops immediately and retires the known credential with fresh nonce-bound proofs', async () => {
+  await start(); await approve(); await finish();
+  const balance = (await account('account')).balance_microdollars;
+  const upstream = env.JOB_DBA_FETCH; const proofs = []; let calls = 0;
+  env.JOB_DBA_FETCH = vi.fn(async (url, init) => {
+    if (url !== `${issuer.issuer}/api/v1/self/revoke`) return upstream(url, init);
+    calls++; proofs.push(init.headers.DPoP);
+    expect((await account('job-dba-status', { name: 'nightly' })).status).toBe('retiring');
+    await verifyProof(init.headers.DPoP, { method: 'POST', url, credential: issued.credential, jkt: issued.payload.cnf.jkt, ...(calls > 1 ? { nonce: 'retirement-nonce' } : {}) });
+    if (calls === 1) return Response.json({ error: 'Challenge', code: 'use_dpop_nonce' }, { status: 401, headers: { 'DPoP-Nonce': 'retirement-nonce' } });
+    return Response.json({ revoked: [issued.payload.cid], count: 1 });
+  });
+  const retiring = await retireJobAccess(env, 'alice', 'nightly'); expect(retiring.status).toBe('retiring'); noPrivate(retiring);
+  const retired = await retireJobAccess(env, 'alice', 'nightly'); expect(retired.status).toBe('retired'); noPrivate(retired);
+  expect(proofs[0]).not.toBe(proofs[1]); expect(calls).toBe(2);
+  expect((await account('account')).balance_microdollars).toBe(balance);
+  const row = await env.ACCOUNTS.objects.get('alice').storage.get('dba-job:nightly');
+  expect(row.identity).toBeUndefined(); expect(row.sealed).toBeUndefined();
+  await retireJobAccess(env, 'alice', 'nightly'); expect(calls).toBe(2);
+  await expect(finish()).rejects.toMatchObject({ code: 'job_not_pending' });
+  expect((await start({ id: 'fresh-setup' })).status).toBe('pending');
+});
+it('cleanup works after job deletion and unlink, with at most five prepaid failed attempts', async () => {
+  await start(); await approve(); await finish();
+  await account('mutate', { account: 'alice', id: 'delete', operations: [{ kind: 'jobs', name: 'nightly', delete: true }] });
+  await account('dba-unlink');
+  const balance = (await account('account')).balance_microdollars;
+  env.JOB_DBA_FETCH = vi.fn(async () => { throw new Error('outage'); });
+  for (let i = 0; i < 7; i++) noPrivate(await retireJobAccess(env, 'alice', 'nightly'));
+  expect(env.JOB_DBA_FETCH).toHaveBeenCalledTimes(5);
+  expect((await account('job-dba-status', { name: 'nightly' })).status).toBe('needs_attention');
+  expect((await account('account')).balance_microdollars).toBe(balance);
+  expect((await env.ACCOUNTS.objects.get('alice').storage.get('dba-job:nightly')).identity).toBeDefined();
+});
+it('retains a pending key through a raced approval, then revokes without activating it', async () => {
+  await start();
+  const pending = await retireJobAccess(env, 'alice', 'nightly'); expect(pending.status).toBe('retiring');
+  await expect(finish()).rejects.toMatchObject({ code: 'job_not_pending' });
+  await approve();
+  const polled = await retireJobAccess(env, 'alice', 'nightly'); expect(polled.status).toBe('retiring');
+  const upstream = env.JOB_DBA_FETCH;
+  env.JOB_DBA_FETCH = vi.fn(async (url, init) => url === `${issuer.issuer}/api/v1/self/revoke` ? Response.json({ revoked: [issued.payload.cid], count: 1 }) : upstream(url, init));
+  expect((await retireJobAccess(env, 'alice', 'nightly')).status).toBe('retired');
+  expect(env.DBA_REVOCATIONS.objects.size).toBe(0);
+});
+it('keeps ambiguous expired-ticket keys and performs no more network work', async () => {
+  await start(); approval = 'expired';
+  const stopped = await retireJobAccess(env, 'alice', 'nightly'); expect(stopped.status).toBe('needs_attention');
+  const calls = env.JOB_DBA_FETCH.mock.calls.length;
+  await retireJobAccess(env, 'alice', 'nightly'); expect(env.JOB_DBA_FETCH).toHaveBeenCalledTimes(calls);
+  expect((await env.ACCOUNTS.objects.get('alice').storage.get('dba-job:nightly')).identity).toBeDefined();
+});
+it('uses a signed webhook revocation as confirmation without a failing self-revoke', async () => {
+  await start(); await approve(); await finish();
+  await rpc(env.DBA_REVOCATIONS, 'global', 'revoke', { credentials: [{ cid: issued.payload.cid, status: issued.payload.status.status_list, exp: issued.payload.exp }] });
+  env.JOB_DBA_FETCH.mockClear();
+  expect((await retireJobAccess(env, 'alice', 'nightly')).status).toBe('retired');
+  expect(env.JOB_DBA_FETCH).not.toHaveBeenCalled();
+});
+it('retirement previews neither stop access nor consume a cleanup attempt', async () => {
+  await start(); await approve(); await finish();
+  const tx = env.ACCOUNTS.objects.get('alice').storage; const original = await tx.list({});
+  const preview = await retireJobAccess(env, 'alice', 'nightly', { dry_run: true });
+  expect(preview.status).toBe('active'); expect(preview.quote_microdollars).toBe(0);
+  expect(await tx.list({})).toEqual(original);
 });

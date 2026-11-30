@@ -146,3 +146,11 @@ alarms and permanent billing receipts. Interrupted/denied/expired enrollment key
 through the last possible credential expiry (requested lifetime plus bounded enrollment/skew),
 and cannot be silently replaced. This closes indefinite key storage and premature key loss;
 early upstream retirement, renewal and runtime integration remain before public setup.
+
+B3 / joined J6 retirement: private Worker cleanup stops access before network I/O, uses fresh
+DPoP proofs bound to the issuer self-revoke endpoint, and handles nonce challenges in at most
+five prepaid attempts. It also works after job deletion or unlink. Pending approval can be
+collected solely to revoke it, never activated; ambiguous expired tickets and exhausted cleanup
+retain keys with needs_attention until safe expiry. Confirmed single-ticket revocation frees
+the encrypted key. Signed webhook confirmation avoids redundant issuer calls. Public routes,
+automatic maintenance/renewal, template execution and UI still remain.

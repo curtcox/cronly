@@ -4,7 +4,7 @@ import { assert } from '../utils/errors.js';
 import { validateName } from '../services/definitions.js';
 import { validateDestination } from './destinations.js';
 import { normalizeJobAccess } from './job-identity.js';
-import { startJobEnrollment, pollJobEnrollment, verifyJobCredential } from './job-issuer.js';
+import { startJobEnrollment, pollJobEnrollment, verifyJobCredential, revokeJobCredential } from './job-issuer.js';
 
 const call = (env, account, name, op, args = {}) => rpc(env.ACCOUNTS, account, `job-dba-${op}`, { ...args, name });
 // Deliberately select public fields: private RPC results include poll tokens and signed requests.
@@ -71,4 +71,24 @@ export async function rotateJobAccess(env, account, name, value, auth = {}) {
   validateName(name);
   await linked(env, account, name);
   return publicResult(await call(env, account, name, 'rotate', options(value, auth)));
+}
+
+/** Stop locally first, then perform at most one of the five prepaid cleanup attempts. */
+export async function retireJobAccess(env, account, name, { dry_run = false } = {}) {
+  validateName(name);
+  const stopped = await call(env, account, name, 'stop', { dry_run });
+  if (dry_run) return { ...publicResult(stopped), quote_microdollars: 0 };
+  const prepared = await call(env, account, name, 'retire');
+  if (!prepared.work) return publicResult(prepared);
+  const issuerEnv = { ...env, DBA_ISSUER: prepared.work.issuer };
+  let result;
+  try {
+    if (prepared.work.action === 'revoke') result = await revokeJobCredential(issuerEnv, prepared.work);
+    else {
+      const response = await pollJobEnrollment(issuerEnv, prepared.work.enrollment);
+      const payload = response.status === 'approved' ? await verifyJobCredential(issuerEnv, prepared.work.expected, response.credential) : null;
+      result = { status: response.status, ...(payload ? { credential: response.credential, verified_payload: payload } : {}) };
+    }
+  } catch { result = { status: 'failed' }; }
+  return publicResult(await call(env, account, name, 'retired', { attempt: prepared.attempt, ...result }));
 }
