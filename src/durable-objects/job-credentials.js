@@ -3,6 +3,7 @@
 import { assert } from '../utils/errors.js';
 import { dbaIssuer } from '../auth/dba.js';
 import { retainJobCredential } from './job-retention.js';
+import { jobRenewalOp } from './job-renewal.js';
 import { jobRunProof } from './job-proofs.js';
 import { jobRetirementOp } from './job-retirement.js';
 import { digest } from '../auth/crypto.js';
@@ -66,6 +67,10 @@ export async function jobCredentialOp(tx, args, env) {
   const profile = await tx.get('profile');
   const job = await tx.get(`def:jobs:${name}`);
   let row = await tx.get(key);
+  if (['job-dba-renew', 'job-dba-renewed', 'job-dba-renew-activate'].includes(args.op)) {
+    const result = await jobRenewalOp(tx, args, env, { name, key, row, profile, job, save, bill });
+    return { view: jobCredentialView(result.row), ...result.billing, ...result.private };
+  }
   if (args.op === 'job-dba-proof') return jobRunProof(tx, args, env, { name, row, profile, job });
   if (args.op === 'job-dba-status') return jobCredentialView(row);
   if (['job-dba-stop', 'job-dba-retire', 'job-dba-retired'].includes(args.op)) {
@@ -150,7 +155,7 @@ export async function jobCredentialOp(tx, args, env) {
       // binding again locally before encrypting, never accept a public API's claimed payload.
       const payload = args.verified_payload;
       assert(payload?.cnf?.jkt === row.identity.jkt && payload.acct === await linked(tx, env) && typeof args.credential === 'string' && args.credential.length <= 16384, 'invalid_job_credential', 'Approval does not match the job key and account', 502);
-      row.meta = { cid: payload.cid, sub: payload.sub, aud: payload.aud, iat: payload.iat, exp: payload.exp, status: payload.status.status_list };
+      row.meta = { cid: payload.cid, sub: payload.sub, jti: payload.jti, aud: payload.aud, iat: payload.iat, exp: payload.exp, status: payload.status.status_list };
       row.renew_at = Math.floor((payload.iat + (payload.exp - payload.iat) * 2 / 3) * 1000);
       row.sealed = await encryptSecret(env, profile.id, nameOf(name), JSON.stringify({ credential: args.credential }));
       row.phase = 'approved';

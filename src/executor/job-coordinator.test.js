@@ -1,5 +1,5 @@
-import { beforeEach, expect, it, vi } from 'vitest';
-import { beginJobAccess, finishJobAccess, rotateJobAccess, retireJobAccess } from './job-coordinator.js';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { beginJobAccess, finishJobAccess, rotateJobAccess, retireJobAccess, renewJobAccess } from './job-coordinator.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { DbaLinkDO } from '../durable-objects/dba-link-do.js';
 import { DbaRevocationsDO } from '../durable-objects/dba-revocations-do.js';
@@ -9,6 +9,7 @@ import { rpc } from '../utils/rpc.js';
 import { verifyProof } from '../vendor/devicebasedauth/credential.js';
 import { decodeJws } from '../vendor/devicebasedauth/jose.js';
 import { price } from '../utils/pricing.js';
+afterEach(() => vi.useRealTimers());
 let env, issuer, approval, signedRequest, issued, pollCount;
 const access = () => ({ aud: ['hashbin.org'], grants: [{ actions: ['hashbin:content:write'], limits: { spend_usd_per_month: 1 } }], lifetime_seconds: 3600 });
 const account = (op, data = {}) => rpc(env.ACCOUNTS, 'alice', op, data);
@@ -186,4 +187,93 @@ it('retirement previews neither stop access nor consume a cleanup attempt', asyn
   const preview = await retireJobAccess(env, 'alice', 'nightly', { dry_run: true });
   expect(preview.status).toBe('active'); expect(preview.quote_microdollars).toBe(0);
   expect(await tx.list({})).toEqual(original);
+});
+
+async function prepareRenewal() {
+  await start(); await approve(); await finish();
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.now() + 2400 * 1000);
+  const now = Math.floor(Date.now() / 1000);
+  const payload = { ...issued.payload, jti: `${issued.payload.cid}.2`, iat: now, nbf: now, exp: now + 3600 };
+  return { payload, credential: await issuer.signDevice(payload) };
+}
+const renew = (extra = {}) => renewJobAccess(env, 'alice', 'nightly', { id: 'renewal', ...extra });
+it('prepays once, renews with a nonce, extends retention and preserves the real approved identity', async () => {
+  const next = await prepareRenewal();
+  const tx = env.ACCOUNTS.objects.get('alice').storage; const old = await tx.get('dba-job:nightly');
+  const balance = (await account('account')).balance_microdollars;
+  const upstream = env.JOB_DBA_FETCH; const proofs = []; let calls = 0;
+  env.JOB_DBA_FETCH = vi.fn(async (url, init) => {
+    if (!String(url).endsWith('/renew')) return upstream(url, init);
+    calls++; proofs.push(init.headers.DPoP);
+    expect((await account('account')).balance_microdollars).toBe(balance - price('dba_job'));
+    await verifyProof(init.headers.DPoP, { method: 'POST', url, credential: issued.credential, jkt: issued.payload.cnf.jkt, ...(calls > 1 ? { nonce: 'renewal-nonce' } : {}) });
+    if (calls === 1) return Response.json({ code: 'use_dpop_nonce' }, { status: 401, headers: { 'DPoP-Nonce': 'renewal-nonce' } });
+    return Response.json({ credential: next.credential });
+  });
+  noPrivate(await renew()); const result = await renew(); noPrivate(result);
+  expect(result.status).toBe('active'); expect(result.expires_at).toBe(next.payload.exp * 1000);
+  expect(proofs[0]).not.toBe(proofs[1]);
+  const saved = await tx.get('dba-job:nightly');
+  expect(saved.identity.jkt).toBe(old.identity.jkt); expect(saved.meta.cid).toBe(old.meta.cid);
+  expect(saved.retention_deadline).toBeGreaterThan(old.retention_deadline);
+  const watched = await env.DBA_REVOCATIONS.objects.get('global').storage.get(`w:${old.meta.cid}`);
+  expect(watched.exp).toBe(next.payload.exp);
+  await renew(); expect(calls).toBe(2); expect((await account('account')).balance_microdollars).toBe(balance - price('dba_job'));
+});
+it('resumes a renewed credential watch without another issuer request or charge', async () => {
+  const next = await prepareRenewal(); const upstream = env.JOB_DBA_FETCH;
+  env.JOB_DBA_FETCH = vi.fn(async (url, init) => String(url).endsWith('/renew') ? Response.json({ credential: next.credential }) : upstream(url, init));
+  const real = env.DBA_REVOCATIONS.get.bind(env.DBA_REVOCATIONS);
+  env.DBA_REVOCATIONS.get = () => ({ fetch: async () => Response.json({ code: 'unavailable' }, { status: 503 }) });
+  await expect(renew()).rejects.toMatchObject({ code: 'unavailable' });
+  const requests = env.JOB_DBA_FETCH.mock.calls.length; const balance = (await account('account')).balance_microdollars;
+  env.DBA_REVOCATIONS.get = real;
+  expect((await renew()).status).toBe('active');
+  expect(env.JOB_DBA_FETCH).toHaveBeenCalledTimes(requests); expect((await account('account')).balance_microdollars).toBe(balance);
+});
+it('stops renewal after a lost-response superseded refusal while retaining the key for cleanup', async () => {
+  await prepareRenewal(); env.JOB_DBA_FETCH = vi.fn(async () => Response.json({ code: 'superseded' }, { status: 409 }));
+  const stopped = await renew(); expect(stopped.status).toBe('needs_reapproval'); noPrivate(stopped);
+  const tx = env.ACCOUNTS.objects.get('alice').storage;
+  expect((await tx.get('dba-job:nightly')).identity).toBeDefined();
+  const balance = (await account('account')).balance_microdollars;
+  await expect(renew({ id: 'another-fee' })).rejects.toMatchObject({ code: 'job_access_unavailable' });
+  expect((await account('account')).balance_microdollars).toBe(balance); expect(env.JOB_DBA_FETCH).toHaveBeenCalledTimes(1);
+  env.JOB_DBA_FETCH.mockImplementation(async () => Response.json({ revoked: [issued.payload.cid], count: 1 }));
+  expect((await retireJobAccess(env, 'alice', 'nightly')).status).toBe('retired');
+});
+it('bounds outages at three paid renewal attempts without starting another charge', async () => {
+  await prepareRenewal(); env.JOB_DBA_FETCH = vi.fn(async () => { throw new Error('outage'); });
+  const balance = (await account('account')).balance_microdollars;
+  await renew(); await renew(); expect((await renew()).status).toBe('needs_reapproval');
+  await expect(renew()).rejects.toMatchObject({ code: 'job_access_unavailable' });
+  expect(env.JOB_DBA_FETCH).toHaveBeenCalledTimes(3); expect((await account('account')).balance_microdollars).toBe(balance - price('dba_job'));
+});
+it('does not mutate previews, and refuses unfunded or disabled maintenance before issuer work', async () => {
+  await prepareRenewal(); const tx = env.ACCOUNTS.objects.get('alice').storage; const original = await tx.list({});
+  expect((await renew({ dry_run: true })).quote_microdollars).toBe(price('dba_job'));
+  expect(await tx.list({})).toEqual(original);
+  env.JOB_DBA_FETCH.mockClear();
+  await account('reserve', { id: 'all-renewal-credit', amount: (await account('account')).balance_microdollars, kind: 'run' });
+  await expect(renew()).rejects.toMatchObject({ status: 402 }); expect(env.JOB_DBA_FETCH).not.toHaveBeenCalled();
+  const job = await tx.get('def:jobs:nightly'); await tx.put('def:jobs:nightly', { ...job, enabled: false });
+  await expect(renew()).rejects.toMatchObject({ code: 'job_access_unavailable' }); expect(env.JOB_DBA_FETCH).not.toHaveBeenCalled();
+});
+it('cannot bypass the saved creator spending cap during automatic renewal', async () => {
+  await prepareRenewal(); const tx = env.ACCOUNTS.objects.get('alice').storage;
+  const job = await tx.get('def:jobs:nightly'); await tx.put('def:jobs:nightly', { ...job, creator_key_id: 'creator' });
+  await tx.put('key:creator', { expires_at: Date.now() + 3600000, daily_spend_microdollars: 0 });
+  env.JOB_DBA_FETCH.mockClear(); await expect(renew()).rejects.toMatchObject({ status: 402 });
+  expect(env.JOB_DBA_FETCH).not.toHaveBeenCalled();
+});
+
+it('rechecks a DBA creator revocation before issuer renewal, after the bounded fee is paid', async () => {
+  await prepareRenewal(); const tx = env.ACCOUNTS.objects.get('alice').storage;
+  const creator = await issuer.device({ acct: 'dba_alice', grants: [{ actions: ['cronly:jobs:write'], limits: { spend_usd_per_month: 1 } }] });
+  await account('dba-authenticate', { dba_account: 'dba_alice', credential_id: creator.payload.cid, expires_at: creator.payload.exp * 1000, monthly_spend_microdollars: 1000000, status: creator.payload.status.status_list });
+  const job = await tx.get('def:jobs:nightly'); await tx.put('def:jobs:nightly', { ...job, creator_key_id: creator.payload.cid });
+  await rpc(env.DBA_REVOCATIONS, 'global', 'revoke', { credentials: [{ cid: creator.payload.cid, status: creator.payload.status.status_list, exp: creator.payload.exp }] });
+  env.JOB_DBA_FETCH.mockClear();
+  expect((await renew()).status).toBe('needs_reapproval'); expect(env.JOB_DBA_FETCH).not.toHaveBeenCalled();
+  expect((await tx.get(`dba-key:${creator.payload.cid}`)).revoked).toBe(true);
 });

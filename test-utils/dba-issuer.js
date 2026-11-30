@@ -43,6 +43,8 @@ export async function fakeDbaIssuer() {
     signEvent(payload) {
       return signJws({ typ: 'dba-event+jwt', kid: signer.kid }, { iss: issuer, aud: 'cronly.org', iat: Math.floor(Date.now() / 1000), jti: `evt_${crypto.randomUUID()}`, ...payload }, signer.key);
     },
+    /** Sign a test renewal while preserving the broker-owned device key and cid. */
+    signDevice(payload) { return signCredential(payload, signer); },
     /** Approve a broker-owned public key without importing its private key into the issuer. */
     async issueForKey({ publicJwk, acct, grants, aud, lifetime }) {
       const payload = { ...base({ acct, grants, aud, lifetime }), cnf: { jkt: await jwkThumbprint(publicJwk) }, device: { name: 'Broker job', kind: 'server', key_protection: 'software' } };

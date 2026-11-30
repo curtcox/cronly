@@ -1,10 +1,12 @@
 // Worker/queue orchestration only: no issuer HTTP runs inside an AccountDO turn.
+import { dbaStatusRevoked } from '../auth/dba.js';
+import { isDbaKeyId } from '../durable-objects/dba-account.js';
 import { rpc } from '../utils/rpc.js';
 import { assert } from '../utils/errors.js';
 import { validateName } from '../services/definitions.js';
 import { validateDestination } from './destinations.js';
 import { normalizeJobAccess } from './job-identity.js';
-import { startJobEnrollment, pollJobEnrollment, verifyJobCredential, revokeJobCredential } from './job-issuer.js';
+import { startJobEnrollment, pollJobEnrollment, verifyJobCredential, revokeJobCredential, renewJobCredential } from './job-issuer.js';
 
 const call = (env, account, name, op, args = {}) => rpc(env.ACCOUNTS, account, `job-dba-${op}`, { ...args, name });
 // Deliberately select public fields: private RPC results include poll tokens and signed requests.
@@ -91,4 +93,35 @@ export async function retireJobAccess(env, account, name, { dry_run = false } = 
     }
   } catch { result = { status: 'failed' }; }
   return publicResult(await call(env, account, name, 'retired', { attempt: prepared.attempt, ...result }));
+}
+
+/** Paid maintenance; the scheduler reuses one id for at most three issuer attempts. */
+export async function renewJobAccess(env, account, name, value, auth = {}) {
+  validateName(name);
+  const args = options(value, auth);
+  await linked(env, account, name);
+  const prepared = await call(env, account, name, 'renew', args);
+  if (args.dry_run || (!prepared.work && !prepared.needs_watch)) return publicResult(prepared);
+  let metadata = prepared.meta;
+  if (prepared.work) {
+    let result;
+    try {
+      let refused = false;
+      if (isDbaKeyId(prepared.key_id)) {
+        const creator = await rpc(env.ACCOUNTS, account, 'dba-key-status', { credential_id: prepared.key_id });
+        refused = !creator.found || creator.revoked || creator.expires_at <= Date.now() || await dbaStatusRevoked(env, creator.status);
+        if (refused) await rpc(env.ACCOUNTS, account, 'dba-key-revoked', { credential_id: prepared.key_id });
+      }
+      result = refused ? { status: 'refused' } : await renewJobCredential(env, prepared.work);
+      if (result.status === 'renewed') result.verified_payload = await verifyJobCredential(env, prepared.expected, result.credential, prepared.previous);
+    } catch { result = { status: 'failed' }; }
+    const saved = await call(env, account, name, 'renewed', { id: prepared.operation_id, attempt: prepared.attempt, ...result });
+    if (result.status !== 'renewed') return publicResult(saved);
+    const payload = result.verified_payload;
+    metadata = { cid: payload.cid, status: payload.status.status_list, exp: payload.exp };
+  }
+  await linked(env, account, name);
+  const watched = await rpc(env.DBA_REVOCATIONS, 'global', 'watch', { account, name, ...metadata });
+  if (watched.revoked) return { ...await call(env, account, name, 'revoked', { cid: metadata.cid }), cost_microdollars: prepared.cost_microdollars };
+  return publicResult(await call(env, account, name, 'renew-activate', { id: prepared.operation_id, cid: metadata.cid }));
 }

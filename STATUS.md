@@ -163,3 +163,11 @@ creator-key expiry/revocation are checked; broker material never enters customer
 Echoed credentials/proofs are redacted without replacing customer redaction labels. Runs reserve
 a minimum-floor 20 µ$ surcharge before signing (six writes, 18 private requests). Public broker
 routes, automatic renewal/retirement queue and UI remain.
+
+B3 / joined J6 renewal foundation: private paid maintenance reuses one receipt for at most
+three issuer attempts, answers nonces with fresh proofs, verifies stable identity/narrowed
+approval, and extends key retention before upstream work (including a lost reply). Watch
+registration retries do not renew or charge again. Job/creator caps, expiry and DBA revocation
+are checked; disabled/unlinked jobs cannot renew. Refusal/exhaustion stops further automatic
+billing and retains the old key/credential for revoking the same cid. Queue scheduling at
+two-thirds lifetime and public surfaces are still unbuilt.

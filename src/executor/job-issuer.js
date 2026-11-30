@@ -121,3 +121,15 @@ export async function revokeJobCredential(env, { credential, proof, cid }) {
   assert(response.ok && Array.isArray(data?.revoked) && data.revoked.includes(cid), 'job_retirement_unconfirmed', 'Upstream credential retirement has not been confirmed', 502);
   return { status: 'revoked', cid };
 }
+
+/** One bounded issuer renewal; nonce/refusal responses never start a hidden retry loop. */
+export async function renewJobCredential(env, { cid, credential, proof }) {
+  const response = await boundedFetch(env, `${issuer(env)}/api/v1/credentials/${cid}/renew`, { method: 'POST', headers: { Authorization: `DBA ${credential}`, DPoP: proof, 'Content-Type': 'application/json' }, body: '{}' });
+  let data;
+  try { data = await response.json(); } catch { throw new ApiError(502, 'job_issuer_response', 'The credential issuer returned invalid renewal JSON'); }
+  const nonce = response.headers.get('DPoP-Nonce') || data?.dpop_nonce;
+  if (response.status === 401 && data?.code === 'use_dpop_nonce' && typeof nonce === 'string' && nonce.length > 0 && nonce.length <= 2048) return { status: 'nonce', nonce };
+  if (response.status >= 400 && response.status < 500) return { status: 'refused' };
+  assert(response.ok && typeof data?.credential === 'string' && data.credential.length <= 16384, 'job_issuer_response', 'The issuer did not return a renewed credential', 502);
+  return { status: 'renewed', credential: data.credential };
+}

@@ -14,7 +14,7 @@ plan defer to this file.
 | Webhook run | HTTP/JS price + 5 µ$ | run bound + 2 µ$ |
 | Change: action, variable, secret (including key rotation), job, key, trigger | 100 µ$ | 20 µ$ |
 | API-key read | 21 µ$ base + 2 µ$ per job scanned for aggregate history | ceil(12 µ$ base + 1.2 µ$/job) |
-| devicebasedauth.org credential: read or first-attempt run | API-key price + 7 µ$ (reads 28 µ$ base, HTTP runs 86 µ$) | API-key bound + 3.64 µ$ verification |
+| devicebasedauth.org credential: read or authorizing run | API-key price + 7 µ$ (reads 28 µ$ base, HTTP runs 86 µ$) | API-key bound + 3.64 µ$ verification |
 | devicebasedauth.org online decision | 58 µ$ per decision, allowed or not | 35 µ$ (15 µ$ DBA charge + change-sized hold) |
 | devicebasedauth.org link start | 100 µ$ (a change); finish and unlink free | 35 µ$ (15 µ$ DBA sign-in charge + change) |
 | Web session reads, cron explain, quotes, mutation dry runs | Free, rate-limited | Bounded fixed operating cost |
@@ -45,8 +45,9 @@ one delete in the shared DPoP replay cache, and the account's credential row: `d
 3.64 µ$. That pushes reads (bound 15.64 µ$, so a 21 µ$ read keeps 19.32 µ$ against a 24 µ$ floor) and runs
 (bound 51.64 µ$: 72.68 µ$ kept against 78 µ$) below the floor, so D5/D6's standing approval of
 upward floor corrections adds `dbaRequest` (7 µ$) to reads and to manual runs and action tests a
-DBA caller starts. Retries and scheduled runs are not
-re-verified, so they do not pay it. Changes (100 µ$ vs. 23.64 µ$) absorb it.
+DBA caller starts. Jobs saved by a DBA credential retain that creator: scheduled, webhook
+and retry work rechecks it and pays the same fee. An account-session adoption changes future
+authority and billing. Changes (100 µ$ vs. 23.64 µ$) absorb it.
 Grants with `net.client.addresses.dns` names add DNS-over-HTTPS lookups (one A and one AAAA
 query per name, at most 16 names, cached per isolate for 30–300 s). Workers subrequests carry
 no per-request charge and parsing the answers is well under a millisecond of CPU, so they stay
@@ -159,3 +160,24 @@ beside these. Model choice remains Opus pending the owner-run 100-case compariso
 Fixed costs are the shared Workers Paid plan, domain, invite-only account overhead
 and bounded public/free traffic. No Workers for Platforms monthly plan is required.
 Verify actual domain/account bills and analytics schema during L14.
+
+### Delegated job broker (joined J6, private implementation)
+
+Public setup routes and the approval UI are not exposed yet. A broker setup, explicit
+completion, master-key rewrap or renewal prepays one 100 µ$ operation, plus normal incoming
+DBA verification fees. Job and authorizing-key budgets apply. Setup/renewal limits issuer
+retries to three; setup also covers at most five retirement attempts. Unknown approvals retain
+their encrypted key until safe expiry. HTTP waits run outside Durable Objects. Root charges
+its own normal issuance/renewal prices from the linked DBA balance; sibling calls charge
+their normal prices separately.
+
+An HTTP run using a whole Authorization template such as `{{dba.hashbin.org}}` reserves an
+additional 20 µ$ before signing. The bound covers six fresh proofs (including redirects/nonce
+retries), six hold-counter writes, eighteen private calls, bounded crypto/DO time and reads.
+Its rounded cost is 12 µ$; 20 µ$ is the smallest integer price meeting the floor. A customer
+JavaScript action never receives the job key, credential or proofs.
+
+Renewal preserves the approved key/account/cid and may only retain narrowed permission. A
+refusal or three failed attempts stops further automatic billing and requires reapproval; the
+old credential/key stays available for self-revoking the same cid, including a lost renewal
+reply. No failed operation starts another fee by choosing a new background operation id.
