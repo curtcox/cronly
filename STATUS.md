@@ -102,3 +102,11 @@ Deployment and acceptance steps: [`docs/ops/launch.md`](docs/ops/launch.md).
 B3 / joined J5: summaries accept at most 32 distinct `credentials=crd_…,…` filters and return current UTC-month per-credential spend, without scanning jobs or exposing another account. Discovery advertises credential_spend_version 1.
 
 B3 / joined J5 recurring work: saved jobs now retain the credential that authored their definition. Scheduled/webhook/retry holds enforce that credential’s caps and attribute spend to it; revoked/expired creators stop unattended work. Only an ACCOUNT_SESSION can explicitly adopt a delegated job. Device sessions cannot turn their permissions into permanent account authority. 1102 tests cover creator caps across jobs, expiry/revocation, provider failures, explicit adoption and accurate quotes. Full recurring readiness remains closed pending legacy attribution migration and retry cost review.
+
+B3 / joined J6 identity foundation: `executor/job-identity.js` creates per-job P-256 keys sealed
+with the existing versioned AES-GCM/HKDF keyring, under a separate job/account-bound name.
+Broker code reopens non-extractable keys; customer secrets/config exports never receive them.
+Enrollment requests pin the already-linked DBA account and notify Cronly on revocation without
+adding audience authority. Explicit sibling grants and finite micro-dollar budgets are bounded
+to 4 KiB; master-key rotation preserves the device identity. Crypto/rotation tests pass. This
+foundation is not yet exposed by an API; enrollment polling, renewal, templates and UI remain.
