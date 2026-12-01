@@ -20,3 +20,5 @@ Do not expose API keys in public pages. Use revocable single-job trigger tokens 
 Joined accounts: GET /api/dba/summary accepts cronly:account:read (no jobs/runs), or read. Service tokens create no device/key row. Normal read + DBA verification fee applies. Discovery: /.well-known/dba-site.json. Shared conventions: https://github.com/curtcox/device-based-auth/blob/main/spec/conventions.md
 
 The MCP balance tool requests account:read and reads the narrow summary; existing read keys are accepted. Its original id field remains an alias for account.
+
+Subetha webhooks: POST /api/jobs/{name}/triggers {"verify":{"subetha":true}} returns url and subetha_secret. Configure a Subetha webhook endpoint with format:cronly and that URL/secret. Only fresh X-Subetha-Signature exact-body HMACs run, once per signed message id; input.subetha_message preserves the full original JSON (up to 8 KiB), input.subetha_message_id its id. Embedded site-event claims require separate issuer/account/JWKS verification. Normal prepaid hook/run budgets, creator checks and trigger revocation apply.

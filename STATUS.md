@@ -227,3 +227,9 @@ account:read summary without job scans; existing read keys and the id alias stil
 workspace offers balance-only keys. Full 1,213 tests, 45 existing browser checks plus the new
 real key/MCP flow, lint and file sizes pass. Prices are unchanged. Root gateway catalog scope
 changes wait for the existing Cronly production release gate.
+
+B3 / joined J7 trigger foundation: `verify:{subetha:true}` creates a per-trigger HMAC secret
+for a Subetha webhook endpoint. Only fresh, exact-body signatures reach a prepaid run; the
+HMAC-covered message id controls deduplication. Plain hooks and GitHub triggers cannot bypass
+that check. Embedded site-event claims remain untrusted until separately verified. Producers,
+consent, event tokens and delivery pricing remain in DBA's shared plan. Production remains gated.

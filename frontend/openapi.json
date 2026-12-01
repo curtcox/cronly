@@ -2478,10 +2478,47 @@
           }
         },
         "requestBody": {
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "rate_per_minute": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60,
+                    "default": 10
+                  },
+                  "verify": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "required": [
+                          "github"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "github": {
+                            "const": true
+                          }
+                        }
+                      },
+                      {
+                        "type": "object",
+                        "required": [
+                          "subetha"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                          "subetha": {
+                            "const": true
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
               }
             }
           }

@@ -45,7 +45,13 @@ content.addEventListener('click', async event => {
     if (button.dataset.run) runInput(`/api/jobs/${button.dataset.run}/run`, `Run ${button.dataset.run}`);
     if (button.dataset.toggle) await reviewed(`/api/jobs/${button.dataset.toggle}/${state.config.jobs[button.dataset.toggle].enabled ? 'pause' : 'resume'}`, 'POST', {});
     if (button.dataset.runDetail) { const result = await api(`/api/runs/${encodeURIComponent(button.dataset.runDetail)}`); review('Run detail', result.run.cost_microdollars || 0, result.run, async () => {}, 'Close'); }
-    if (button.id === 'create-trigger') await reviewed(`/api/jobs/${state.editing}/triggers`, 'POST', {}, async result => { await render(); notify('Trigger created. Copy its URL now.'); review('Trigger URL — keep it private', 0, result.url, async () => {}, 'Close'); });
+    if (button.id === 'create-trigger') {
+      const source = $('#trigger-source').value; const body = source === 'plain' ? {} : { verify: { [source]: true } };
+      await reviewed(`/api/jobs/${state.editing}/triggers`, 'POST', body, async result => {
+        await render(); notify('Trigger created. Copy its setup now.');
+        review('Trigger setup — keep it private', 0, { url: result.url, ...(result.subetha_secret ? { subetha_secret: result.subetha_secret, endpoint_format: 'cronly' } : {}), ...(result.github_secret ? { github_secret: result.github_secret } : {}) }, async () => {}, 'Close');
+      });
+    }
     if (button.dataset.revokeTrigger) await reviewed(`/api/jobs/${state.editing}/triggers/${button.dataset.revokeTrigger}`, 'DELETE');
     if (button.dataset.revokeKey) await reviewed(`/api/keys/${button.dataset.revokeKey}`, 'DELETE');
     if (button.id === 'device-login') return deviceSignIn(button);

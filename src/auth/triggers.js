@@ -1,3 +1,4 @@
+import { subethaTriggerSecret, subethaHook } from './subetha-hooks.js';
 import { signToken, verifyToken, digest } from './crypto.js';
 import { rpc } from '../utils/rpc.js';
 import { assert, readJson, readText } from '../utils/errors.js';
@@ -12,19 +13,20 @@ export async function triggers(route, request, env, auth) {
   const body = request.method === 'DELETE' ? {} : await readJson(request);
   const rate = body.rate_per_minute ?? 10;
   assert(Number.isInteger(rate) && rate >= 1 && rate <= 60, 'invalid_rate', 'Trigger rate must be 1–60 per minute');
-  assert(body.verify === undefined || (body.verify && typeof body.verify === 'object' && Object.keys(body.verify).join() === 'github' && body.verify.github === true), 'invalid_verify', 'verify may only be { "github": true }');
-  const verify = body.verify?.github ? 'github' : undefined;
+  assert(body.verify === undefined || (body.verify && typeof body.verify === 'object' && Object.keys(body.verify).length === 1 && (body.verify.github === true || body.verify.subetha === true)), 'invalid_verify', 'verify may only be { "github": true } or { "subetha": true }');
+  const verify = body.verify?.github ? 'github' : body.verify?.subetha ? 'subetha' : undefined;
   const result = await rpc(env.JOBS, `${auth.account}:${name}`, 'change-trigger', { id, rate, ...(verify ? { verify } : {}), revoke: request.method === 'DELETE', key_id: auth.key_id, dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
   const token = request.method === 'DELETE' || new URL(request.url).searchParams.get('dry_run') === '1' ? undefined : await signToken('tk_', { account: auth.account, job: name, id, ...(verify ? { v: verify } : {}) }, env.TOKEN_SIGNING_KEY);
-  // A GitHub trigger's secret goes in the repository's webhook settings (content type application/json).
-  const secret = token && verify ? await githubTriggerSecret(env, auth.account, name, id) : undefined;
-  return { ...result, token, url: token ? `${env.APP_ORIGIN}/hook/${token}` : undefined, ...(secret ? { github_secret: secret } : {}) };
+  // The transport secret is shown only with the create receipt, never in trigger listings.
+  const secret = token && verify ? await (verify === 'github' ? githubTriggerSecret : subethaTriggerSecret)(env, auth.account, name, id) : undefined;
+  return { ...result, token, url: token ? `${env.APP_ORIGIN}/hook/${token}` : undefined, ...(secret ? { [`${verify}_secret`]: secret } : {}) };
 }
 /** Authenticate a stateless route before visiting the job or parsing its input. */
 export async function hook(route, request, env) {
   const token = await verifyToken(route.params.token, 'tk_', env.TOKEN_SIGNING_KEY);
   assert(token && typeof token.job === 'string', 'invalid_trigger', 'Invalid trigger token', 401);
   if (token.v === 'github') return githubHook(token, request, env);
+  if (token.v === 'subetha') return subethaHook(token, request, env);
   const input = request.method === 'POST' ? await readJson(request, 8192) : {};
   return rpc(env.JOBS, `${token.account}:${token.job}`, 'hook', { token_id: token.id, id: `${token.account}:${token.job}:webhook:${token.id}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`, input, dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
 }

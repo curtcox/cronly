@@ -50,7 +50,7 @@ export class JobDO {
       case 'hook': {
         const settings = await this.storage.get('settings'); const trigger = await this.storage.get(`trigger:${args.token_id}`);
         assert(settings?.job && trigger && !trigger.revoked, 'invalid_trigger', 'Invalid trigger token', 401);
-        // A GitHub trigger only runs on a verified delivery (src/auth/github-hooks.js).
+        // Verified triggers only run after their transport-specific signature check.
         assert((trigger.verify ?? null) === (args.verify ?? null), 'invalid_trigger', 'Invalid trigger token', 401);
         // Validate current definitions and input without consuming a token attempt
         // or replaying a prior run that used the caller's idempotency key.
