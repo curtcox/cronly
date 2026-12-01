@@ -32,6 +32,7 @@ import { errorResponse, assert, readJson } from './utils/errors.js';
 import { rpc } from './utils/rpc.js';
 import { price, PRICES } from './utils/pricing.js';
 import { refuseSensitiveToAgents } from './services/agent-traffic.js';
+import { siteEventJwksResponse } from './services/site-events.js';
 export { SafetyDO } from './durable-objects/safety-do.js';
 export { AccountDO } from './durable-objects/account-do.js';
 export { JobDO } from './durable-objects/job-do.js';
@@ -44,6 +45,8 @@ export const API_ROUTES = [
   { method: 'GET', path: '/openapi.json', access: PUBLIC, handler: 'openapi' },
   { method: 'GET', path: '/api/public/config', access: PUBLIC, handler: 'public-config' },
   { method: 'GET', path: '/.well-known/dba-site.json', access: PUBLIC, handler: 'site-discovery' },
+  // Public halves of cronly's own site-event keys (DBA B11 J7); empty until SITE_EVENT_KEYS is set.
+  { method: 'GET', path: '/.well-known/jwks.json', access: PUBLIC, handler: 'site-event-jwks' },
   { method: 'GET', path: '/health', access: PUBLIC, handler: 'health' },
   // RFC 9728 metadata for /mcp: AI clients get connector tokens from devicebasedauth.org (B4, DBA B17 VX6/AN2).
   ...['', '/mcp'].map(suffix => ({ method: 'GET', path: `/.well-known/oauth-protected-resource${suffix}`, access: PUBLIC, handler: 'oauth-resource' })),
@@ -146,7 +149,7 @@ async function handle(route, request, env, auth) {
       return { quote_microdollars: op === 'prose' ? proseQuote('ask') : price(op, action, { dba }), cost_microdollars: 0 };
     }
     case 'dba-summary': return rpc(env.ACCOUNTS, auth.account, 'dba-summary', { credentials: summaryCredentialIds(url.searchParams.get('credentials')) });
-    case 'site-discovery': return {"name": "cronly.org", "namespace": "cronly", "origin": "https://cronly.org", "summary_url": "https://cronly.org/api/dba/summary", "openapi_url": "https://cronly.org/openapi.json", "llms_url": "https://cronly.org/llms.txt", "mcp_url": "https://cronly.org/mcp", "link_url": "https://cronly.org/app.html#account", "deposit_url": "https://cronly.org/app.html#account", "events_jwks_url": null, "service_tokens": ["joined-view"], "credential_spend_version": 1};
+    case 'site-discovery': return {"name": "cronly.org", "namespace": "cronly", "origin": "https://cronly.org", "summary_url": "https://cronly.org/api/dba/summary", "openapi_url": "https://cronly.org/openapi.json", "llms_url": "https://cronly.org/llms.txt", "mcp_url": "https://cronly.org/mcp", "link_url": "https://cronly.org/app.html#account", "deposit_url": "https://cronly.org/app.html#account", "events_jwks_url": "https://cronly.org/.well-known/jwks.json", "service_tokens": ["joined-view"], "credential_spend_version": 1};
     case 'account': return rpc(env.ACCOUNTS, auth.account, 'account');
     case 'dev-deposit': {
       assert(env.ENVIRONMENT === 'local', 'not_found', 'Not found', 404);
@@ -188,6 +191,7 @@ const worker = {
       // Sensitive routes stay with the person, never an agent browser (DBA B17 VX13).
       refuseSensitiveToAgents(route, request);
       if (route.handler === 'oauth-resource') return protectedResourceMetadata(env);
+      if (route.handler === 'site-event-jwks') return siteEventJwksResponse(env);
       if (route.handler === 'dba-events') { await dbaEvent(request, env); return new Response(null, { status: 204 }); }
       auth = route.access === PUBLIC ? null : await authenticate(request, env);
       // Resource-scoped grants (job:<name>) and grants only devicebasedauth.org can decide (billed) come next.

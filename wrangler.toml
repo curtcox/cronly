@@ -29,6 +29,8 @@ DBA_ISSUER = "https://devicebasedauth.org"
 # decisions for gated, step-up, use-limited and require.online grants; without it they answer 403.
 # Optional: DBA_RTT_SECRET (32+ random characters) times DPoP challenges for DBA latency rules;
 # without it grants with net.client.latency are refused.
+# Optional: SITE_EVENT_KEYS (independent cronly P-256 keyring for shared site events; docs/site-events.md).
+# Omitting it publishes an empty JWKS; a missing GitHub secret leaves an installed Worker secret unchanged.
 # LAUNCH_APPROVED=true only after Terms/Privacy and invite-only setup are approved.
 # Required for live runs: COST_SAFETY_DO_NAMESPACES (comma-separated cronly namespace IDs).
 # JS_ACCEPTANCE_ACCOUNT allows the owner to perform live acceptance; JS_LIVE_ACCEPTED=true unlocks JS after acceptance.

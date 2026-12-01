@@ -34,6 +34,7 @@ jobs:
       ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
       DBA_API_KEY: ${{ secrets.DBA_API_KEY }}
       DBA_RTT_SECRET: ${{ secrets.DBA_RTT_SECRET }}
+      SITE_EVENT_KEYS: ${{ secrets.SITE_EVENT_KEYS }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
