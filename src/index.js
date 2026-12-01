@@ -29,6 +29,7 @@ import { money } from './durable-objects/ledger.js';
 import { errorResponse, assert, readJson } from './utils/errors.js';
 import { rpc } from './utils/rpc.js';
 import { price, PRICES } from './utils/pricing.js';
+import { refuseSensitiveToAgents } from './services/agent-traffic.js';
 export { SafetyDO } from './durable-objects/safety-do.js';
 export { AccountDO } from './durable-objects/account-do.js';
 export { JobDO } from './durable-objects/job-do.js';
@@ -175,6 +176,8 @@ const worker = {
         return env.ASSETS.fetch(new Request(assetUrl, request));
       }
       assert(route, 'not_found', 'Not found', 404);
+      // Sensitive routes stay with the person, never an agent browser (DBA B17 VX13).
+      refuseSensitiveToAgents(route, request);
       if (route.handler === 'oauth-resource') return protectedResourceMetadata(env);
       if (route.handler === 'dba-events') { await dbaEvent(request, env); return new Response(null, { status: 204 }); }
       auth = route.access === PUBLIC ? null : await authenticate(request, env);
