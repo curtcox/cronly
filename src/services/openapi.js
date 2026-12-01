@@ -3,7 +3,7 @@ const integerMoney = { type: 'integer', minimum: 0, description: 'Integer micro-
 const short = description => ({ type: ['string', 'null'], maxLength: 256, ...(description ? { description } : {}) });
 const epochMs = { type: ['integer', 'null'], description: 'Milliseconds since the Unix epoch.' };
 const schemas = {
-  Error: { type: 'object', required: ['error', 'code'], properties: { error: { type: 'string' }, code: { type: 'string' } } },
+  Error: { type: 'object', required: ['error', 'code'], properties: { error: { type: 'string' }, code: { type: 'string' }, cost_microdollars: integerMoney, balance_microdollars: integerMoney, required_microdollars: { ...integerMoney, description: 'Full operation price; needed_microdollars is the additional funding shortfall.' }, needed_microdollars: integerMoney, deposit_url: { type: 'string', format: 'uri' } } },
   Value: { type: 'object', required: ['value'], properties: { value: { type: 'string', maxLength: 8192 } } },
   Job: { type: 'object', required: ['action', 'cron'], properties: { creator_key_id: { type: ['string', 'null'], readOnly: true, description: 'Authorizing credential for unattended runs; null records explicit account authority. A missing field is an unclassified legacy job whose unattended work pauses until adoption or a fresh scoped save. Only an account session can adopt.' }, action: { type: 'string', pattern: '^[a-z0-9-]{1,64}$' }, cron: { type: ['string', 'null'] }, timezone: { type: 'string', default: 'UTC' }, overlap: { enum: ['skip', 'allow'] }, missed: { enum: ['skip', 'run_once'] }, enabled: { type: 'boolean' }, retries: { type: 'integer', minimum: 0, maximum: 3 }, budget: { type: 'object', properties: { day: integerMoney, month: integerMoney } } } },
   Action: { type: 'object', properties: { type: { enum: ['http', 'javascript'] }, url: { type: 'string' }, method: { enum: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] }, headers: { type: 'object', additionalProperties: { type: 'string' } }, body: { type: 'string' }, timeout_seconds: { type: 'integer', minimum: 1, maximum: 30 }, follow_redirects: { type: 'boolean' }, source: { type: 'string', maxLength: 262144 }, cpu_ms: { type: 'integer', minimum: 10, maximum: 30000 }, subrequests: { type: 'integer', minimum: 0, maximum: 50 } } },
@@ -13,7 +13,7 @@ const schemas = {
   // GET /api/runs/:id → result (src/services/run-result.js): bounded, so viewers need nothing else.
   RunResult: { type: 'object', required: ['id', 'job', 'status', 'output'], properties: { id: short(), job: short(), status: { enum: ['queued', 'running', 'success', 'failure', 'expired'] }, trigger: { enum: ['manual', 'schedule', 'webhook'] }, created_at: epochMs, scheduled_at: { type: ['string', 'null'], format: 'date-time' }, finished_at: epochMs, duration_ms: { type: ['integer', 'null'] }, cost_microdollars: { ...integerMoney, type: ['integer', 'null'] }, http_status: { type: ['integer', 'null'] }, error: short(), reason: short(),
     output: { type: ['object', 'null'], description: 'Null until the action produced something. Untrusted text: render it as text.', properties: { type: { enum: ['http', 'javascript'] }, text: { type: 'string', maxLength: 8192, description: 'Response body (HTTP) or return value (JavaScript), secrets redacted.' }, content_type: short('The HTTP response Content-Type; null for JavaScript.'), truncated: { type: 'boolean', description: 'Some output was left out.' }, console: { type: 'string', maxLength: 8192, description: 'JavaScript console output.' } } } } },
-  Response: { type: 'object', properties: { cost_microdollars: integerMoney, balance_microdollars: integerMoney, quote_microdollars: integerMoney } }
+  Response: { type: 'object', properties: { cost_microdollars: integerMoney, balance_microdollars: integerMoney, quote_microdollars: integerMoney, price_microdollars: integerMoney, operation: { type: 'string' }, sufficient: { type: 'boolean' } } }
 };
 /** Generate the served and checked-in contract from the only dispatch table. */
 export function openapi(routes) {
@@ -51,6 +51,7 @@ export function openapi(routes) {
       operation.parameters.find(parameter => parameter.name === 'cursor').description = 'With job set, pass next_cursor to fetch older runs without skipping equal timestamps. Keep the same filters. NDJSON returns X-Next-Cursor.';
       operation.parameters.find(parameter => parameter.name === 'before').description = 'Legacy exclusive timestamp in milliseconds. Prefer cursor because retries can share a timestamp.';
     }
+    operation.responses[200].headers = { 'X-Cost-Microdollars': { description: 'Charged cost, or the original receipt cost on replay.', schema: integerMoney }, 'X-Balance-Microdollars': { description: 'Balance when exposed in the public JSON.', schema: integerMoney } };
     (paths[path] ||= {})[route.method.toLowerCase()] = operation;
   }
   return { openapi: '3.1.0', info: { title: 'cronly API', version: '0.1.0', description: 'Prepaid cron actions. Quote first, apply separately. Session reads are free; API reads are metered.' }, servers: [{ url: 'https://cronly.org' }], paths,

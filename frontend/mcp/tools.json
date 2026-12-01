@@ -306,7 +306,7 @@
     {
       "name": "balance",
       "title": "Balance",
-      "description": "Read prepaid balance and holds.",
+      "description": "Read prepaid balance and holds without jobs or runs.",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -323,7 +323,7 @@
         {
           "type": "oauth2",
           "scopes": [
-            "read"
+            "account:read"
           ]
         }
       ],

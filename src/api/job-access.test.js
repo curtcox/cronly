@@ -21,6 +21,8 @@ async function api(path = '', method = 'GET', body, { auth = 'LocalDev alice', i
     headers: { ...(auth ? { Authorization: auth } : {}), ...(id ? { 'Idempotency-Key': id } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   if (forwarded) request = forwardAuth(request, forwarded);
   const response = await worker.fetch(request, env); const data = await response.json(); noPrivate(data);
+  expect(response.headers.get('X-Cost-Microdollars')).toBe(String(data.cost_microdollars));
+  expect(response.headers.get('X-Balance-Microdollars')).toBe(Number.isSafeInteger(data.balance_microdollars) ? String(data.balance_microdollars) : null);
   return { http_status: response.status, ...data };
 }
 async function key(scopes, cap = null) {

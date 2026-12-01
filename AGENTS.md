@@ -24,6 +24,8 @@ rather than rewriting it.
 
 ## Conventions
 
+Cross-site response and discovery conventions: [DBA spec/conventions.md](../device-based-auth/spec/conventions.md). Existing field names remain aliases.
+
 - **JavaScript:** ES modules, async/await, JSDoc on exported functions. Files kebab-case,
   classes PascalCase. Comments explain *why*.
 - **Tests sit beside the code** as `name.test.js` (Vitest). Durable Objects are tested by

@@ -17,7 +17,7 @@ export const MCP_TOOLS = [
   { name: 'quote', title: 'Quote a price', annotations: read, thirdParty: [], scope: null, description: 'Get a maximum operation price before spending.', inputSchema: object({ op: string, job: string }, ['op']), path: '/api/quote' },
   { name: 'apply_change', title: 'Apply a change', annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, thirdParty: [], scope: 'change', description: 'Quote a stored proposal, verify the supplied quote, then apply it.', inputSchema: object({ id: string, quote_microdollars: { type: 'integer' } }, ['id', 'quote_microdollars']), path: '/api/changes/:id/apply', method: 'POST', quoteFirst: true },
   { name: 'run_job', title: 'Run job', annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }, thirdParty: ['output.text'], scope: 'run', description: 'Start a job with prepaid credit and its budgets.', inputSchema: object({ name: string }, ['name']), path: '/api/jobs/:name/run', method: 'POST' },
-  { name: 'balance', title: 'Balance', annotations: read, thirdParty: [], scope: 'read', description: 'Read prepaid balance and holds.', inputSchema: object(), path: '/api/account' }
+  { name: 'balance', title: 'Balance', annotations: read, thirdParty: [], scope: 'account:read', description: 'Read prepaid balance and holds without jobs or runs.', inputSchema: object(), path: '/api/dba/summary' }
 ];
 /** Where /mcp's RFC 9728 metadata lives; a 401 on /mcp points AI clients here. */
 export const resourceMetadataUrl = env => `${env.APP_ORIGIN}/.well-known/oauth-protected-resource/mcp`;
@@ -58,6 +58,7 @@ export async function mcp(request, env, auth, invoke) {
       assert(quote.ok && (await quote.json()).quote_microdollars === args.quote_microdollars, 'quote_changed', 'Quote changed; review the new price', 409);
     }
     const response = await invoke(path, tool.method || 'GET', args); const result = await response.json();
+    if (tool.name === 'balance' && response.ok) result.id = result.account; // Preserve the original balance-tool account alias.
     return reply({ content: [{ type: 'text', text: JSON.stringify(result) }], isError: !response.ok });
   } catch (error) { return reply({ content: [{ type: 'text', text: JSON.stringify({ error: error.message, code: error.code }) }], isError: true }); }
 }

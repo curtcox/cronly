@@ -27,6 +27,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -71,6 +89,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -119,6 +155,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -163,6 +217,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -215,6 +287,24 @@
                   ]
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -263,6 +353,24 @@
                     "resource",
                     "authorization_servers"
                   ]
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -385,6 +493,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -439,6 +565,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -559,6 +703,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -692,6 +854,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -775,6 +955,24 @@
                   }
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -839,6 +1037,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -922,6 +1138,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -1016,6 +1250,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -1100,6 +1352,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -1163,6 +1433,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -1222,6 +1510,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -1276,6 +1582,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -1353,6 +1677,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -1425,6 +1767,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -1480,6 +1840,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -1533,6 +1911,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -1616,6 +2012,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -1687,6 +2101,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -1743,6 +2175,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -1797,6 +2247,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -1862,6 +2330,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -1943,6 +2429,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -2045,6 +2549,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -2100,6 +2622,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -2151,6 +2691,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -2245,6 +2803,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -2335,6 +2911,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -2429,6 +3023,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -2504,6 +3116,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -2568,6 +3198,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -2650,6 +3298,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -2743,6 +3409,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -2825,6 +3509,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -2920,6 +3622,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -3013,6 +3733,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -3098,6 +3836,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -3193,6 +3949,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -3285,6 +4059,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -3345,6 +4137,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -3412,6 +4222,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -3500,6 +4328,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -3551,6 +4397,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -3620,6 +4484,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -3687,6 +4569,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -3767,6 +4667,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -3839,6 +4757,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -3915,6 +4851,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -3987,6 +4941,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -4068,6 +5040,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -4160,6 +5150,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -4223,6 +5231,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -4304,6 +5330,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -4396,6 +5440,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -4459,6 +5521,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -4540,6 +5620,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -4632,6 +5730,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -4695,6 +5811,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -4776,6 +5910,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
                 }
               }
             }
@@ -4868,6 +6020,24 @@
                   "$ref": "#/components/schemas/Response"
                 }
               }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
             }
           },
           "400": {
@@ -4932,6 +6102,30 @@
           },
           "code": {
             "type": "string"
+          },
+          "cost_microdollars": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Integer micro-dollars (1 USD = 1,000,000)."
+          },
+          "balance_microdollars": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Integer micro-dollars (1 USD = 1,000,000)."
+          },
+          "required_microdollars": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Full operation price; needed_microdollars is the additional funding shortfall."
+          },
+          "needed_microdollars": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Integer micro-dollars (1 USD = 1,000,000)."
+          },
+          "deposit_url": {
+            "type": "string",
+            "format": "uri"
           }
         }
       },
@@ -5310,6 +6504,17 @@
             "type": "integer",
             "minimum": 0,
             "description": "Integer micro-dollars (1 USD = 1,000,000)."
+          },
+          "price_microdollars": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Integer micro-dollars (1 USD = 1,000,000)."
+          },
+          "operation": {
+            "type": "string"
+          },
+          "sufficient": {
+            "type": "boolean"
           }
         }
       }

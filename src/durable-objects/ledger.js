@@ -24,7 +24,7 @@ async function reservation(tx, args, now) {
   const prior = await getHold(tx, args.id) || await tx.get(`receipt:${args.id}`);
   if (prior) return { ...prior, duplicate: true };
   const { balance_microdollars: balance, held_microdollars: held, holds } = await funds(tx);
-  assert(balance - held >= args.amount, 'insufficient_balance', 'Insufficient balance', 402, { needed_microdollars: args.amount - (balance - held) });
+  assert(balance - held >= args.amount, 'insufficient_balance', 'Insufficient balance', 402, { required_microdollars: args.amount, needed_microdollars: args.amount - (balance - held) });
   const day = new Date(now).toISOString().slice(0, 10); const month = day.slice(0, 7);
   for (const [kind, id, budget] of [['job', args.job, args.budget], ['key', args.key_id, args.key_budget]]) {
     if (!id || !budget) continue;

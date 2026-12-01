@@ -56,6 +56,7 @@ export class AccountDO {
           links: { dashboard: 'https://cronly.org/app.html', deposit: 'https://cronly.org/app.html#account' }, as_of: new Date().toISOString() };
       }
       case 'meter-summary': {
+        if (args.dry_run) return { quote_microdollars: price('read', {}, { dba: args.dba }), cost_microdollars: 0 };
         const receipt = await charge(tx, { id: args.id, amount: price('read', {}, { dba: args.dba }), kind: 'read',
           ...(args.dba ? { dba: args.dba } : {}), ...(args.service ? {} : await keyBudget(tx, args.key_id)) });
         if (args.service) await tx.put(`audit:${Date.now()}:${args.id}`, { kind: 'account.read', actor: 'devicebasedauth.org joined view', created_at: Date.now() });
@@ -174,6 +175,7 @@ export class AccountDO {
       case 'meter-read': {
         // Unfiltered runs read only the jobs a `?prefix=` and a resource-scoped grant let the caller see.
         const names = args.resource === 'runs' ? (args.job ? [args.job] : visibleJobs((await runActivity(tx)).map(([name]) => name), { prefix: args.prefix, patterns: args.patterns })) : [];
+        if (args.dry_run) return { quote_microdollars: price('read', { job_count: names.length }, { dba: args.dba }), cost_microdollars: 0 };
         const receipt = await charge(tx, { id: args.id, amount: price('read', { job_count: names.length }, { dba: args.dba }), read_job_count: names.length, kind: 'read', ...(dbaVerifications(args.dba) ? { dba: args.dba } : {}), ...await keyBudget(tx, args.key_id) });
         return { cost_microdollars: receipt.charged, names };
       }

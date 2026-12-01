@@ -1,4 +1,5 @@
 import { jobAccess } from './api/job-access.js';
+import { moneyHeaders, quoteAliases, depositUrl } from './utils/money-response.js';
 import { consumeJobMaintenance } from './executor/job-maintenance.js';
 import { isDbaKeyId } from './durable-objects/dba-account.js';
 import { summaryCredentialIds } from './services/summary-credentials.js';
@@ -155,6 +156,7 @@ async function handle(route, request, env, auth) {
     }
   }
 }
+const urlOperation = (request, route) => route.handler === 'quote' ? new URL(request.url).searchParams.get('op') : route.handler;
 /** Main Worker: access checks happen before every handler. */
 const worker = {
   async scheduled(_event, env, ctx) { ctx.waitUntil(runCostMonitor(env)); },
@@ -191,26 +193,47 @@ const worker = {
       // Resource-scoped grants (job:<name>) and grants only devicebasedauth.org can decide (billed) come next.
       if (auth?.dba && !canAccess(auth, route.access)) cost += await authorizeDba(request, env, auth, route);
       assert(canAccess(auth, route.access), 'insufficient_scope', 'Credential does not allow this operation', 403);
-      if (route.handler === 'mcp') return mcp(request, env, auth, (path, method, body) => {
-        const inner = new Request(new URL(path, request.url), { method, headers: { Authorization: request.headers.get('Authorization'), 'Content-Type': 'application/json', 'Idempotency-Key': request.headers.get('Idempotency-Key') || crypto.randomUUID() }, body: method === 'GET' ? undefined : JSON.stringify(body) });
-        // A device credential's DPoP proof was spent on /mcp; tool calls reuse its verified identity.
-        return worker.fetch(auth.dba ? forwardAuth(inner, auth) : inner, env);
-      });
+      if (route.handler === 'mcp') {
+        let lastBalance;
+        const result = await mcp(request, env, auth, async (path, method, body) => {
+          const inner = new Request(new URL(path, request.url), { method, headers: { Authorization: request.headers.get('Authorization'), 'Content-Type': 'application/json', 'Idempotency-Key': request.headers.get('Idempotency-Key') || crypto.randomUUID() }, body: method === 'GET' ? undefined : JSON.stringify(body) });
+          // The parent spent its DPoP proof; verified identity is reused in-process only.
+          const response = await worker.fetch(auth.dba ? forwardAuth(inner, auth) : inner, env);
+          const innerCost = response.headers.get('X-Cost-Microdollars');
+          const innerBalance = response.headers.get('X-Balance-Microdollars');
+          if (innerCost !== null && Number.isSafeInteger(Number(innerCost))) cost += Number(innerCost);
+          if (innerBalance !== null && Number.isSafeInteger(Number(innerBalance))) lastBalance = Number(innerBalance);
+          return response;
+        });
+        for (const [name, value] of Object.entries(moneyHeaders({ cost_microdollars: cost, balance_microdollars: lastBalance }))) result.headers.set(name, value);
+        return result;
+      }
       if (auth) await rpc(env.ACCOUNTS, auth.account, 'rate-limit', { id: 'api', limit: 120 });
+      const readQuote = auth && request.method === 'GET' && new URL(request.url).searchParams.get('dry_run') === '1';
+      let quotedRead = { quote_microdollars: 0, cost_microdollars: 0 };
       if (route.handler === 'dba-summary') {
-        const metered = await rpc(env.ACCOUNTS, auth.account, 'meter-summary', { id: `read:${crypto.randomUUID()}`, key_id: auth.key_id, service: auth.dba?.service === 'joined-view', dba: auth.dba?.verifications || !!auth.dba });
-        cost += metered.cost_microdollars;
+        const metered = await rpc(env.ACCOUNTS, auth.account, 'meter-summary', { id: `read:${crypto.randomUUID()}`, key_id: auth.key_id, service: auth.dba?.service === 'joined-view', dba: auth.dba?.verifications || !!auth.dba, dry_run: !!readQuote });
+        cost += metered.cost_microdollars; quotedRead = metered;
       } else if (auth?.key_id && request.method === 'GET') {
-        const metered = await rpc(env.ACCOUNTS, auth.account, 'meter-read', { id: `read:${crypto.randomUUID()}`, key_id: auth.key_id, resource: route.handler === 'runs' ? 'runs' : null, job: new URL(request.url).searchParams.get('job'), prefix: new URL(request.url).searchParams.get('prefix') || undefined, patterns: auth.job_patterns, ...(auth.dba ? { dba: auth.dba.verifications || true } : {}) }); cost += metered.cost_microdollars; auth.read_names = metered.names;
+        const metered = await rpc(env.ACCOUNTS, auth.account, 'meter-read', { id: `read:${crypto.randomUUID()}`, key_id: auth.key_id, resource: route.handler === 'runs' ? 'runs' : null, job: new URL(request.url).searchParams.get('job'), prefix: new URL(request.url).searchParams.get('prefix') || undefined, patterns: auth.job_patterns, dry_run: !!readQuote, ...(auth.dba ? { dba: auth.dba.verifications || true } : {}) }); cost += metered.cost_microdollars; auth.read_names = metered.names; quotedRead = metered;
+      }
+      if (readQuote) {
+        const balance = await rpc(env.ACCOUNTS, auth.account, 'dba-summary');
+        const result = { dry_run: true, ...quotedRead, ...quoteAliases(quotedRead, route.handler, balance) };
+        return Response.json(result, { headers: moneyHeaders(result) });
       }
       const data = await handle(route, request, env, auth);
       const balance = route.handler === 'dba-summary' ? data : auth ? await rpc(env.ACCOUNTS, auth.account, 'account') : {};
       if (route.handler === 'runs' && new URL(request.url).searchParams.get('format') === 'ndjson') return new Response(data.items.map(item => JSON.stringify(item)).join('\n') + '\n', { headers: { 'content-type': 'application/x-ndjson', 'X-Next-Before': String(data.next_before || ''), 'X-Next-Cursor': data.next_cursor || '', 'X-Cost-Microdollars': String(cost), 'X-Balance-Microdollars': String(balance.balance_microdollars) } });
-      return Response.json({ balance_microdollars: balance.balance_microdollars, ...data, cost_microdollars: cost + (Number.isSafeInteger(data?.cost_microdollars) ? data.cost_microdollars : 0) }, { headers: path.startsWith('/hook/') ? { 'Access-Control-Allow-Origin': '*' } : {} });
+      const result = { balance_microdollars: balance.balance_microdollars, ...data, cost_microdollars: cost + (Number.isSafeInteger(data?.cost_microdollars) ? data.cost_microdollars : 0), ...((new URL(request.url).searchParams.get('dry_run') === '1' || route.handler === 'quote') ? quoteAliases(data, urlOperation(request, route), auth ? balance : undefined) : {}) };
+      return Response.json(result, { headers: { ...moneyHeaders(result), ...(path.startsWith('/hook/') ? { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'X-Cost-Microdollars, X-Balance-Microdollars' } : {}) } });
     } catch (error) {
       let balance; if (auth) { try { balance = (await rpc(env.ACCOUNTS, auth.account, path === '/api/dba/summary' ? 'dba-summary' : 'account')).balance_microdollars; } catch { /* Preserve the original failure. */ } }
       error.details = { ...error.details, cost_microdollars: cost + (Number.isSafeInteger(error.details?.cost_microdollars) ? error.details.cost_microdollars : 0), balance_microdollars: error.details?.balance_microdollars ?? balance };
-      const response = errorResponse(error); if (new URL(request.url).pathname.startsWith('/hook/')) response.headers.set('Access-Control-Allow-Origin', '*');
+      if (error.code === 'insufficient_balance') error.details.deposit_url = depositUrl(env);
+      const response = errorResponse(error);
+      for (const [name, value] of Object.entries(moneyHeaders(error.details))) response.headers.set(name, value);
+      if (new URL(request.url).pathname.startsWith('/hook/')) { response.headers.set('Access-Control-Allow-Origin', '*'); response.headers.set('Access-Control-Expose-Headers', 'X-Cost-Microdollars, X-Balance-Microdollars'); }
       // AI clients discover devicebasedauth.org (their authorization server) from this (RFC 9728 §5.1).
       if (response.status === 401 && path === '/mcp' && !response.headers.has('WWW-Authenticate')) response.headers.set('WWW-Authenticate', `Bearer resource_metadata="${resourceMetadataUrl(env)}"${request.headers.get('Authorization') ? ', error="invalid_token"' : ''}`);
       return response; }

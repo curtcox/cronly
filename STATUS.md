@@ -217,3 +217,13 @@ a bounded per-status 30-second cache. Authentication and unattended creator chec
 scan or copy the revoked fleet. Verified events still invalidate immediately; provider status
 remains authoritative on storage outages. Large-fleet, expiry and concurrent-binding regressions
 pass; full 1,206 tests, lint and file sizes pass. Retry provider-wait/recovery budgeting remains open.
+
+B3 / joined J8 conventions: JSON replies and errors mirror integer money in standard cost/balance
+headers; MCP aggregates nested tool billing. Free quotes retain quote_microdollars and add
+operation/price_microdollars/sufficient. Read previews return only a free quote, without the
+paid payload or balance. Insufficient balance includes the full required price,
+existing shortfall field and a deployment-bound deposit link. MCP balance now uses the narrow
+account:read summary without job scans; existing read keys and the id alias still work. The
+workspace offers balance-only keys. Full 1,213 tests, 45 existing browser checks plus the new
+real key/MCP flow, lint and file sizes pass. Prices are unchanged. Root gateway catalog scope
+changes wait for the existing Cronly production release gate.
