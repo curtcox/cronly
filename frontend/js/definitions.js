@@ -3,6 +3,7 @@ import { api, escapeHtml as e, dollars as usd } from './api.js';
 import { Cron } from '../vendor/croner.js';
 import { $, content, state, date, json, empty, refreshHeader } from './workspace.js';
 import { reviewed } from './review.js';
+import { loadJobAccess } from './job-access.js';
 
 function jobSummary(name, job) {
   const runtime = Object.hasOwn(state.account.job_runtime || {}, name) ? state.account.job_runtime[name] : {};
@@ -58,7 +59,8 @@ export async function translateJob(button) {
 }
 function maximumRunPrice(action) {
   const p = state.deployment.prices;
-  return p.run + (action.type === 'javascript' ? p.jsActivation + Math.ceil(action.cpu_ms * p.jsCpuMs) + action.subrequests * p.jsSubrequest : 0);
+  const broker = Object.entries(action.headers || {}).some(([name, value]) => name.toLowerCase() === 'authorization' && /^\{\{dba\.(?:hashbin\.org|subetha\.us)\}\}$/.test(value));
+  return p.run + (broker ? p.dbaJobProof : 0) + (action.type === 'javascript' ? p.jsActivation + Math.ceil(action.cpu_ms * p.jsCpuMs) + action.subrequests * p.jsSubrequest : 0);
 }
 export function updateJobPrice() {
   const output = $('#job-run-price'); if (!output) return;
@@ -69,7 +71,9 @@ export function updateJobPrice() {
     $('#job-run-price-note').textContent = 'Create an action before configuring a job.';
     return;
   }
-  const maximum = maximumRunPrice(action); const hook = maximum + state.deployment.prices.hook;
+  const job = state.editing && state.config.jobs[state.editing];
+  const verification = state.device || job?.creator_key_id?.startsWith('crd_') ? state.deployment.prices.dbaRequest : 0;
+  const maximum = maximumRunPrice(action) + verification; const hook = maximum + state.deployment.prices.hook;
   output.textContent = `${maximum.toLocaleString()} µ$ (${usd(maximum)})`;
   $('#job-hook-price').textContent = `${hook.toLocaleString()} µ$ (${usd(hook)})`;
   $('#job-run-price-note').textContent = `Derived from the selected action's limits. The maximum is held before each run; each retry needs its own hold and is billed separately.${action.type === 'javascript' ? ` Includes ${state.deployment.prices.jsActivation.toLocaleString()} µ$ daily activation, held each run and released if this account/action version is already covered for that UTC day.` : ''}`;
@@ -81,7 +85,8 @@ export function updateJsPrice() {
   $('#js-price').textContent = `Maximum per run: ${usd(maximumRunPrice({ type: 'javascript', cpu_ms: cpu, subrequests: sub }))}. Includes ${usd(p.jsActivation)} activation, charged only on the first use of this version per UTC day.`;
 }
 export async function definitionsPage(kind) {
-  content.innerHTML = `<div class="row-header"><div><h1 class="app-title">${e(kind[0].toUpperCase() + kind.slice(1))}</h1><p class="muted">Named, reusable pieces of your schedule.</p></div></div><div class="grid"><section class="panel"><h2>Your ${e(kind)}</h2>${definitionList(kind)}${kind === 'jobs' ? `<p class="note">Spend uses UTC days and months. Pending holds also count toward budget enforcement. Projections are on <a href="#costs">Costs</a>. Runs start within a few seconds of the scheduled minute.</p>` : ''}</section><section class="panel"><h2>${state.editing ? `Edit ${e(state.editing)}` : `New ${e(kind.slice(0, -1))}`}</h2>${definitionForm(kind)}${state.editing && kind === 'jobs' ? '<div class="section"><h3>Trigger tokens</h3><button id="create-trigger" class="secondary">Review new trigger</button><div id="triggers"></div></div>' : ''}${state.editing && ['actions', 'jobs'].includes(kind) ? `<h3>Use from a script</h3><pre>curl -X ${kind === 'jobs' ? 'POST' : 'GET'} https://cronly.org/api/${kind}/${e(state.editing)}${kind === 'jobs' ? '/run' : ''} \\\n  -H 'Authorization: ApiKey YOUR_KEY'
+  const editing = state.editing;
+  content.innerHTML = `<div class="row-header"><div><h1 class="app-title">${e(kind[0].toUpperCase() + kind.slice(1))}</h1><p class="muted">Named, reusable pieces of your schedule.</p></div></div><div class="grid"><section class="panel"><h2>Your ${e(kind)}</h2>${definitionList(kind)}${kind === 'jobs' ? `<p class="note">Spend uses UTC days and months. Pending holds also count toward budget enforcement. Projections are on <a href="#costs">Costs</a>. Runs start within a few seconds of the scheduled minute.</p>` : ''}</section><section class="panel"><h2>${state.editing ? `Edit ${e(state.editing)}` : `New ${e(kind.slice(0, -1))}`}</h2>${definitionForm(kind)}${state.editing && kind === 'jobs' ? '<div id="job-access" class="section" aria-live="polite"><p>Loading job access…</p></div><div class="section"><h3>Trigger tokens</h3><button id="create-trigger" class="secondary">Review new trigger</button><div id="triggers"></div></div>' : ''}${state.editing && ['actions', 'jobs'].includes(kind) ? `<h3>Use from a script</h3><pre>curl -X ${kind === 'jobs' ? 'POST' : 'GET'} https://cronly.org/api/${kind}/${e(state.editing)}${kind === 'jobs' ? '/run' : ''} \\\n  -H 'Authorization: ApiKey YOUR_KEY'
 
 fetch('https://cronly.org/api/${kind}/${e(state.editing)}${kind === 'jobs' ? '/run' : ''}', {
   method: '${kind === 'jobs' ? 'POST' : 'GET'}',
@@ -89,6 +94,8 @@ fetch('https://cronly.org/api/${kind}/${e(state.editing)}${kind === 'jobs' ? '/r
 });</pre>${kind === 'actions' ? '<button id="test-action" class="secondary">Review test run</button>' : ''}` : ''}</section></div>`;
   cronPreview(); updateJsPrice(); updateJobPrice();
   if (state.editing && kind === 'jobs') {
+    await loadJobAccess(editing);
+    if (state.editing !== editing || !$('#triggers')) return;
     const result = await api(`/api/jobs/${state.editing}/triggers`);
     if (!$('#triggers')) return;
     $('#triggers').innerHTML = result.items.length ? `<ul class="list">${result.items.map(t => `<li><span class="small mono">${e(t.id)} · ${t.revoked ? 'revoked' : `${t.rate_per_minute}/min`}</span>${t.revoked ? '' : `<button class="secondary" data-revoke-trigger="${e(t.id)}">Revoke</button>`}</li>`).join('')}</ul>` : empty('No trigger tokens.');

@@ -28,6 +28,7 @@ export function jobCredentialView(row) {
   return { status: row.phase === 'active' && !active(row) ? 'expired' : row.phase, jkt: row.identity?.jkt, key_version: row.identity?.sealed.key_version,
     ...(row.phase === 'pending' ? { approval_url: row.approval_url, request_expires_at: row.request_expires_at } : {}),
     ...(row.meta ? { cid: row.meta.cid, device_id: row.meta.sub, audiences: row.meta.aud, expires_at: row.meta.exp * 1000, renew_at: row.renew_at } : {}),
+    ...(row.phase === 'active' && row.maintenance_id ? { maintenance_operation_id: row.maintenance_id } : {}),
     maintenance_paused: !!row.maintenance_paused, created_at: row.created_at, retained_until: row.retention_deadline, ...(row.retirement_attempts !== undefined ? { cleanup_attempts: row.retirement_attempts } : {}) };
 }
 async function save(tx, key, row) {

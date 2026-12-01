@@ -7,6 +7,7 @@ import { dashboard, askPage, accountPage, ask, pageTransactions } from './pages.
 import { dbaClick, finishDbaLink } from './dba.js';
 import { savedDevice, enrollDevice, loadSdk, grantsSession } from './device.js';
 import { deposit } from './payments.js';
+import { jobAccessClick, submitJobAccess } from './job-access.js';
 
 $('#sign-out').addEventListener('click', signOut);
 async function render() {
@@ -49,6 +50,7 @@ content.addEventListener('click', async event => {
     if (button.dataset.revokeKey) await reviewed(`/api/keys/${button.dataset.revokeKey}`, 'DELETE');
     if (button.id === 'device-login') return deviceSignIn(button);
     if (await dbaClick(button)) return;
+    if (await jobAccessClick(button)) return;
     if (button.id === 'test-action') {
       runInput(`/api/actions/${state.editing}/test`, `Test ${state.editing}`, 'Test');
     }
@@ -69,6 +71,7 @@ content.addEventListener('click', async event => {
 content.addEventListener('submit', async event => {
   event.preventDefault(); const form = event.target; const data = new FormData(form); const fields = Object.fromEntries(data);
   try {
+    if (form.id === 'job-access-form') await submitJobAccess(form);
     if (form.id === 'definition-form') {
       const kind = form.dataset.kind; let body;
       if (['variables', 'secrets'].includes(kind)) body = { value: fields.value };

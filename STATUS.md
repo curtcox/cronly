@@ -188,3 +188,11 @@ payloads or billing authority. Retained-key inventory is paginated and requires 
 master rotation/script includes deleted/unlinked jobs, preserves identity and skips current
 versions. Full suite: 1,195 tests; lint and file sizes pass. UI and the real local broker
 scenario remain; production deployment stays gated.
+
+B3 / joined J6 editor: saved jobs now offer explicit sibling actions/resources/monthly budgets,
+a separate paid approval check, same-operation retries and cleanup with retained-key status.
+No background approval polling. Approval links are issuer-bound and metadata is escaped.
+Run maxima include broker proof and DBA creator verification prices. Mobile browser checks
+cover both color preferences, quote/apply separation, no polling, cleanup and unsafe metadata.
+The interrupted-setup check reuses its original payment identity/grants. Full unit/integration
+suite: 1,195 tests; full browser suite: 43 tests plus the targeted retry check; lint/sizes pass.
