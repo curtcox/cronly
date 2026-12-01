@@ -216,7 +216,7 @@ B3 / joined J5 cost audit: pushed-revocation checks now perform one indexed stat
 a bounded per-status 30-second cache. Authentication and unattended creator checks no longer
 scan or copy the revoked fleet. Verified events still invalidate immediately; provider status
 remains authoritative on storage outages. Large-fleet, expiry and concurrent-binding regressions
-pass; full 1,206 tests, lint and file sizes pass. Retry provider-wait/recovery budgeting remains open.
+pass; full 1,206 tests, lint and file sizes pass. Retry provider-wait/recovery budgeting closed 2026-12-01: DBA fetches time out at 2 s, a retry's pre-check outage reserves and settles as one paid failure, and DBA-attributed unattended runs/hooks add `dbaUnattendedCheck` 11 µ$ (lowest passing the floor). Discovery advertises `credential_spend_covers_recurring: true`.
 
 B3 / joined J8 conventions: JSON replies and errors mirror integer money in standard cost/balance
 headers; MCP aggregates nested tool billing. Free quotes retain quote_microdollars and add

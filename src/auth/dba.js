@@ -47,7 +47,10 @@ function issuerOf(env) {
 }
 
 // Resolve fetch per call so tests (and a future instrumented fetch) can replace the global.
-const fetcher = (...args) => globalThis.fetch(...args);
+// Every DBA fetch (keys, status lists, catalog, OIDC, DNS) is bounded: a hung upstream must not hold a
+// Durable Object (billed while it waits) past the allowance unattended runs prepay (DBA_FETCH_TIMEOUT_MS).
+export const DBA_FETCH_TIMEOUT_MS = 2000;
+const fetcher = (input, init = {}) => globalThis.fetch(input, { ...init, signal: init.signal ?? AbortSignal.timeout(DBA_FETCH_TIMEOUT_MS) });
 // Kept for the life of the isolate so DBA's JWKS, status lists, catalog and OIDC discovery
 // survive across requests. The vendored client caches only successful responses.
 const verifiers = new Map();

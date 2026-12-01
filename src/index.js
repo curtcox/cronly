@@ -135,7 +135,7 @@ async function handle(route, request, env, auth) {
     case 'health': return { status: 'ok', environment: env.ENVIRONMENT, git_sha: env.GIT_SHA || 'local' };
     case 'quote': {
       const op = url.searchParams.get('op'); assert(['run', 'hook', 'change', 'read', 'prose'].includes(op), 'invalid_operation', 'Unknown operation');
-      let action = {}; let dba = false;
+      let action = {}; let dba = false; let unattended = false;
       // Callers limited to job resources (devicebasedauth.org) quote only the jobs they may see.
       const job = url.searchParams.get('job');
       if (op === 'read' && url.searchParams.get('resource') === 'runs') {
@@ -145,12 +145,16 @@ async function handle(route, request, env, auth) {
       if (job && ['run', 'hook'].includes(op)) {
         const caller = await authenticate(request, env); quoteView(caller, ['read', 'run'], { job });
         const config = await rpc(env.ACCOUNTS, caller.account, 'config'); assert(Object.hasOwn(config.jobs, job), 'not_found', 'Job not found', 404); action = config.actions[config.jobs[job].action];
-        dba = caller.dba?.verifications || !!caller.dba || isDbaKeyId(caller.key_id || config.jobs[job].creator_key_id);
+        // As runs.js prices it: a DBA caller's own manual run verifies in the Worker; anything else
+        // attributed to a DBA credential re-checks it inside JobDO (unattended).
+        const foreground = op === 'run' && !!caller.dba;
+        dba = foreground ? caller.dba.verifications || true : isDbaKeyId(caller.key_id || config.jobs[job].creator_key_id);
+        unattended = !foreground;
       }
-      return { quote_microdollars: op === 'prose' ? proseQuote('ask') : price(op, action, { dba }), cost_microdollars: 0 };
+      return { quote_microdollars: op === 'prose' ? proseQuote('ask') : price(op, action, { dba, unattended }), cost_microdollars: 0 };
     }
     case 'dba-summary': return rpc(env.ACCOUNTS, auth.account, 'dba-summary', { credentials: summaryCredentialIds(url.searchParams.get('credentials')) });
-    case 'site-discovery': return {"name": "cronly.org", "namespace": "cronly", "origin": "https://cronly.org", "summary_url": "https://cronly.org/api/dba/summary", "openapi_url": "https://cronly.org/openapi.json", "llms_url": "https://cronly.org/llms.txt", "mcp_url": "https://cronly.org/mcp", "link_url": "https://cronly.org/app.html#account", "deposit_url": "https://cronly.org/app.html#account", "events_jwks_url": "https://cronly.org/.well-known/jwks.json", "service_tokens": ["joined-view"], "credential_spend_version": 1};
+    case 'site-discovery': return {"name": "cronly.org", "namespace": "cronly", "origin": "https://cronly.org", "summary_url": "https://cronly.org/api/dba/summary", "openapi_url": "https://cronly.org/openapi.json", "llms_url": "https://cronly.org/llms.txt", "mcp_url": "https://cronly.org/mcp", "link_url": "https://cronly.org/app.html#account", "deposit_url": "https://cronly.org/app.html#account", "events_jwks_url": "https://cronly.org/.well-known/jwks.json", "service_tokens": ["joined-view"], "credential_spend_version": 1, "credential_spend_covers_recurring": true};
     case 'account': return rpc(env.ACCOUNTS, auth.account, 'account');
     case 'dev-deposit': {
       assert(env.ENVIRONMENT === 'local', 'not_found', 'Not found', 404);

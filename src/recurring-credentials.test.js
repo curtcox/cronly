@@ -37,7 +37,7 @@ describe('recurring delegated work (B11 J5)', () => {
     for (const name of ['one', 'two']) expect((await send('PUT', `/api/jobs/${name}`, job, device)).status).toBe(200);
     const config = await account('config'); expect(config.jobs.one.creator_key_id).toBe(device.payload.cid);
     const first = await launch('one', 'first', trigger);
-    const amount = price(trigger === 'webhook' ? 'hook' : 'run', {}, { dba: true });
+    const amount = price(trigger === 'webhook' ? 'hook' : 'run', {}, { dba: true, unattended: true });
     expect(first.reserved_microdollars).toBe(amount);
     await account('settle', { id: 'first', actual: amount });
     await expect(launch('two', 'second')).rejects.toMatchObject({ code: 'key_budget_month' });
@@ -58,13 +58,13 @@ describe('recurring delegated work (B11 J5)', () => {
   it('quotes the saved creator fee and charges a provider outage without customer execution', async () => {
     const device = await creator();
     expect((await send('PUT', '/api/jobs/one', job, device)).status).toBe(200);
-    expect((await send('GET', '/api/quote?op=run&job=one')).body.quote_microdollars).toBe(price('run', {}, { dba: true }));
+    expect((await send('GET', '/api/quote?op=run&job=one')).body.quote_microdollars).toBe(price('run', {}, { dba: true, unattended: true }));
     vi.setSystemTime(Date.now() + 600000);
     vi.stubGlobal('fetch', async () => { throw new Error('provider unavailable'); });
     const before = (await account('account')).balance_microdollars;
     await launch('one', 'outage');
     expect(env.RUN_QUEUE.send).not.toHaveBeenCalled();
-    expect((await account('account')).balance_microdollars).toBe(before - price('run', {}, { dba: true }));
+    expect((await account('account')).balance_microdollars).toBe(before - price('run', {}, { dba: true, unattended: true }));
     expect((await rpc(env.JOBS, 'alice:one', 'run', { id: 'outage' })).status).toBe('failure');
   });
   it('stops a revoked creator before enqueueing and releases the refused hold', async () => {

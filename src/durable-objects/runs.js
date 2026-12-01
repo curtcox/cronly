@@ -58,8 +58,10 @@ export async function prepareRun(tx, args, env = {}) {
   // Foreground proofs pay for their verifications; unattended work checks its saved DBA
   // creator again. Both use the normal DBA verification fee, including later attempts.
   const keyId = args.key_id || job.creator_key_id;
-  const dba = dbaVerifications(args.dba) && !args.retry && args.trigger === 'manual' ? args.dba : isDbaKeyId(keyId);
-  const amount = price(args.trigger === 'webhook' ? 'hook' : 'run', action, { dba });
+  const foreground = dbaVerifications(args.dba) && !args.retry && args.trigger === 'manual';
+  const dba = foreground ? args.dba : isDbaKeyId(keyId);
+  // Unattended creator checks wait inside JobDO (bounded status fetches); foreground ones in the Worker.
+  const amount = price(args.trigger === 'webhook' ? 'hook' : 'run', action, { dba, unattended: !foreground });
   if (args.dry_run) return { quote_microdollars: amount, cost_microdollars: 0 };
   // This permanent index routes retained test logs, including after action
   // deletion. Activity already tracks recency in the reservation's balance row.

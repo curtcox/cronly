@@ -16,7 +16,7 @@ export async function loadConfig(tx, publicView = false) {
   }
   // Quotes follow current prices even when a definition predates a price change.
   // Queued executions keep their already-reserved amount in the hold instead.
-  for (const job of Object.values(config.jobs)) job.max_run_microdollars = price('run', config.actions[job.action], { dba: isDbaKeyId(job.creator_key_id) });
+  for (const job of Object.values(config.jobs)) job.max_run_microdollars = price('run', config.actions[job.action], { dba: isDbaKeyId(job.creator_key_id), unattended: true });
   return config;
 }
 /** Apply the same budget restrictions to every operation delegated through a key. */

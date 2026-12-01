@@ -233,5 +233,11 @@ future authority and billing explicitly, use `POST /api/jobs/:name/adopt`; quote
 `?dry_run=1` first. Adoption costs one normal change. DBA device sessions and API keys cannot
 adopt jobs. A fresh credential can instead reapprove the job by saving its definition again.
 
-Legacy jobs without stored provenance are not yet certified for composite budget reporting.
-Discovery keeps recurring-spend readiness disabled until the migration is complete.
+Legacy jobs without stored provenance cannot spend unattended (their schedules, webhooks, retries
+and broker renewals pause before any hold) until an explicit adoption or a fresh scoped save, so
+every recurring charge is attributed. Unattended creator checks wait inside JobDO for at most two
+status fetches bounded by a 2-second timeout; `dbaUnattendedCheck` (11 µ$, the lowest integer passing
+the floor) prepays them on every DBA-attributed scheduled, webhook or retry run. A status outage
+during a retry's pre-check no longer causes unpaid redelivery: the retry reserves and its post-hold
+check settles the outage as one paid failure without customer execution. Discovery therefore
+advertises `credential_spend_covers_recurring: true` (DBA B11 J5).

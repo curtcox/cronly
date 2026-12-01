@@ -44,9 +44,16 @@ export function dbaVerifications(dba) {
  * cost of verifying a devicebasedauth.org credential (once per `dbaVerifications`) on the
  * request that started the work.
  */
-export function worstCaseCost(op, action = {}, { dba = false } = {}) {
-  return operationCost(op, action) + dbaVerifications(dba) * COST_POLICY.dbaVerification;
+export function worstCaseCost(op, action = {}, { dba = false, unattended = false } = {}) {
+  return operationCost(op, action) + dbaVerifications(dba) * COST_POLICY.dbaVerification +
+    (unattended && dbaVerifications(dba) && ['run', 'hook'].includes(op) ? dbaUnattendedCheckCost(COST_POLICY) : 0);
 }
+/**
+ * An unattended DBA-attributed run re-checks its creator inside JobDO: before a retry's reservation
+ * and again after the hold. Each may wait for one status fetch (bounded by DBA_FETCH_TIMEOUT_MS,
+ * 2 s, billed as DO duration) and reads the credential row from the account (one DO request).
+ */
+export function dbaUnattendedCheckCost(c) { return 2 * (2 * c.doSecond + c.doRequest + 5 * c.rowRead); }
 function operationCost(op, action) {
   const c = COST_POLICY;
   const base = c.runDoRequests * c.doRequest + c.runRowWrites * c.rowWritten + 6 * c.queueOperation + c.runWorkerRequests * c.workerRequest + 20 * c.workerCpuMs + 16 * c.storageKBMonth + c.doSecond * 0.2 + 3000 * c.rowRead;

@@ -185,7 +185,7 @@ export class JobDO {
         // schedule: a separate run-only caller cannot disable somebody else's schedule.
         if (![401, 403].includes(error.status)) {
           await this.history(run, false, null, reservation.retry);
-          const completed = await this.result({ id: run.id, result: { status: 'failure', error: 'Creating credential status could not be checked', charge_microdollars: price(args.trigger === 'webhook' ? 'hook' : 'run', {}, { dba: true }) } });
+          const completed = await this.result({ id: run.id, result: { status: 'failure', error: 'Creating credential status could not be checked', charge_microdollars: price(args.trigger === 'webhook' ? 'hook' : 'run', {}, { dba: true, unattended: true }) } });
           return { run: completed, cost_microdollars: completed.cost_microdollars || 0 };
         }
         await rpc(this.env.ACCOUNTS, settings.account, 'settle', { id: args.id, actual: 0 });
@@ -280,7 +280,13 @@ export class JobDO {
    */
   async startRetry(id, retry, finalize = null, rearm = false) {
     try {
-      if (isDbaKeyId(retry.key_id)) await this.checkDbaCredential(retry.key_id);
+      if (isDbaKeyId(retry.key_id)) {
+        // A known revocation refuses the retry before any hold. A status outage (bounded by the
+        // DBA fetch timeout) no longer throws for unpaid redelivery: the retry reserves, and its
+        // prepaid post-hold check settles the outage as a paid failure (DBA B11 J5 retry-cost audit).
+        try { await this.checkDbaCredential(retry.key_id); }
+        catch (error) { if ([401, 403].includes(error.status)) throw error; }
+      }
       await this.start({ ...retry, id: `${id}:retry`, retry: true }, rearm, finalize);
     } catch (error) {
       if (![400, 401, 402, 403, 404, 409, 429].includes(error.status) && !['cost_brake', 'sandbox_acceptance_required'].includes(error.code)) throw error;
