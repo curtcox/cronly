@@ -52,7 +52,23 @@ audience owner with scope `events:issue`), cronly produces `run.finished` and `r
 
 Tokens and events are never logged or stored.
 
+## Producing account events
+
+The same keys and consent also produce three account events, each charged `account_event`
+(69 µ$, the lowest integer passing the cost floor with the receipt below) and staged in the
+transaction that caused it, idempotent on its stable `jti`:
+
+| Type | When | Data |
+|------|------|------|
+| `balance.deposited` | A new deposit is credited (repeated Stripe deliveries stage nothing) | `amount_microdollars`, `balance_microdollars` |
+| `balance.low` | A run's settlement leaves spendable credit (balance less holds) below $1; sent once, re-armed when spendable credit is $1 or more again | `balance_microdollars`, `threshold_microdollars` |
+| `account.link_removed` | Unlinking, or linking a different DBA account; sent to the account being left | `{}` |
+
+cronly has no account freeze, so it never sends `account.frozen`; consent for it is dropped.
+After an account event is published, the consumer also posts it to devicebasedauth.org's
+`POST /api/v1/joined/event-receipt` (DBA charges cronly 10 µ$), so the joined view refreshes its
+cached cronly summary. Receipts are best effort and never retried: the cache expires in a minute.
+
 ## Remaining delivery work
 
-Account events (`balance.low`, `balance.deposited`, `account.frozen`, `account.link_removed`) are
-not produced yet. Receivers must still verify the issuer/JWKS, account, age and replay id.
+Receivers must still verify the issuer/JWKS, account, age and replay id.

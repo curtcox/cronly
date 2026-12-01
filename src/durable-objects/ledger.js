@@ -57,7 +57,7 @@ export async function settle(tx, id, actual, now = Date.now()) {
 /** Bill work completed in this transaction, without writing a transient hold or alarm. */
 export async function charge(tx, args, now = Date.now()) {
   // Fixed-price broker work is paid in full before its Worker coordinator makes HTTP calls.
-  assert(['read', 'change', 'dba_job', 'site_event'].includes(args.kind), 'invalid_charge', 'External work requires a durable reservation');
+  assert(['read', 'change', 'dba_job', 'site_event', 'account_event'].includes(args.kind), 'invalid_charge', 'External work requires a durable reservation');
   const hold = await reservation(tx, args, now);
   return settleReservation(tx, hold, hold.amount, now, !hold.duplicate);
 }

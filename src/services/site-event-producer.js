@@ -17,7 +17,16 @@ const MAX_PENDING = 50;
 export const SITE_EVENT_ATTEMPTS = 2;
 const RETRY_SECONDS = 60;
 const TOPIC = /^(?:@[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\/[A-Za-z0-9_-]{1,64}|t_[a-z2-7]{26})$/;
-const TYPES = new Set(['run.finished', 'run.failed']);
+const TYPES = new Set(['run.finished', 'run.failed', 'balance.low', 'balance.deposited', 'account.link_removed']);
+/**
+ * Account events (cronly has no account freeze, so it never sends account.frozen). After one is
+ * published, cronly also shows it to DBA (an event receipt), which marks the joined view's cached
+ * cronly summary stale; `account_event` prepays that receipt.
+ */
+export const ACCOUNT_TYPES = new Set(['balance.low', 'balance.deposited', 'account.link_removed']);
+/** balance.low fires when spendable credit first falls below $1, and re-arms at $1 or more. */
+export const LOW_BALANCE_MICRODOLLARS = 1_000_000;
+const LOW = 'site-events-low';
 
 /**
  * Record DBA's latest `events.consent` for the linked DBA account. An older version changes
@@ -59,6 +68,45 @@ export async function queueRunEvent(tx, env, { hold, outcome, alarmBy }) {
   return message;
 }
 
+/**
+ * Stage one consented account event in the caller's transaction, charged `account_event` (idempotent
+ * on the event id). `dbaAccount` defaults to the current link; unlinking passes the one it removes.
+ */
+export async function queueAccountEvent(tx, env, { type, id, data, dbaAccount, alarmBy }) {
+  const consent = await tx.get(CONSENT);
+  const target = dbaAccount || (await tx.get('dba-link'))?.dba_account;
+  if (!ACCOUNT_TYPES.has(type) || !consent?.types?.includes(type) || !target || !env.DBA_EVENTS_KEY || !siteEventSigningReady(env)) return null;
+  if ((await tx.list({ prefix: SITE_EVENT_OUTBOX, limit: MAX_PENDING })).size >= MAX_PENDING) return null;
+  const amount = price('account_event');
+  const { balance_microdollars: balance, held_microdollars: held } = await funds(tx);
+  if (balance - held < amount) return null;
+  const jti = `${type.replace('.', '_')}_${(await digest(id)).slice(0, 32)}`;
+  if (await tx.get(`receipt:site-event:${jti}`)) return null;
+  await charge(tx, { id: `site-event:${jti}`, amount, kind: 'account_event' });
+  const profile = await tx.get('profile');
+  const message = { kind: 'site-event', account: profile.id, dba_account: target, type, jti, receipt: true, data: { ...data, charged_microdollars: amount } };
+  await tx.put(`${SITE_EVENT_OUTBOX}${jti}`, message);
+  await alarmBy(tx, Date.now() + 1000);
+  return message;
+}
+
+/**
+ * Check the low-balance edge after spending or a deposit: below $1 sends balance.low once; $1 or
+ * more re-arms it. Spending by the event itself never sends another.
+ */
+export async function checkLowBalance(tx, env, { id, alarmBy }) {
+  const { balance_microdollars: balance, held_microdollars: held } = await funds(tx);
+  const available = balance - held;
+  const low = await tx.get(LOW);
+  if (available >= LOW_BALANCE_MICRODOLLARS) { if (low) await tx.delete(LOW); return null; }
+  if (low) return null;
+  const consent = await tx.get(CONSENT);
+  if (!consent?.types?.includes('balance.low')) return null;
+  const staged = await queueAccountEvent(tx, env, { type: 'balance.low', id, alarmBy, data: { balance_microdollars: Math.max(0, available - price('account_event')), threshold_microdollars: LOW_BALANCE_MICRODOLLARS } });
+  if (staged) await tx.put(LOW, { at: Date.now(), jti: staged.jti });
+  return staged;
+}
+
 /** Move one staged event to the queue per call (the alarm repeats while any remain). */
 export async function flushSiteEvent(object) {
   const message = await object.storage.transaction(async tx => {
@@ -83,6 +131,17 @@ async function eventToken(env, dbaAccount) {
   throw new Error('event token unavailable');
 }
 
+/** Best effort: the receipt only refreshes DBA's 60-second cache sooner; failures are ignored. */
+async function sendReceipt(env, event) {
+  try {
+    const response = await (env.DBA_FETCH || fetch)(`${dbaIssuer(env)}/api/v1/joined/event-receipt`, {
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(3000),
+      headers: { Authorization: `ApiKey ${env.DBA_EVENTS_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ event })
+    });
+    await response.body?.cancel();
+  } catch { /* never retried: the cache expires within a minute anyway */ }
+}
+
 /**
  * Queue consumer. Signs at delivery time (a fresh `iat` on the retry), keeps the stable `jti`, and
  * never logs the token or event. A refusal from DBA withdraws the local consent.
@@ -101,6 +160,7 @@ export async function deliverSiteEvent(message, env) {
     await response.body?.cancel();
     // A 4xx (no balance on subetha, budget reached, topic refused) will not improve in a minute.
     assert(response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429), 'delivery_failed', 'subetha delivery failed', 502);
+    if (response.ok && message.body.receipt) await sendReceipt(env, event);
     message.ack();
   } catch {
     if ((message.attempts || 1) >= SITE_EVENT_ATTEMPTS) message.ack();

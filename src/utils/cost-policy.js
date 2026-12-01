@@ -14,6 +14,8 @@ export const COST_POLICY = Object.freeze({
   dbaDecision: 15, dbaLogin: 15,
   // A site-event publish token (DBA B11 J7), billed to cronly as the source site's audience owner.
   dbaEventToken: 10,
+  // An account event's receipt (DBA B11 J7), billed to cronly likewise.
+  dbaEventReceipt: 10,
   // Verifying one DBA-authenticated request beyond an API key's cost: the DbaLinkDO lookup, the
   // shared DPoP replay claim (DO request, row write and its later delete), the account's
   // credential row (a write when it changes), the pushed-revocations read and ECDSA CPU.
@@ -62,6 +64,9 @@ function operationCost(op, action) {
   // delete, the alarm that queues it, and at most two queued attempts, each one message (send,
   // read, delete), a consumer invocation, a fresh DBA token, signing and the subetha POST; a DBA
   // refusal also clears the stored consent (one DO request and row).
+  // An account event: a site event, plus the low-balance edge row and one receipt to DBA after it
+  // is published (its signing reused; parsing and the request ~2 ms).
+  if (op === 'account_event') return operationCost('site_event', action) + c.rowWritten + c.dbaEventReceipt + 2 * c.workerCpuMs;
   if (op === 'site_event') return 7 * c.rowWritten + 2 * c.doRequest + 2 * (3 * c.queueOperation + c.workerRequest + c.dbaEventToken + 6 * c.workerCpuMs) + 2 * c.storageKBMonth;
   if (op === 'dba_link') return 20 + c.dbaLogin;
   if (op === 'dba_decision') return 20 + c.dbaDecision;

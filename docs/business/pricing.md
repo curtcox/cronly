@@ -17,6 +17,7 @@ plan defer to this file.
 | devicebasedauth.org credential: read or authorizing run | API-key price + 7 µ$ (reads 28 µ$ base, HTTP runs 86 µ$) | API-key bound + 3.64 µ$ verification |
 | devicebasedauth.org online decision | 58 µ$ per decision, allowed or not | 35 µ$ (15 µ$ DBA charge + change-sized hold) |
 | Site event (DBA B11 J7, only with the owner's consent at devicebasedauth.org) | 51 µ$ per `run.finished`/`run.failed` event | 31 µ$ (two attempts, each a 10 µ$ DBA publish token, queue message and signing; charge and outbox rows); subetha charges its own message price |
+| Account event (DBA B11 J7, with consent) | 69 µ$ per `balance.deposited`/`balance.low`/`account.link_removed` | 42 µ$ (a site event, the low-balance edge row and a 10 µ$ DBA receipt after publishing) |
 | devicebasedauth.org link start | 100 µ$ (a change); finish and unlink free | 35 µ$ (15 µ$ DBA sign-in charge + change) |
 | Web session reads, cron explain, quotes, mutation dry runs | Free, rate-limited | Bounded fixed operating cost |
 | JavaScript run | 79 µ$ + ceil(0.05 × CPU-ms limit) + 5 µ$ × allowed subrequests | base + configured CPU + counted gateway |

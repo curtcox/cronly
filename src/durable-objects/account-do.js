@@ -18,7 +18,10 @@ import { getHold, listHolds, putHold } from './hold-storage.js';
 import { runActivity } from './run-activity.js';
 import { visibleJobs } from '../auth/job-patterns.js';
 import { dbaAccountOp } from './dba-account.js';
-import { consentOp, queueRunEvent, flushSiteEvent } from '../services/site-event-producer.js';
+import { consentOp, queueRunEvent, flushSiteEvent, queueAccountEvent, checkLowBalance } from '../services/site-event-producer.js';
+
+// Wake the alarm by `at` at the latest (site-event outbox flushes).
+const alarmBy = async (tx, at) => { const alarm = await tx.getAlarm(); if (alarm === null || alarm > at) await tx.setAlarm(at); };
 
 /** Account definitions and money share one transactional, SQLite-backed object. */
 export class AccountDO {
@@ -242,10 +245,19 @@ export class AccountDO {
         }
         const settled = await settle(tx, args.id, args.actual);
         // Site events (DBA B11 J7) ride the settlement's commit; a replay finds no live hold.
-        if (live?.kind === 'run') await queueRunEvent(tx, this.env, { hold: live, outcome: args.runtime.last_outcome, alarmBy: async (t, at) => { const alarm = await t.getAlarm(); if (alarm === null || alarm > at) await t.setAlarm(at); } });
+        if (live?.kind === 'run') await queueRunEvent(tx, this.env, { hold: live, outcome: args.runtime.last_outcome, alarmBy });
+        if (live) await checkLowBalance(tx, this.env, { id: `low:${args.id}`, alarmBy });
         return settled;
       }
-      case 'deposit': { const result = await deposit(tx, args.id, args.amount); if (!result.duplicate) await this.nudge(tx); return result; }
+      case 'deposit': {
+        const result = await deposit(tx, args.id, args.amount);
+        if (!result.duplicate) {
+          await this.nudge(tx);
+          await checkLowBalance(tx, this.env, { id: `low:${args.id}`, alarmBy });
+          await queueAccountEvent(tx, this.env, { type: 'balance.deposited', id: args.id, alarmBy, data: { amount_microdollars: args.amount, balance_microdollars: result.balance_microdollars } });
+        }
+        return result;
+      }
       case 'dev-deposit': assert(this.env.ENVIRONMENT === 'local', 'not_found', 'Not found', 404); { const result = await deposit(tx, args.id, args.amount); if (!result.duplicate) await this.nudge(tx); return result; }
       case 'list': {
         if (args.prefix === 'ledger:') return listLedger(tx, args);
@@ -266,7 +278,13 @@ export class AccountDO {
         assert(key && !key.revoked && key.hash === args.hash && key.expires_at > Date.now(), 'invalid_auth', 'Invalid API key', 401);
         return { scopes: key.scopes };
       }
-      case 'dba-link-begin': case 'dba-link-take': case 'dba-link-set': case 'dba-unlink': case 'dba-link-status': case 'dba-authenticate': case 'dba-key-status': case 'dba-key-revoked': return dbaAccountOp(tx, args);
+      case 'dba-unlink': case 'dba-link-set': {
+        // The account this site stops speaking for hears it once, if it consented (DBA B11 J7).
+        const prior = await tx.get('dba-link');
+        if (prior && (args.op === 'dba-unlink' || prior.dba_account !== args.dba_account)) await queueAccountEvent(tx, this.env, { type: 'account.link_removed', id: `${prior.dba_account}:${prior.linked_at}`, dbaAccount: prior.dba_account, alarmBy, data: {} });
+        return dbaAccountOp(tx, args);
+      }
+      case 'dba-link-begin': case 'dba-link-take': case 'dba-link-status': case 'dba-authenticate': case 'dba-key-status': case 'dba-key-revoked': return dbaAccountOp(tx, args);
       default: assert(false, 'unknown_operation', 'Unknown internal operation', 404);
     }
   }
