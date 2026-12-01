@@ -17,6 +17,7 @@ APP_ORIGIN = "http://localhost:8787"
 # on another port, e.g. DBA_ISSUER = "http://localhost:8788", and register
 # http://localhost:8787/auth/dba/callback for client cronly.org there.
 DBA_ISSUER = "https://devicebasedauth.org"
+# dev:joined supplies LOCAL_JOINED_ORIGINS for broker HTTP only. Ordinary actions retain SSRF guards.
 
 SECRETS_MASTER_KEY = "local-only-master-key-never-use-in-production"
 TOKEN_SIGNING_KEY = "local-only-signing-key-never-use-in-production"

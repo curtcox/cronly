@@ -31,9 +31,11 @@ export async function guardedFetch(request, env, account, signal, redirects = 0,
     const url = validateDestination(current.url);
     assert(index < maxRequests, 'subrequest_limit', 'Subrequest limit reached');
     await rpc(env.ACCOUNTS, account, 'rate-limit', { id: `destination:${destinationHostname(url)}`, limit: 60 });
-    if (broker) current = await broker.sign(current);
+    // Keep the canonical request for destination checks and retries. Only the broker
+    // maps its signed outgoing copy to a configured local sibling transport.
     const replayBody = ['GET', 'HEAD'].includes(current.method) ? undefined : await current.clone().arrayBuffer();
-    const response = await (env.OUTBOUND_FETCH || fetch)(current, { redirect: 'manual', signal });
+    const outgoing = broker ? await broker.sign(current.clone()) : current;
+    const response = await (env.OUTBOUND_FETCH || fetch)(outgoing, { redirect: 'manual', signal });
     const nonce = response.headers.get('DPoP-Nonce');
     if (broker && response.status === 401 && nonce && nonce.length <= 2048 && index + 1 < maxRequests) {
       broker.nonce(nonce); await response.body?.cancel();
@@ -42,7 +44,7 @@ export async function guardedFetch(request, env, account, signal, redirects = 0,
     }
     if (![301, 302, 303, 307, 308].includes(response.status) || !response.headers.has('location') || index >= redirects) return { response, subrequests: index + 1 };
     try {
-      const destination = validateDestination(new URL(response.headers.get('location'), current.url).href);
+      const destination = validateDestination(broker?.redirect ? broker.redirect(response.headers.get('location'), current.url) : new URL(response.headers.get('location'), current.url).href);
       assert(!broker || destination.origin === url.origin, 'invalid_job_destination', 'Job credentials cannot follow a cross-origin redirect', 403);
       if (broker) broker.nonce(null);
       const headers = new Headers(current.headers);

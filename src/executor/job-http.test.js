@@ -18,7 +18,7 @@ const runId = 'alice:nightly:1';
 const action = extra => ({ url: 'https://hashbin.org/api/content', method: 'POST', headers: { Authorization: '{{dba.hashbin.org}}' }, body: 'payload', follow_redirects: true, ...extra });
 beforeEach(async () => {
   issuer = await fakeDbaIssuer();
-  env = { ENVIRONMENT: 'local', DBA_ISSUER: issuer.issuer, SECRETS_MASTER_KEY: 'job-http-master', OUTBOUND_FETCH: vi.fn() };
+  env = { ENVIRONMENT: 'local', DBA_ISSUER: issuer.issuer, SECRETS_MASTER_KEY: 'job-http-test-master-with-32-bytes', OUTBOUND_FETCH: vi.fn() };
   env.ACCOUNTS = namespace(AccountDO, env); env.DBA_LINKS = namespace(DbaLinkDO, env); env.DBA_REVOCATIONS = namespace(DbaRevocationsDO, env);
   env.JOB_DBA_FETCH = async (url, init) => {
     if (String(url).endsWith('/api/v1/enrollments')) {
@@ -140,4 +140,38 @@ it('keeps proof bookkeeping within the six-write and eighteen-request allowance'
     await rpc(env.DBA_REVOCATIONS, 'global', 'watch-status', { cid: signed.cid, account: 'alice', name: 'nightly' });
   }
   expect(writes).toBe(6); expect(requests).toBe(18); expect(reads).toBeLessThanOrEqual(150);
+});
+
+it('keeps local transport proofs bound to the real URL across nonce and absolute local redirects', async () => {
+  env.LOCAL_JOINED_ORIGINS = JSON.stringify({ 'hashbin.org': 'http://localhost:18788', 'cronly.org': 'http://localhost:18789', 'subetha.us': 'http://localhost:18790' });
+  await claim(); let attempts = 0;
+  env.OUTBOUND_FETCH.mockImplementation(async request => {
+    attempts++;
+    expect(new URL(request.url).origin).toBe('http://localhost:18788');
+    await verifyProof(request.headers.get('DPoP'), { method: request.method, url: request.url, credential: issued.credential, jkt: issued.payload.cnf.jkt, ...(attempts === 2 ? { nonce: 'local-nonce' } : {}) });
+    expect(await request.text()).toBe('payload');
+    if (attempts === 1) return new Response('', { status: 401, headers: { 'DPoP-Nonce': 'local-nonce' } });
+    if (attempts === 2) return new Response('', { status: 307, headers: { Location: 'http://localhost:18788/next?ok=1' } });
+    expect(request.url).toBe('http://localhost:18788/next?ok=1'); return new Response('ok');
+  });
+  expect(await executeHttp(execution, context, env, {})).toMatchObject({ status: 'success', subrequests: 3 });
+  await expect(call('job-dba-proof', { name: 'nightly', id: runId, url: 'http://localhost:18788/private', method: 'POST' })).rejects.toMatchObject({ code: 'invalid_job_destination' });
+});
+it('ignores local transport in production and refuses arbitrary or cross-sibling loopback destinations', async () => {
+  env.LOCAL_JOINED_ORIGINS = JSON.stringify({ 'hashbin.org': 'http://localhost:18788', 'cronly.org': 'http://localhost:18789', 'subetha.us': 'http://localhost:18790' });
+  await claim();
+  env.OUTBOUND_FETCH.mockResolvedValue(new Response('', { status: 307, headers: { Location: 'http://localhost:18790/private' } }));
+  await expect(executeHttp(execution, context, env, {})).rejects.toMatchObject({ code: 'blocked_destination' });
+  expect(env.OUTBOUND_FETCH).toHaveBeenCalledTimes(1);
+  env.ENVIRONMENT = 'production';
+  env.OUTBOUND_FETCH.mockImplementation(async request => { expect(new URL(request.url).origin).toBe('https://hashbin.org'); return new Response('ok'); });
+  expect((await executeHttp(execution, context, env, {})).status).toBe('success');
+});
+it('does not allow local mode to turn an ordinary HTTP action into an internal request', async () => {
+  env.LOCAL_JOINED_ORIGINS = JSON.stringify({ 'hashbin.org': 'http://localhost:18788' });
+  const plain = { ...execution, action: normalize('actions', { url: 'http://localhost:18788/private' }) };
+  await expect(executeHttp(plain, context, env, {})).rejects.toMatchObject({ code: 'blocked_destination' });
+  await claim();
+  await expect(executeHttp(execution, context, env, {})).rejects.toMatchObject({ code: 'invalid_local_transport' });
+  expect(env.OUTBOUND_FETCH).not.toHaveBeenCalled();
 });

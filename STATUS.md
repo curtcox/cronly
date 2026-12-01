@@ -196,3 +196,10 @@ Run maxima include broker proof and DBA creator verification prices. Mobile brow
 cover both color preferences, quote/apply separation, no polling, cleanup and unsafe metadata.
 The interrupted-setup check reuses its original payment identity/grants. Full unit/integration
 suite: 1,195 tests; full browser suite: 43 tests plus the targeted retry check; lint/sizes pass.
+
+B3 / joined J9 broker transport: local mode can map canonical sibling URLs to the configured
+four-site loopback origins. AccountDO still checks the frozen audience before signing the
+actual transport URL. Nonces and same-site redirects get fresh proofs; arbitrary loopback,
+cross-site redirects and ordinary-action internal requests remain refused. Production ignores
+the mapping. Full suite: 1,198 tests; lint/sizes pass. The real local job enrolls and uploads
+to Hashbin; the complete four-Worker scenario is under acceptance.

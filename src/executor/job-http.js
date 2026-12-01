@@ -1,11 +1,13 @@
 import { rpc } from '../utils/rpc.js';
 import { assert } from '../utils/errors.js';
+import { jobRedirectUrl } from './job-transport.js';
 
 /** Separate from context.secret: customer JavaScript never receives broker credentials/proofs. */
 export function jobHttpSigner(env, context, redactions) {
   let nonce = null; let index = 0;
   return {
     nonce(value) { nonce = value; },
+    redirect(location, current) { return jobRedirectUrl(env, current, location); },
     async sign(request) {
       const signed = await rpc(env.ACCOUNTS, context.account.id, 'job-dba-proof', { name: context.job.name, id: context.run.id, method: request.method, url: request.url, nonce });
       const link = await rpc(env.DBA_LINKS, signed.dba_account, 'get');
@@ -15,7 +17,7 @@ export function jobHttpSigner(env, context, redactions) {
       redactions['dba.credential'] = signed.credential; redactions[`dba.proof.${index++}`] = signed.proof;
       const headers = new Headers(request.headers);
       headers.set('Authorization', `DBA ${signed.credential}`); headers.set('DPoP', signed.proof);
-      return new Request(request, { headers });
+      return new Request(signed.url, { method: request.method, headers, body: request.body, duplex: 'half' });
     }
   };
 }
