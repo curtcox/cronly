@@ -46,6 +46,7 @@ describe('cronly site events (DBA B11 J7)', () => {
   it('applies the newest signed consent for the linked account only', async () => {
     expect((await consent(['run.failed', 'run.finished', 'content.published'], 5)).status).toBe(204);
     expect(await account('get', { key: 'site-events' })).toEqual({ types: ['run.failed', 'run.finished'], version: 5 });
+    expect((await account('dba-link-status')).site_events).toEqual(['run.failed', 'run.finished']);
     expect((await consent([], 4)).status).toBe(204);
     expect((await account('get', { key: 'site-events' })).types).toEqual(['run.failed', 'run.finished']);
     expect((await consent(['run.failed'], 9, 'dba_mallory')).status).toBe(204);

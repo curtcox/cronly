@@ -68,7 +68,9 @@ export async function dbaAccountOp(tx, args) {
     case 'dba-link-status': {
       const link = await tx.get('dba-link');
       const credentials = [...(await tx.list({ prefix: 'dba-key:' })).values()].filter(row => row.expires_at > now);
-      return { linked: Boolean(link), dba_account: link?.dba_account || null, linked_at: link?.linked_at || null, credentials };
+      // Site-event types the owner allowed at devicebasedauth.org (DBA B11 J7), as last notified.
+      const events = link ? (await tx.get('site-events'))?.types || [] : [];
+      return { linked: Boolean(link), dba_account: link?.dba_account || null, linked_at: link?.linked_at || null, credentials, site_events: events };
     }
     case 'dba-authenticate': {
       const link = await tx.get('dba-link');
