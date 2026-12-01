@@ -211,3 +211,9 @@ adoption or a fresh scoped save establishes authority. The editor explains the p
 quoted adoption with account sign-in. Config imports ignore readonly provenance during diffing,
 so unchanged exports remain free. Full 1,202 tests, 45 browser tests, lint and file sizes pass.
 Recurring discovery remains gated on the retry-cost audit.
+
+B3 / joined J5 cost audit: pushed-revocation checks now perform one indexed status lookup, with
+a bounded per-status 30-second cache. Authentication and unattended creator checks no longer
+scan or copy the revoked fleet. Verified events still invalidate immediately; provider status
+remains authoritative on storage outages. Large-fleet, expiry and concurrent-binding regressions
+pass; full 1,206 tests, lint and file sizes pass. Retry provider-wait/recovery budgeting remains open.

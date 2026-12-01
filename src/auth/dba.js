@@ -158,20 +158,22 @@ export function dbaStatusKey(status) {
 }
 const PUSHED_TTL_MS = 30000;
 let pushed = null;
-/**
- * Status entries DBA pushed to the webhook as revoked, cached for 30 seconds per isolate. The
- * status lists stay authoritative, so an unreadable object counts as "nothing pushed".
- */
-export async function pushedDbaRevocations(env) {
-  if (!env?.DBA_REVOCATIONS) return new Set();
-  if (pushed && pushed.binding === env.DBA_REVOCATIONS && pushed.until > Date.now()) return pushed.keys;
+/** One bounded status lookup; never load another account's fleet into a request's cache. */
+export async function pushedDbaRevoked(env, status) {
+  const key = dbaStatusKey(status);
+  if (!key || !env?.DBA_REVOCATIONS) return false;
+  if (!pushed || pushed.binding !== env.DBA_REVOCATIONS) pushed = { binding: env.DBA_REVOCATIONS, keys: new Map() };
+  const cache = pushed;
+  const cached = cache.keys.get(key);
+  if (cached && cached.until > Date.now()) return cached.revoked;
   try {
-    const keys = new Set((await rpc(env.DBA_REVOCATIONS, 'global', 'revoked')).revoked);
-    pushed = { binding: env.DBA_REVOCATIONS, keys, until: Date.now() + PUSHED_TTL_MS };
-    return keys;
-  } catch { return new Set(); }
+    const result = await rpc(env.DBA_REVOCATIONS, 'global', 'is-revoked', { status });
+    if (cache.keys.size >= 10000) cache.keys.delete(cache.keys.keys().next().value);
+    cache.keys.set(key, { revoked: result.revoked === true, until: Date.now() + PUSHED_TTL_MS });
+    return result.revoked === true;
+  } catch { return false; } // The signed status list remains authoritative on storage failure.
 }
-/** Forget the cached pushed revocations (after a webhook delivery, and in tests). */
+/** Forget pushed-status caches after a verified webhook delivery (and in tests). */
 export function forgetPushedDbaRevocations() { pushed = null; }
 
 /**
@@ -181,7 +183,7 @@ export function forgetPushedDbaRevocations() { pushed = null; }
 export async function dbaStatusRevoked(env, status) {
   const key = dbaStatusKey(status);
   if (!key) return true;
-  if ((await pushedDbaRevocations(env)).has(key)) return true;
+  if (await pushedDbaRevoked(env, status)) return true;
   return dbaVerifier(env).isRevoked({ status: { status_list: status } });
 }
 
@@ -206,7 +208,7 @@ export async function authenticateDba(request, env) {
   // cronly takes them on its MCP endpoint only, where every tool call is a scoped API request.
   const connector = auth.kind === 'connector';
   assert(!connector || new URL(request.url).pathname === '/mcp', 'connector_token_mcp_only', 'devicebasedauth.org connector tokens are accepted only on /mcp', 403);
-  assert(!(await pushedDbaRevocations(env)).has(dbaStatusKey(status)), 'revoked', 'This devicebasedauth.org credential was revoked', 401);
+  assert(!await pushedDbaRevoked(env, status), 'revoked', 'This devicebasedauth.org credential was revoked', 401);
   const notLinked = [`Link devicebasedauth.org account ${payload.acct} to your cronly account first`, 403, { dba_account: payload.acct }];
   // The index names the account; the account's dba-authenticate must confirm it.
   const account = env.DBA_LINKS ? (await rpc(env.DBA_LINKS, payload.acct, 'get')).account : null;

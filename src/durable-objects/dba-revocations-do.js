@@ -34,6 +34,11 @@ export class DbaRevocationsDO {
         const rows = await tx.list({ prefix: 'r:' });
         return { revoked: [...rows].filter(([, entry]) => entry.exp >= now).map(([key]) => key.slice(2)) };
       }
+      case 'is-revoked': {
+        assert(validStatus(args.status), 'invalid_request', 'Expected status { uri, idx }');
+        const entry = await tx.get(statusKey(args.status));
+        return { revoked: !!entry && entry.exp >= now };
+      }
       case 'watch-status': {
         const watch = await tx.get(watchKey(args.cid));
         return { active: !!watch && watch.exp > now && watch.account === args.account && watch.name === args.name, revoked: watch?.revoked === true };
