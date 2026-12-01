@@ -249,6 +249,8 @@ export class AccountDO {
         if (live) await checkLowBalance(tx, this.env, { id: `low:${args.id}`, alarmBy });
         return settled;
       }
+      case 'dev-deposit': assert(this.env.ENVIRONMENT === 'local', 'not_found', 'Not found', 404);
+      // falls through: local deposits behave like real ones, site events included
       case 'deposit': {
         const result = await deposit(tx, args.id, args.amount);
         if (!result.duplicate) {
@@ -258,7 +260,6 @@ export class AccountDO {
         }
         return result;
       }
-      case 'dev-deposit': assert(this.env.ENVIRONMENT === 'local', 'not_found', 'Not found', 404); { const result = await deposit(tx, args.id, args.amount); if (!result.duplicate) await this.nudge(tx); return result; }
       case 'list': {
         if (args.prefix === 'ledger:') return listLedger(tx, args);
         const entries = [...await tx.list({ prefix: args.prefix, ...(args.cursor ? args.reverse ? { end: args.cursor } : { startAfter: args.cursor } : {}), limit: Math.min(args.limit || 1000, 1000), reverse: args.reverse || false })];
