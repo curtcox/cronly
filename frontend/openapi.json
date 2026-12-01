@@ -2468,6 +2468,591 @@
         }
       }
     },
+    "/api/job-keys": {
+      "get": {
+        "operationId": "get__api_job_keys",
+        "summary": "job-access-keys",
+        "x-access": "secrets:write",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "description": "Pass next_cursor until null, even when items is empty."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "description": "Up to 32 retained broker key metadata rows, including deleted/unlinked jobs. No encrypted or plaintext key material. Normal metered API read; requires secrets:write."
+      }
+    },
+    "/api/jobs/{name}/dba": {
+      "get": {
+        "operationId": "get__api_jobs__name_dba",
+        "summary": "job-access-status",
+        "x-access": "read",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "description": "Server-as-device job access. Setup/finish/renew/rotation prepay a broker operation; paid POSTs require Idempotency-Key. Metadata/approval URL only: private keys, credentials and poll tokens are never returned. HTTP runs add the proof surcharge. DELETE stops locally before bounded upstream retirement; needs_attention retains a key through safe expiry. Automatic renewal uses the saved job creator and caps at two-thirds lifetime."
+      },
+      "post": {
+        "operationId": "post__api_jobs__name_dba",
+        "summary": "job-access-start",
+        "x-access": "change",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobAccess"
+              }
+            }
+          }
+        },
+        "description": "Server-as-device job access. Setup/finish/renew/rotation prepay a broker operation; paid POSTs require Idempotency-Key. Metadata/approval URL only: private keys, credentials and poll tokens are never returned. HTTP runs add the proof surcharge. DELETE stops locally before bounded upstream retirement; needs_attention retains a key through safe expiry. Automatic renewal uses the saved job creator and caps at two-thirds lifetime."
+      },
+      "delete": {
+        "operationId": "delete__api_jobs__name_dba",
+        "summary": "job-access-remove",
+        "x-access": "change",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "description": "Server-as-device job access. Setup/finish/renew/rotation prepay a broker operation; paid POSTs require Idempotency-Key. Metadata/approval URL only: private keys, credentials and poll tokens are never returned. HTTP runs add the proof surcharge. DELETE stops locally before bounded upstream retirement; needs_attention retains a key through safe expiry. Automatic renewal uses the saved job creator and caps at two-thirds lifetime."
+      }
+    },
+    "/api/jobs/{name}/dba/finish": {
+      "post": {
+        "operationId": "post__api_jobs__name_dba_finish",
+        "summary": "job-access-finish",
+        "x-access": "change",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "description": "Server-as-device job access. Setup/finish/renew/rotation prepay a broker operation; paid POSTs require Idempotency-Key. Metadata/approval URL only: private keys, credentials and poll tokens are never returned. HTTP runs add the proof surcharge. DELETE stops locally before bounded upstream retirement; needs_attention retains a key through safe expiry. Automatic renewal uses the saved job creator and caps at two-thirds lifetime."
+      }
+    },
+    "/api/jobs/{name}/dba/renew": {
+      "post": {
+        "operationId": "post__api_jobs__name_dba_renew",
+        "summary": "job-access-renew",
+        "x-access": "change",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "description": "Server-as-device job access. Setup/finish/renew/rotation prepay a broker operation; paid POSTs require Idempotency-Key. Metadata/approval URL only: private keys, credentials and poll tokens are never returned. HTTP runs add the proof surcharge. DELETE stops locally before bounded upstream retirement; needs_attention retains a key through safe expiry. Automatic renewal uses the saved job creator and caps at two-thirds lifetime."
+      }
+    },
+    "/api/jobs/{name}/dba/rotate": {
+      "post": {
+        "operationId": "post__api_jobs__name_dba_rotate",
+        "summary": "job-access-rotate",
+        "x-access": "secrets:write",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "description": "Server-as-device job access. Setup/finish/renew/rotation prepay a broker operation; paid POSTs require Idempotency-Key. Metadata/approval URL only: private keys, credentials and poll tokens are never returned. HTTP runs add the proof surcharge. DELETE stops locally before bounded upstream retirement; needs_attention retains a key through safe expiry. Automatic renewal uses the saved job creator and caps at two-thirds lifetime."
+      }
+    },
     "/api/jobs/{name}/adopt": {
       "post": {
         "operationId": "post__api_jobs__name_adopt",
@@ -4507,6 +5092,51 @@
             "type": "object",
             "additionalProperties": {
               "$ref": "#/components/schemas/Job"
+            }
+          }
+        }
+      },
+      "JobAccess": {
+        "type": "object",
+        "required": [
+          "access"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "access": {
+            "type": "object",
+            "required": [
+              "aud",
+              "grants"
+            ],
+            "properties": {
+              "aud": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2,
+                "uniqueItems": true,
+                "items": {
+                  "enum": [
+                    "hashbin.org",
+                    "subetha.us"
+                  ]
+                }
+              },
+              "grants": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 2,
+                "items": {
+                  "type": "object",
+                  "description": "One grant per audience, explicit actions and finite limits.spend_usd_per_month; approval may only narrow it."
+                }
+              },
+              "lifetime_seconds": {
+                "type": "integer",
+                "minimum": 3600,
+                "maximum": 2592000,
+                "default": 2592000
+              }
             }
           }
         }

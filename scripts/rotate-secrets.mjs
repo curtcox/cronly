@@ -44,9 +44,29 @@ export async function rotateAccountSecrets({ origin, token, apply = false, reque
     cost += result.cost_microdollars;
     if (result.rotated) rotated++;
   }
+  // Broker identities live outside config and survive deletion/unlink for safe cleanup.
+  let cursor = null; let jobPending = 0; let jobRotated = 0;
+  do {
+    const page = await api(`/api/job-keys${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);
+    cost += page.cost_microdollars || 0;
+    for (const item of page.items) {
+      const path = `/api/jobs/${encodeURIComponent(item.name)}/dba/rotate`;
+      const preview = await api(`${path}?dry_run=1`, 'POST');
+      quote += preview.quote_microdollars;
+      if (!preview.needs_rotation) continue;
+      jobPending++;
+      if (apply) {
+        const result = await api(path, 'POST', crypto.randomUUID());
+        cost += result.cost_microdollars;
+        if (result.rotated) jobRotated++;
+      }
+    }
+    cursor = page.next_cursor;
+  } while (cursor);
+  log(`${jobPending} retained job keys need rotation; ${jobRotated} rotated.`);
   if (apply) log(`Rotated ${rotated} secrets; total charged: ${cost} micro-dollars.`);
   else log('Quote only. Run with --apply to re-encrypt; each change reserves funds first.');
-  return { pending: pending.length, rotated, quote_microdollars: quote, cost_microdollars: cost };
+  return { pending: pending.length, rotated, job_pending: jobPending, job_rotated: jobRotated, quote_microdollars: quote, cost_microdollars: cost };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -58,7 +58,7 @@ it('encrypts poll tokens, binds activation to the saved key, and blocks a revoca
   expect((await account('job-dba-status', { name: 'nightly' })).status).toBe('needs_reapproval');
   expect(JSON.stringify(await storage().get('dba-job:nightly'))).not.toContain('a-real-credential');
 });
-it('preserves keys across master rotation and refuses a changed account link', async () => {
+it('preserves keys and their pinned owner across master rotation and link changes', async () => {
   await begin();
   const original = await storage().get('dba-job:nightly');
   env.SECRETS_KEYRING = JSON.stringify({ active: 'new', keys: { v1: 'job-state-test-master', new: 'new-master' } });
@@ -67,7 +67,8 @@ it('preserves keys across master rotation and refuses a changed account link', a
   expect(rotated.identity.sealed.key_version).toBe('new');
   expect((await openJobIdentity(env, 'alice', 'nightly', rotated.identity)).requested_account).toBe('acct_alice');
   await account('dba-link-set', { dba_account: 'acct_other', issuer: 'https://devicebasedauth.org' });
-  await expect(account('job-dba-rotate', { name: 'nightly', id: 'changed' })).rejects.toMatchObject({ code: 'job_link_changed' });
+  await account('job-dba-rotate', { name: 'nightly', id: 'changed' });
+  expect((await openJobIdentity(env, 'alice', 'nightly', (await storage().get('dba-job:nightly')).identity)).requested_account).toBe('acct_alice');
 });
 it('reuses the normal change price at its floor, including up to six incoming verifications', () => {
   expect(price('dba_job')).toBe(price('change')); expect((price('dba_job') - 1) * COST_POLICY.revenueKept).toBeLessThan(COST_POLICY.minimumMargin * Math.ceil(worstCaseCost('dba_job')));
@@ -100,4 +101,34 @@ it('retains a key after an ambiguous ticket expiry and refuses silently replacin
   await expect(begin('after-expiry')).rejects.toMatchObject({ code: 'job_access_retained' });
   expect((await storage().get('dba-job:nightly')).identity).toEqual(original.identity);
   expect((await account('job-dba-status', { name: 'nightly' })).retained_until).toBeGreaterThan(Date.now());
+});
+
+it('rotates retained keys after deletion/unlink, skips current versions and fails cleanly without a key', async () => {
+  await expect(account('job-dba-rotate', { name: 'nightly', id: 'missing' })).rejects.toMatchObject({ code: 'job_access_missing', status: 409 });
+  await begin(); const tx = storage();
+  const before = (await account('account')).balance_microdollars;
+  expect(await account('job-dba-rotate', { name: 'nightly', id: 'current' })).toMatchObject({ rotated: false, cost_microdollars: 0 });
+  expect((await account('account')).balance_microdollars).toBe(before);
+  await account('mutate', { account: 'alice', id: 'delete', operations: [{ kind: 'jobs', name: 'nightly', delete: true }] });
+  await account('dba-unlink');
+  env.SECRETS_KEYRING = JSON.stringify({ active: 'new', keys: { v1: 'job-state-test-master', new: 'new-master' } });
+  const balance = (await account('account')).balance_microdollars;
+  const rows = await tx.list({});
+  expect(await account('job-dba-rotate', { name: 'nightly', id: 'preview', dry_run: true })).toMatchObject({ needs_rotation: true, quote_microdollars: price('change'), cost_microdollars: 0 });
+  expect(await tx.list({})).toEqual(rows);
+  expect(await account('job-dba-rotate', { name: 'nightly', id: 'rewrap' })).toMatchObject({ rotated: true, cost_microdollars: price('change') });
+  await account('job-dba-rotate', { name: 'nightly', id: 'rewrap' });
+  expect((await account('account')).balance_microdollars).toBe(balance - price('change'));
+  delete env.SECRETS_MASTER_KEY;
+  env.SECRETS_KEYRING = JSON.stringify({ active: 'new', keys: { new: 'new-master' } });
+  expect((await openJobIdentity(env, 'alice', 'nightly', (await tx.get('dba-job:nightly')).identity)).requested_account).toBe('acct_alice');
+});
+it('pages retained identities without returning private state or losing filtered pages', async () => {
+  const tx = storage();
+  for (let i = 0; i < 33; i++) await tx.put(`dba-job:job-${String(i).padStart(2, '0')}`, i < 32 ? { phase: 'retired' } : { phase: 'needs_attention', identity: { jkt: 'thumbprint', sealed: { key_version: 'old', ciphertext: 'private' } }, sealed: { key_version: 'old', ciphertext: 'credential' }, retention_deadline: 123 });
+  const page = await account('job-dba-key-plan'); expect(page.items).toEqual([]); expect(page.next_cursor).toBeTypeOf('string');
+  const next = await account('job-dba-key-plan', { cursor: page.next_cursor });
+  expect(next.items).toEqual([{ name: 'job-32', jkt: 'thumbprint', key_version: 'old', state_key_version: 'old', status: 'needs_attention', retained_until: 123 }]);
+  expect(next.next_cursor).toBeNull();
+  for (const cursor of ['!', btoa('def:secrets:token'), 'a'.repeat(101)]) await expect(account('job-dba-key-plan', { cursor })).rejects.toMatchObject({ code: 'invalid_cursor' });
 });

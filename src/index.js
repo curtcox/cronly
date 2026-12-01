@@ -1,3 +1,4 @@
+import { jobAccess } from './api/job-access.js';
 import { consumeJobMaintenance } from './executor/job-maintenance.js';
 import { isDbaKeyId } from './durable-objects/dba-account.js';
 import { summaryCredentialIds } from './services/summary-credentials.js';
@@ -68,6 +69,11 @@ export const API_ROUTES = [
   ...['GET', 'POST'].map(method => ({ method, path: '/hook/:token', access: PUBLIC, handler: 'hook' })),
   ...['pause', 'resume'].map(op => ({ method: 'POST', path: `/api/jobs/:name/${op}`, access: 'change', handler: `${op}-job` })),
   { method: 'POST', path: '/api/actions/:name/test', access: 'run', handler: 'test-action' },
+  { method: 'GET', path: '/api/job-keys', access: 'secrets:write', handler: 'job-access-keys' },
+  { method: 'GET', path: '/api/jobs/:name/dba', access: 'read', handler: 'job-access-status' },
+  { method: 'POST', path: '/api/jobs/:name/dba', access: 'change', handler: 'job-access-start' },
+  { method: 'DELETE', path: '/api/jobs/:name/dba', access: 'change', handler: 'job-access-remove' },
+  ...['finish', 'renew', 'rotate'].map(operation => ({ method: 'POST', path: `/api/jobs/:name/dba/${operation}`, access: operation === 'rotate' ? 'secrets:write' : 'change', handler: `job-access-${operation}` })),
   { method: 'POST', path: '/api/jobs/:name/adopt', access: ACCOUNT_SESSION, handler: 'adopt-job' },
   { method: 'POST', path: '/api/jobs/:name/run', access: 'run', handler: 'run-job' },
   { method: 'POST', path: '/api/secrets/:name/rotate', access: 'secrets:write', handler: 'rotate-secret' },
@@ -97,6 +103,7 @@ export function matchRoute(method, path) {
 async function handle(route, request, env, auth) {
   const url = new URL(request.url); const dryRun = url.searchParams.get('dry_run') === '1';
   switch (route.handler) {
+    case 'job-access-keys': case 'job-access-status': case 'job-access-start': case 'job-access-remove': case 'job-access-finish': case 'job-access-renew': case 'job-access-rotate': return jobAccess(route, request, env, auth);
     case 'prose': return prose(route, request, env, auth);
     case 'apply-proposal': return applyProposal(route, request, env, auth);
     case 'config-write': return putConfig(request, env, auth);
@@ -202,7 +209,7 @@ const worker = {
       return Response.json({ balance_microdollars: balance.balance_microdollars, ...data, cost_microdollars: cost + (Number.isSafeInteger(data?.cost_microdollars) ? data.cost_microdollars : 0) }, { headers: path.startsWith('/hook/') ? { 'Access-Control-Allow-Origin': '*' } : {} });
     } catch (error) {
       let balance; if (auth) { try { balance = (await rpc(env.ACCOUNTS, auth.account, path === '/api/dba/summary' ? 'dba-summary' : 'account')).balance_microdollars; } catch { /* Preserve the original failure. */ } }
-      error.details = { cost_microdollars: cost, balance_microdollars: balance, ...error.details };
+      error.details = { ...error.details, cost_microdollars: cost + (Number.isSafeInteger(error.details?.cost_microdollars) ? error.details.cost_microdollars : 0), balance_microdollars: error.details?.balance_microdollars ?? balance };
       const response = errorResponse(error); if (new URL(request.url).pathname.startsWith('/hook/')) response.headers.set('Access-Control-Allow-Origin', '*');
       // AI clients discover devicebasedauth.org (their authorization server) from this (RFC 9728 §5.1).
       if (response.status === 401 && path === '/mcp' && !response.headers.has('WWW-Authenticate')) response.headers.set('WWW-Authenticate', `Bearer resource_metadata="${resourceMetadataUrl(env)}"${request.headers.get('Authorization') ? ', error="invalid_token"' : ''}`);

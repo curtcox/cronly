@@ -14,6 +14,8 @@ import { charge, funds } from './ledger.js';
 import { price } from '../utils/pricing.js';
 import { newJobIdentity, normalizeJobAccess, openJobIdentity, jobEnrollmentRequest, rotateJobIdentity } from '../executor/job-identity.js';
 import { encryptSecret, decryptSecret } from '../executor/secrets.js';
+import { secretKeyring } from '../executor/secret-keys.js';
+import { jobKeyPlan } from './job-key-plan.js';
 
 export const JOB_BROKER_MAX_BYTES = 20 * 1024;
 export const JOB_BROKER_ATTEMPTS = 3;
@@ -63,6 +65,7 @@ const reply = (row, operation) => ({ view: jobCredentialView(row), ...operation?
 
 /** Private namespace operations; the coordinator constructs arguments, never forwards request JSON. */
 export async function jobCredentialOp(tx, args, env) {
+  if (args.op === 'job-dba-key-plan') return jobKeyPlan(tx, args.cursor);
   const name = validateName(args.name); const key = `dba-job:${name}`;
   if (args.op === 'job-dba-link') return { dba_account: await linked(tx, env), issuer: dbaIssuer(env) };
   if (['job-dba-begin', 'job-dba-poll', 'job-dba-rotate'].includes(args.op)) assert(typeof args.id === 'string' && args.id.length > 0 && args.id.length <= 128, 'invalid_idempotency_key', 'Expected an idempotency key');
@@ -96,6 +99,20 @@ export async function jobCredentialOp(tx, args, env) {
       await save(tx, key, row);
     }
     return jobCredentialView(row);
+  }
+  if (args.op === 'job-dba-rotate') {
+    const hash = await digest(JSON.stringify({ name, jkt: row?.identity?.jkt, kind: 'rotate' }));
+    const prior = known(row, 'rotate', args.id, hash); if (prior && !args.dry_run) return { ...reply(row, prior), needs_rotation: true, rotated: true };
+    assert(row?.identity && profile, 'job_access_missing', 'This job has no retained key to rewrap', 409);
+    const target = secretKeyring(env).active;
+    const needed = row.identity.sealed.key_version !== target || (row.sealed && row.sealed.key_version !== target);
+    if (!needed) return { ...reply(row), needs_rotation: false, rotated: false, quote_microdollars: 0, cost_microdollars: 0 };
+    if (args.dry_run) return { needs_rotation: true, quote_microdollars: price('dba_job', {}, { dba: args.dba }), cost_microdollars: 0 };
+    const operation = { kind: 'rotate', id: args.id, hash, billing: await bill(tx, args, name, 'rotate', hash, job?.budget || {}), done: true };
+    await openJobIdentity(env, profile.id, name, row.identity);
+    row.identity = await rotateJobIdentity(env, profile.id, name, row.identity);
+    if (row.sealed) row.sealed = await encryptSecret(env, profile.id, nameOf(name), await decryptSecret(env, profile.id, nameOf(name), row.sealed));
+    remember(row, operation); await save(tx, key, row); return { ...reply(row, operation), needs_rotation: true, rotated: true };
   }
   assert(profile && job, 'not_found', 'Job not found', 404);
   if (args.op === 'job-dba-begin') {
@@ -184,17 +201,6 @@ export async function jobCredentialOp(tx, args, env) {
     await identity(tx, env, profile, name, row);
     row.phase = 'active'; operation.done = true; await save(tx, key, row);
     return reply(row, operation);
-  }
-  if (args.op === 'job-dba-rotate') {
-    const hash = await digest(JSON.stringify({ name, jkt: row.identity?.jkt, kind: 'rotate' }));
-    const prior = known(row, 'rotate', args.id, hash); if (prior) return args.dry_run ? { quote_microdollars: 0, cost_microdollars: 0 } : reply(row, prior);
-    assert(row.identity && await linked(tx, env) === row.dba_account, 'job_link_changed', 'The job account link changed; reapprove access', 409);
-    if (args.dry_run) return { quote_microdollars: price('dba_job', {}, { dba: args.dba }), cost_microdollars: 0 };
-    const operation = { kind: 'rotate', id: args.id, hash, billing: await bill(tx, args, name, 'rotate', hash, job.budget), done: true };
-    await identity(tx, env, profile, name, row);
-    row.identity = await rotateJobIdentity(env, profile.id, name, row.identity);
-    if (row.sealed) row.sealed = await encryptSecret(env, profile.id, nameOf(name), await decryptSecret(env, profile.id, nameOf(name), row.sealed));
-    remember(row, operation); await save(tx, key, row); return reply(row, operation);
   }
   assert(false, 'unknown_job_credential_operation', 'Unknown job credential operation', 404);
 }

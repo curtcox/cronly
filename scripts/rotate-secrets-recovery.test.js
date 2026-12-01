@@ -17,7 +17,7 @@ for (const failure of ['begin-reply', 'finish-write', 'finish-reply']) {
     };
     await api('/api/dev/deposit', { amount_microdollars: 10000 });
     await api('/api/secrets/token', { value: 'private-token' });
-    const key = await api('/api/keys', { scopes: ['read', 'secrets:write'], daily_spend_microdollars: PRICES.read + PRICES.change });
+    const key = await api('/api/keys', { scopes: ['read', 'secrets:write'], daily_spend_microdollars: 2 * PRICES.read + PRICES.change });
     env.SECRETS_KEYRING = JSON.stringify({ active: 'v2', keys: { v1: 'old-master', v2: 'new-master' } });
     const object = env.ACCOUNTS.get('alice'); const storage = object.storage;
     const before = await rpc(env.ACCOUNTS, 'alice', 'account');
@@ -42,7 +42,7 @@ for (const failure of ['begin-reply', 'finish-write', 'finish-reply']) {
       env.ACCOUNTS.objects.set('alice', new AccountDO({ storage }, env));
     });
     const result = await rotateAccountSecrets({ origin: 'https://cronly.org', token: key.token, apply: true, log, pause, request: (url, options) => worker.fetch(new Request(url, options), env) });
-    expect(result).toEqual({ pending: 1, rotated: 1, quote_microdollars: PRICES.change, cost_microdollars: PRICES.read + PRICES.change });
+    expect(result).toEqual({ pending: 1, rotated: 1, job_pending: 0, job_rotated: 0, quote_microdollars: PRICES.change, cost_microdollars: 2 * PRICES.read + PRICES.change });
     expect(pause).toHaveBeenCalledExactlyOnceWith(1000);
     expect(await rpc(env.ACCOUNTS, 'alice', 'account')).toMatchObject({ balance_microdollars: before.balance_microdollars - result.cost_microdollars, held_microdollars: 0 });
     const config = await rpc(env.ACCOUNTS, 'alice', 'config', { public_view: false });

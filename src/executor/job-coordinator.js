@@ -10,7 +10,11 @@ import { startJobEnrollment, pollJobEnrollment, verifyJobCredential, revokeJobCr
 
 const call = (env, account, name, op, args = {}) => rpc(env.ACCOUNTS, account, `job-dba-${op}`, { ...args, name });
 // Deliberately select public fields: private RPC results include poll tokens and signed requests.
-const publicResult = result => ({ ...result.view, ...Object.fromEntries(['cost_microdollars', 'balance_microdollars', 'quote_microdollars'].filter(key => result[key] !== undefined).map(key => [key, result[key]])) });
+function paidFailure(error, paid) {
+  error.details = { ...error.details, cost_microdollars: paid.cost_microdollars || 0, balance_microdollars: paid.balance_microdollars };
+  return error;
+}
+const publicResult = result => ({ ...result.view, ...Object.fromEntries(['cost_microdollars', 'balance_microdollars', 'quote_microdollars', 'needs_rotation', 'rotated'].filter(key => result[key] !== undefined).map(key => [key, result[key]])) });
 async function linked(env, account, name) {
   const link = await call(env, account, name, 'link');
   assert(env.DBA_LINKS && (await rpc(env.DBA_LINKS, link.dba_account, 'get')).account === account, 'account_not_linked', 'Confirm this account’s devicebasedauth.org link before giving a job access', 409);
@@ -31,8 +35,10 @@ export async function beginJobAccess(env, account, name, value, auth = {}) {
   await linked(env, account, name);
   const started = await call(env, account, name, 'begin', { ...args, access });
   if (!started.request) return publicResult(started);
-  const enrollment = await startJobEnrollment(env, started.request);
-  return publicResult(await call(env, account, name, 'started', { id: started.operation_id, enrollment }));
+  try {
+    const enrollment = await startJobEnrollment(env, started.request);
+    return publicResult(await call(env, account, name, 'started', { id: started.operation_id, enrollment }));
+  } catch (error) { throw paidFailure(error, started); }
 }
 
 async function activate(env, account, name, id, meta) {
@@ -53,25 +59,26 @@ export async function finishJobAccess(env, account, name, value, auth = {}) {
   await linked(env, account, name);
   const polled = await call(env, account, name, 'poll', args);
   if (args.dry_run || (!polled.enrollment && !polled.needs_watch)) return publicResult(polled);
-  let meta = polled.meta;
-  let result = polled;
-  if (!polled.needs_watch) {
-    const response = await pollJobEnrollment(env, polled.enrollment);
-    const payload = response.status === 'approved' ? await verifyJobCredential(env, polled.expected, response.credential) : null;
-    result = await call(env, account, name, 'polled', { id: polled.operation_id, status: response.status,
-      ...(payload ? { credential: response.credential, verified_payload: payload } : {}) });
-    if (!payload) return publicResult(result);
-    meta = { cid: payload.cid, status: payload.status.status_list, exp: payload.exp };
-  }
-  await linked(env, account, name);
-  const activated = await activate(env, account, name, polled.operation_id, meta);
-  return publicResult({ ...polled, ...activated });
+  try {
+    let meta = polled.meta;
+    let result = polled;
+    if (!polled.needs_watch) {
+      const response = await pollJobEnrollment(env, polled.enrollment);
+      const payload = response.status === 'approved' ? await verifyJobCredential(env, polled.expected, response.credential) : null;
+      result = await call(env, account, name, 'polled', { id: polled.operation_id, status: response.status,
+        ...(payload ? { credential: response.credential, verified_payload: payload } : {}) });
+      if (!payload) return publicResult(result);
+      meta = { cid: payload.cid, status: payload.status.status_list, exp: payload.exp };
+    }
+    await linked(env, account, name);
+    const activated = await activate(env, account, name, polled.operation_id, meta);
+    return publicResult({ ...polled, ...activated });
+  } catch (error) { throw paidFailure(error, polled); }
 }
 
 /** Rewrap private broker state with the active master; a fresh operation pays before crypto. */
 export async function rotateJobAccess(env, account, name, value, auth = {}) {
   validateName(name);
-  await linked(env, account, name);
   return publicResult(await call(env, account, name, 'rotate', options(value, auth)));
 }
 
@@ -102,26 +109,28 @@ export async function renewJobAccess(env, account, name, value, auth = {}) {
   await linked(env, account, name);
   const prepared = await call(env, account, name, 'renew', args);
   if (args.dry_run || (!prepared.work && !prepared.needs_watch)) return publicResult(prepared);
-  let metadata = prepared.meta;
-  if (prepared.work) {
-    let result;
-    try {
-      let refused = false;
-      if (isDbaKeyId(prepared.key_id)) {
-        const creator = await rpc(env.ACCOUNTS, account, 'dba-key-status', { credential_id: prepared.key_id });
-        refused = !creator.found || creator.revoked || creator.expires_at <= Date.now() || await dbaStatusRevoked(env, creator.status);
-        if (refused) await rpc(env.ACCOUNTS, account, 'dba-key-revoked', { credential_id: prepared.key_id });
-      }
-      result = refused ? { status: 'refused' } : await renewJobCredential(env, prepared.work);
-      if (result.status === 'renewed') result.verified_payload = await verifyJobCredential(env, prepared.expected, result.credential, prepared.previous);
-    } catch { result = { status: 'failed' }; }
-    const saved = await call(env, account, name, 'renewed', { id: prepared.operation_id, attempt: prepared.attempt, ...result });
-    if (result.status !== 'renewed') return publicResult(saved);
-    const payload = result.verified_payload;
-    metadata = { cid: payload.cid, status: payload.status.status_list, exp: payload.exp };
-  }
-  await linked(env, account, name);
-  const watched = await rpc(env.DBA_REVOCATIONS, 'global', 'watch', { account, name, ...metadata });
-  if (watched.revoked) return { ...await call(env, account, name, 'revoked', { cid: metadata.cid }), cost_microdollars: prepared.cost_microdollars };
-  return publicResult(await call(env, account, name, 'renew-activate', { id: prepared.operation_id, cid: metadata.cid }));
+  try {
+    let metadata = prepared.meta;
+    if (prepared.work) {
+      let result;
+      try {
+        let refused = false;
+        if (isDbaKeyId(prepared.key_id)) {
+          const creator = await rpc(env.ACCOUNTS, account, 'dba-key-status', { credential_id: prepared.key_id });
+          refused = !creator.found || creator.revoked || creator.expires_at <= Date.now() || await dbaStatusRevoked(env, creator.status);
+          if (refused) await rpc(env.ACCOUNTS, account, 'dba-key-revoked', { credential_id: prepared.key_id });
+        }
+        result = refused ? { status: 'refused' } : await renewJobCredential(env, prepared.work);
+        if (result.status === 'renewed') result.verified_payload = await verifyJobCredential(env, prepared.expected, result.credential, prepared.previous);
+      } catch { result = { status: 'failed' }; }
+      const saved = await call(env, account, name, 'renewed', { id: prepared.operation_id, attempt: prepared.attempt, ...result });
+      if (result.status !== 'renewed') return publicResult(saved);
+      const payload = result.verified_payload;
+      metadata = { cid: payload.cid, status: payload.status.status_list, exp: payload.exp };
+    }
+    await linked(env, account, name);
+    const watched = await rpc(env.DBA_REVOCATIONS, 'global', 'watch', { account, name, ...metadata });
+    if (watched.revoked) return { ...await call(env, account, name, 'revoked', { cid: metadata.cid }), cost_microdollars: prepared.cost_microdollars };
+    return publicResult(await call(env, account, name, 'renew-activate', { id: prepared.operation_id, cid: metadata.cid }));
+  } catch (error) { throw paidFailure(error, prepared); }
 }

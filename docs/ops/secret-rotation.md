@@ -41,15 +41,21 @@ npm run secrets:rotate
 npm run secrets:rotate -- --apply
 ```
 
-The first command quotes all secrets without re-encrypting them. Its config read is
-billed at the ordinary API read price. `--apply` then rotates pending secrets one by
+The first command quotes all secrets and retained per-job DBA keys without re-encrypting
+them. Its config read and each page of job-key metadata are billed at the ordinary API read
+price. Job keys are inventoried separately, including deleted jobs and unlinked accounts;
+these keys can still be needed for upstream credential cleanup. `--apply` then rotates pending secrets one by
 one at the normal change price (currently 100 µ$ each). It respects balance, key daily
 caps and account rate limits. A cap or balance refusal stops the script; completed
 rotations stay valid and rerunning skips secrets already on the active key.
 
 The underlying endpoint is `POST /api/secrets/{name}/rotate`, with `?dry_run=1` and
 `Idempotency-Key` support. A session or `secrets:write` key is required. It returns only
-metadata, a quote, cost and balance. `GET /api/config` and secret metadata expose
+metadata, a quote, cost and balance. Retained broker keys use
+`GET /api/job-keys` (32 rows per page; follow `next_cursor` even for an empty page) and
+`POST /api/jobs/{name}/dba/rotate`, with the same scope, dry-run and idempotency support.
+Rewrapping preserves the job identity and its pinned owner; already-current keys cost zero.
+`GET /api/config` and secret metadata expose
 `key_version` for inventory; neither returns ciphertext or plaintext.
 
 Rotation reserves its maximum price before executor code decrypts the old record.
@@ -84,7 +90,7 @@ their original key version even after the definition is re-encrypted or deleted.
    the private SafetyDO registry and each account's metadata. The per-account script
    does not establish global completion. Accounts without enough balance must retain
    the old key until they can rotate or their secrets are explicitly deleted.
-2. Verify all stored secret definitions use the new version, all pre-activation Worker
+2. Verify all stored secret definitions and every retained job identity/state use the new version, all pre-activation Worker
    invocations/deployments have drained, and every old-key run hold has completed or
    expired and been settled. Holds currently last two minutes; inspect outstanding
    holds rather than relying solely on a fixed wait. Retain the key while any snapshot

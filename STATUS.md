@@ -180,3 +180,11 @@ failed or interrupted enqueue has a watchdog, and stale/replayed queue messages 
 new billing or use a replacement key. Issuer HTTP stays in Worker turns. Bounded watch/status
 metadata, schedule/outbox/watchdog sizes and a month-rollover/redelivery test preserve the
 100 µ$ broker cost floor. Public routes/UI, rotation tooling and real J9 job checks remain.
+
+B3 / joined J6 public broker API: declared scopes, paid-operation idempotency, free mutation
+quotes, metadata-only status and bounded retirement are exposed under /api/jobs/:name/dba.
+Issuer failures report the prepaid broker cost. Public JSON cannot supply trusted approval
+payloads or billing authority. Retained-key inventory is paginated and requires secrets:write;
+master rotation/script includes deleted/unlinked jobs, preserves identity and skips current
+versions. Full suite: 1,195 tests; lint and file sizes pass. UI and the real local broker
+scenario remain; production deployment stays gated.
