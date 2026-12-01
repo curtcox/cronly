@@ -159,7 +159,7 @@ it('applies overlap and account concurrency limits to both storage formats toget
   vi.useFakeTimers(); vi.setSystemTime(now);
   const storage = await setup();
   await storage.put('def:actions:ping', { type: 'http', url: 'https://example.com' });
-  await storage.put('def:jobs:j', { action: 'ping', enabled: true, overlap: 'skip' });
+  await storage.put('def:jobs:j', { action: 'ping', enabled: true, overlap: 'skip', creator_key_id: null });
   await storage.transaction(tx => reserve(tx, args('active', { job: 'j' }), now));
   const start = () => storage.transaction(tx => prepareRun(tx, { id: 'new', name: 'j', input: {} }));
   await expect(start()).rejects.toMatchObject({ code: 'overlap' });

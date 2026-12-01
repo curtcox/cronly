@@ -16,7 +16,7 @@ export function configDiff(current, desired) {
       const normalized = normalize(kind, kind === 'variables' ? { value } : value);
       const stored = ownValue(current[kind], name);
       const prior = kind === 'jobs' && stored ? { ...stored } : stored;
-      if (kind === 'jobs' && prior) delete prior.max_run_microdollars;
+      if (kind === 'jobs' && prior) { delete prior.max_run_microdollars; delete prior.creator_key_id; }
       if (JSON.stringify(prior) !== JSON.stringify(normalized)) changes.push({ kind, name, value: kind === 'variables' ? { value } : value });
     }
   }

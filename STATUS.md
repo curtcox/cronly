@@ -203,3 +203,11 @@ actual transport URL. Nonces and same-site redirects get fresh proofs; arbitrary
 cross-site redirects and ordinary-action internal requests remain refused. Production ignores
 the mapping. Full suite: 1,198 tests; lint/sizes pass. The real local job enrolls and uploads
 to Hashbin; the complete four-Worker scenario is under acceptance.
+
+B3 / joined J5 legacy authority: newly owner-created/adopted jobs record creator_key_id:null.
+Missing legacy authority pauses unattended runs/retries and broker renewal before any hold or
+issuer call. Ordinary owner edits preserve the unknown state; an explicit paid account-session
+adoption or a fresh scoped save establishes authority. The editor explains the pause and offers
+quoted adoption with account sign-in. Config imports ignore readonly provenance during diffing,
+so unchanged exports remain free. Full 1,202 tests, 45 browser tests, lint and file sizes pass.
+Recurring discovery remains gated on the retry-cost audit.

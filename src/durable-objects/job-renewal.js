@@ -1,4 +1,5 @@
 import { assert } from '../utils/errors.js';
+import { requireJobAuthority } from './job-authority.js';
 import { openJobIdentity } from '../executor/job-identity.js';
 import { decryptSecret, encryptSecret } from '../executor/secrets.js';
 import { createProof } from '../vendor/devicebasedauth/credential.js';
@@ -16,6 +17,7 @@ const sealedName = name => `dba:job:${name}:state`;
 /** A prepaid maintenance operation signs only its exact issuer renewal, with bounded retries. */
 export async function jobRenewalOp(tx, args, env, { name, key, row, profile, job, save, bill }) {
   assert(row?.identity && row.phase === 'active' && !row.upstream_revoked && row.meta.exp * 1000 > Date.now() && job?.enabled, 'job_access_unavailable', 'Enabled, unexpired job access is required for renewal', 409);
+  requireJobAuthority(job);
   const link = await tx.get('dba-link');
   assert(row.issuer === dbaIssuer(env) && link?.issuer === row.issuer && link.dba_account === row.dba_account, 'job_link_changed', 'The job account link changed; reapprove access', 409);
   assert(typeof args.id === 'string' && args.id.length > 0 && args.id.length <= 128, 'invalid_idempotency_key', 'Expected a renewal idempotency key');

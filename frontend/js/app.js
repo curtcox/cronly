@@ -51,6 +51,7 @@ content.addEventListener('click', async event => {
     if (button.id === 'device-login') return deviceSignIn(button);
     if (await dbaClick(button)) return;
     if (await jobAccessClick(button)) return;
+    if (button.id === 'adopt-job') await reviewed(`/api/jobs/${encodeURIComponent(state.editing)}/adopt`, 'POST', {});
     if (button.id === 'test-action') {
       runInput(`/api/actions/${state.editing}/test`, `Test ${state.editing}`, 'Test');
     }

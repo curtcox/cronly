@@ -4960,7 +4960,7 @@
               "null"
             ],
             "readOnly": true,
-            "description": "Authorizing credential for unattended runs. An account session can explicitly adopt the job to account authority."
+            "description": "Authorizing credential for unattended runs; null records explicit account authority. A missing field is an unclassified legacy job whose unattended work pauses until adoption or a fresh scoped save. Only an account session can adopt."
           },
           "action": {
             "type": "string",

@@ -1,4 +1,5 @@
 import { price } from '../utils/pricing.js';
+import { hasJobAuthority } from './job-authority.js';
 import { assert, errorResponse } from '../utils/errors.js';
 import { rpc } from '../utils/rpc.js';
 import { nextFires } from '../services/cron.js';
@@ -25,6 +26,7 @@ export class JobDO {
       case 'configure': {
         const prior = await this.storage.get('settings');
         const settings = { account: args.account, name: args.name, job: args.job, paused: null, ...(prior?.last_outcome ? { last_outcome: prior.last_outcome } : {}) };
+        if (args.job && !args.job.test_action && !hasJobAuthority(args.job)) settings.paused = 'job_creator_unknown';
         settings.next_fire = args.job?.enabled && args.job.cron ? (prior?.job?.cron === args.job.cron && prior?.job?.timezone === args.job.timezone && prior.next_fire > Date.now() ? prior.next_fire : Date.parse(nextFires(args.job.cron, args.job.timezone, 1)[0])) : null;
         if (!sameRecord(prior, settings)) await this.storage.put('settings', settings);
         await this.publish(settings); await this.arm(); return settings;
@@ -150,7 +152,7 @@ export class JobDO {
       const moneyRefusal = error.status === 402 && ['insufficient_balance', 'budget_day', 'budget_month'].includes(error.code);
       const creatorRefusal = error.details?.creator_bound && ((error.status === 401 && error.code === 'invalid_auth') || (error.status === 402 && ['key_budget_day', 'key_budget_month'].includes(error.code)));
       const scheduledInputRefusal = error.code === 'missing_input' && args.trigger === 'schedule';
-      if (moneyRefusal || scheduledInputRefusal || creatorRefusal) {
+      if (moneyRefusal || scheduledInputRefusal || creatorRefusal || error.code === 'job_creator_unknown') {
         if (finalize) settings.last_outcome = finalize.last_outcome;
         const prior = JSON.stringify(settings);
         settings.paused = error.code;

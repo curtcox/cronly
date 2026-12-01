@@ -53,7 +53,7 @@ describe('recurring delegated work (B11 J5)', () => {
     const session = await dba.device({ acct: 'dba_alice', grants: [{ actions: ['cronly:session'] }] });
     expect((await send('POST', '/api/jobs/one/adopt', {}, session)).status).toBe(403);
     expect((await send('POST', '/api/jobs/one/adopt', {})).status).toBe(200);
-    expect((await account('config')).jobs.one.creator_key_id).toBeUndefined();
+    expect((await account('config')).jobs.one.creator_key_id).toBeNull();
   });
   it('quotes the saved creator fee and charges a provider outage without customer execution', async () => {
     const device = await creator();

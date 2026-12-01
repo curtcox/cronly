@@ -1,4 +1,5 @@
 import { jobAudience } from '../utils/job-templates.js';
+import { requireJobAuthority } from './job-authority.js';
 import { isDbaKeyId } from './dba-account.js';
 import { javascriptVersion } from '../executor/javascript.js';
 import { PRICES } from '../utils/pricing.js';
@@ -29,6 +30,7 @@ export async function prepareRun(tx, args, env = {}) {
   if (prior) return { ...prepared(prior), duplicate: true };
   const job = args.test_action ? { action: args.test_action, enabled: true, overlap: 'allow', retries: 0, budget: {}, cron: null } : await tx.get(`def:jobs:${args.name}`);
   assert(job, 'not_found', 'Job not found', 404); assert(job.enabled, 'job_disabled', 'Job is disabled', 409);
+  if (!args.test_action && (args.trigger !== 'manual' || args.retry)) requireJobAuthority(job);
   const action = await tx.get(`def:actions:${job.action}`); assert(action, 'unknown_action', 'Action missing', 409);
   if (action.type === 'javascript' && env.ENVIRONMENT === 'production') assert(env.JS_LIVE_ACCEPTED === 'true' || (await tx.get('profile')).id === env.JS_ACCEPTANCE_ACCOUNT, 'sandbox_acceptance_required', 'JavaScript requires live sandbox acceptance', 503);
   const audience = jobAudience(action);

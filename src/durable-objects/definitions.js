@@ -1,4 +1,5 @@
 import { stopJobBroker, syncJobSchedule } from './job-schedule.js';
+import { hasJobAuthority } from './job-authority.js';
 import { COLLECTIONS, normalize, validateConfig, validateName } from '../services/definitions.js';
 import { assert } from '../utils/errors.js';
 import { encryptSecret, secretMetadata } from '../executor/secrets.js';
@@ -79,8 +80,12 @@ export async function mutate(tx, args, env, receipt = {}) {
       if (kind === 'jobs') {
         // The creator of this saved definition authorizes its unattended work. A caller
         // cannot forge/clear this readonly field; only an account-session adoption can.
-        const creator = receipt.adoptJob === name ? null : args.key_id || config.jobs[name]?.creator_key_id;
-        if (creator) normalized.creator_key_id = creator;
+        const previous = config.jobs[name];
+        if (receipt.adoptJob === name) normalized.creator_key_id = null;
+        else if (args.key_id) normalized.creator_key_id = args.key_id;
+        else if (!previous) normalized.creator_key_id = null;
+        else if (hasJobAuthority(previous)) normalized.creator_key_id = previous.creator_key_id;
+        // An ordinary owner edit cannot silently adopt an unclassified legacy job.
       }
       config[kind][name] = kind === 'secrets' ? await encryptSecret(env, args.account, name, normalized) : normalized;
     }
