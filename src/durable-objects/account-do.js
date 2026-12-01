@@ -18,6 +18,7 @@ import { getHold, listHolds, putHold } from './hold-storage.js';
 import { runActivity } from './run-activity.js';
 import { visibleJobs } from '../auth/job-patterns.js';
 import { dbaAccountOp } from './dba-account.js';
+import { consentOp, queueRunEvent, flushSiteEvent } from '../services/site-event-producer.js';
 
 /** Account definitions and money share one transactional, SQLite-backed object. */
 export class AccountDO {
@@ -84,6 +85,7 @@ export class AccountDO {
         await tx.put(`rate:destination:${args.host}`, { ...rate, count: rate.count + 1 });
         await putHold(tx, { ...hold, gateway_count: count + 1 }); return { subrequests: count + 1 };
       }
+      case 'site-events-consent': return consentOp(tx, args);
       case 'job-runtime': {
         const prior = await tx.get(`runtime:${args.name}`);
         if (JSON.stringify(prior) !== JSON.stringify(args.runtime)) await tx.put(`runtime:${args.name}`, args.runtime);
@@ -230,13 +232,18 @@ export class AccountDO {
         // Completion visibility shares billing's commit, so JobDO can finalize
         // without a second request or a publication outbox write. Publish first
         // so a failed runtime row does not replay all the ledger/rollover writes.
+        let live = null;
         if (args.runtime) {
-          const hold = await getHold(tx, args.id) || await tx.get(`receipt:${args.id}`);
+          live = await getHold(tx, args.id);
+          const hold = live || await tx.get(`receipt:${args.id}`);
           assert(hold, 'unknown_hold', 'Reservation not found', 404);
           assert(hold.kind === 'run' && hold.job, 'invalid_runtime', 'Runtime requires a job run');
           await this.dispatch(tx, { op: 'job-runtime', name: hold.job, runtime: args.runtime });
         }
-        return settle(tx, args.id, args.actual);
+        const settled = await settle(tx, args.id, args.actual);
+        // Site events (DBA B11 J7) ride the settlement's commit; a replay finds no live hold.
+        if (live?.kind === 'run') await queueRunEvent(tx, this.env, { hold: live, outcome: args.runtime.last_outcome, alarmBy: async (t, at) => { const alarm = await t.getAlarm(); if (alarm === null || alarm > at) await t.setAlarm(at); } });
+        return settled;
       }
       case 'deposit': { const result = await deposit(tx, args.id, args.amount); if (!result.duplicate) await this.nudge(tx); return result; }
       case 'dev-deposit': assert(this.env.ENVIRONMENT === 'local', 'not_found', 'Not found', 404); { const result = await deposit(tx, args.id, args.amount); if (!result.duplicate) await this.nudge(tx); return result; }
@@ -306,6 +313,7 @@ export class AccountDO {
     await runRetirementWatchdog(this);
     await runDueJobTask(this);
     await flushJobTask(this);
+    if (await flushSiteEvent(this)) await this.storage.transaction(async tx => { const at = Date.now() + 1000; const alarm = await tx.getAlarm(); if (alarm === null || alarm > at) await tx.setAlarm(at); });
     try { await this.syncJobs(); } catch {
       // Synchronization may yield to new reservations. Its retry must not delay
       // either the next existing expiry or a newly committed hold's deadline.

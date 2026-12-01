@@ -33,6 +33,7 @@ import { rpc } from './utils/rpc.js';
 import { price, PRICES } from './utils/pricing.js';
 import { refuseSensitiveToAgents } from './services/agent-traffic.js';
 import { siteEventJwksResponse } from './services/site-events.js';
+import { deliverSiteEvent } from './services/site-event-producer.js';
 export { SafetyDO } from './durable-objects/safety-do.js';
 export { AccountDO } from './durable-objects/account-do.js';
 export { JobDO } from './durable-objects/job-do.js';
@@ -164,7 +165,7 @@ const urlOperation = (request, route) => route.handler === 'quote' ? new URL(req
 const worker = {
   async scheduled(_event, env, ctx) { ctx.waitUntil(runCostMonitor(env)); },
   async queue(batch, env, ctx) {
-    for (const message of batch.messages) { try { if (message.body.kind === 'job-maintenance') await consumeJobMaintenance(message, env); else await consume(message, env, ctx); } catch (error) { console.error('Queue operation failed', error.code || 'internal_error'); message.retry(); } }
+    for (const message of batch.messages) { try { if (message.body.kind === 'job-maintenance') await consumeJobMaintenance(message, env); else if (message.body.kind === 'site-event') await deliverSiteEvent(message, env); else await consume(message, env, ctx); } catch (error) { console.error('Queue operation failed', error.code || 'internal_error'); message.retry(); } }
   },
   async fetch(request, env) {
     const path = new URL(request.url).pathname;

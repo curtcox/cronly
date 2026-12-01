@@ -35,5 +35,13 @@ export async function dbaEvent(request, env) {
     } catch { throw new ApiError(503, 'unavailable', 'Could not record the revocation; retry'); }
     forgetPushedDbaRevocations();
   }
+  // Site-event consent (DBA B11 J7): applied only to the cronly account this DBA account is linked to.
+  if (result.type === 'events.consent') {
+    const { account: dbaAccount, types, version } = result.payload;
+    try {
+      const { account } = await rpc(env.DBA_LINKS, dbaAccount, 'get');
+      if (account) await rpc(env.ACCOUNTS, account, 'site-events-consent', { dba_account: dbaAccount, types, version });
+    } catch { throw new ApiError(503, 'unavailable', 'Could not record the consent; retry'); }
+  }
   return null;
 }

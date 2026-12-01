@@ -32,9 +32,27 @@ Keep the retired public entry through the bounded delivery and verifier cache ho
 compromised key must be marked withdrawn promptly. To turn signing off, install an empty array or
 retire every key. Public-key readiness alone never grants permission to publish to a user's topic.
 
+## Producing run events
+
+With both `SITE_EVENT_KEYS` and `DBA_EVENTS_KEY` (a devicebasedauth.org API key of the cronly.org
+audience owner with scope `events:issue`), cronly produces `run.finished` and `run.failed`:
+
+1. devicebasedauth.org sends a signed `events.consent` webhook to `/api/dba/events` when the owner
+   turns site events on, changes or stops them. cronly stores the newest version for the cronly
+   account linked to that DBA account (`site-events` row); other accounts are ignored.
+2. A run's settlement, in the same transaction, charges `site_event` (51 µ$, the lowest integer
+   passing the cost floor) and stages one message when the owner consented to that outcome, the
+   balance covers it and fewer than 50 are pending. A replayed settlement stages nothing. Event
+   data is `{ job, outcome, charged_microdollars }`; the stable `jti` derives from the run id.
+3. The account alarm moves it to `cronly-runs`; the consumer asks devicebasedauth.org for a
+   5-minute publish token (DBA charges cronly 10 µ$), signs the event at that moment and posts the
+   compact JWS to the token's subetha topic (paid from the owner's subetha balance there).
+   One retry a minute later; a 4xx from subetha is final. A DBA refusal (`events_paused`,
+   `source_not_allowed`) clears the stored types until DBA's next consent notice.
+
+Tokens and events are never logged or stored.
+
 ## Remaining delivery work
 
-Before enabling any producer: DBA's explicit account/site/type/topic consent, short-lived
-Subetha publish tokens from `POST /api/v1/joined/event-token`, a bounded prepaid outbox and retry
-policy, and replay-safe receivers. Prices and worst-case costs must include signing, storage,
-token acquisition and delivery attempts. Normal Subetha publishing fees and caps still apply.
+Account events (`balance.low`, `balance.deposited`, `account.frozen`, `account.link_removed`) are
+not produced yet. Receivers must still verify the issuer/JWKS, account, age and replay id.

@@ -12,6 +12,8 @@ export const COST_POLICY = Object.freeze({
   // devicebasedauth.org (its docs/business/pricing.md): online decisions and OIDC sign-ins are
   // billed to cronly as the cronly.org audience owner, including denials.
   dbaDecision: 15, dbaLogin: 15,
+  // A site-event publish token (DBA B11 J7), billed to cronly as the source site's audience owner.
+  dbaEventToken: 10,
   // Verifying one DBA-authenticated request beyond an API key's cost: the DbaLinkDO lookup, the
   // shared DPoP replay claim (DO request, row write and its later delete), the account's
   // credential row (a write when it changes), the pushed-revocations read and ECDSA CPU.
@@ -56,6 +58,11 @@ function operationCost(op, action) {
   // key rotation bookkeeping and at most five queued retirement attempts. HTTP waits
   // stay outside the DO. Incoming DBA verification is added separately above.
   if (op === 'dba_job') return 20 + 20 * c.rowWritten + 20 * c.doRequest + 12 * c.workerRequest + 15 * c.queueOperation + 100 * c.workerCpuMs + 25 * c.storageKBMonth + 0.5 * c.doSecond + 500 * c.rowRead;
+  // A site event (DBA B11 J7): the charge (ledger, receipt and summaries), the outbox row and its
+  // delete, the alarm that queues it, and at most two queued attempts, each one message (send,
+  // read, delete), a consumer invocation, a fresh DBA token, signing and the subetha POST; a DBA
+  // refusal also clears the stored consent (one DO request and row).
+  if (op === 'site_event') return 7 * c.rowWritten + 2 * c.doRequest + 2 * (3 * c.queueOperation + c.workerRequest + c.dbaEventToken + 6 * c.workerCpuMs) + 2 * c.storageKBMonth;
   if (op === 'dba_link') return 20 + c.dbaLogin;
   if (op === 'dba_decision') return 20 + c.dbaDecision;
   return op === 'change' ? 20 : op === 'read' ? 12 + (action.job_count || 0) * 1.2 : 0;
