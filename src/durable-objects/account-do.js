@@ -144,7 +144,7 @@ export class AccountDO {
         assert(proposal.expires_at > Date.now(), 'proposal_expired', 'Proposal expired', 409);
         assert(await digest(JSON.stringify(await loadConfig(tx, true))) === proposal.base_hash, 'stale_proposal', 'Account changed; request a new proposal', 409);
         assert(args.expected_quote === undefined || args.expected_quote === proposal.quote_microdollars, 'quote_changed', 'Quote does not match proposal', 409);
-        const response = proposal.operations.length ? await mutate(tx, { account: args.account, key_id: args.key_id, id: `apply:${args.id}`, operations: proposal.operations, dry_run: args.dry_run }, this.env) : { changes: [], quote_microdollars: 0, cost_microdollars: 0, balance_microdollars: (await funds(tx)).balance_microdollars };
+        const response = proposal.operations.length ? await mutate(tx, { account: args.account, key_id: args.key_id, via: args.via, id: `apply:${args.id}`, operations: proposal.operations, dry_run: args.dry_run }, this.env) : { changes: [], quote_microdollars: 0, cost_microdollars: 0, balance_microdollars: (await funds(tx)).balance_microdollars };
         // Retain only the receipt after application; executable proposals expire,
         // but replay must never apply their operations over later account edits.
         if (!args.dry_run) await tx.put(`proposal:${args.id}`, { applied: response }); return response;

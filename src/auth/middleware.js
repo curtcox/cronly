@@ -3,6 +3,7 @@ import { assert } from '../utils/errors.js';
 import { rpc } from '../utils/rpc.js';
 import { digest, verifyToken } from './crypto.js';
 import { authenticateDba } from './dba.js';
+import { agentOf } from '../services/agent-traffic.js';
 // Identities already verified for in-process requests (MCP tool calls). Only code holding the
 // Request object can add one, so no caller can claim an identity through a header.
 const forwarded = new WeakMap();
@@ -12,8 +13,18 @@ const forwarded = new WeakMap();
  * pays one verification per call: the parent answered any timed challenges.
  */
 export function forwardAuth(request, auth) { forwarded.set(request, { ...auth, ...(auth.dba ? { dba: { ...auth.dba, online_scopes: [], verifications: 1 } } : {}) }); return request; }
-/** Authenticate local, Clerk, devicebasedauth.org and signed self-routing API credentials (hashbin pattern). */
+/**
+ * Authenticate local, Clerk, devicebasedauth.org and signed self-routing API credentials (hashbin
+ * pattern). An agent browser's request (services/agent-traffic.js) carries `via`, the agent's
+ * claimed name, which audit rows record (devicebasedauth.org B17 VX13).
+ */
 export async function authenticate(request, env) {
+  const auth = await identify(request, env);
+  const agent = auth.via ? null : agentOf(request);
+  return agent ? { ...auth, via: agent.name } : auth;
+}
+
+async function identify(request, env) {
   if (forwarded.has(request)) return forwarded.get(request);
   const header = request.headers.get('Authorization') || '';
   // DBA first: a Bearer token is Clerk's unless its JWS header says dba-access+jwt (or at+jwt with

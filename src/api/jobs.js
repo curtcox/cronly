@@ -20,7 +20,7 @@ export async function runJob(route, request, env, auth) {
 export async function toggleJob(route, request, env, auth) {
   const dry_run = new URL(request.url).searchParams.get('dry_run') === '1';
   const result = await rpc(env.ACCOUNTS, auth.account, 'toggle-job', {
-    account: auth.account, key_id: auth.key_id, id: request.headers.get('Idempotency-Key') || crypto.randomUUID(),
+    account: auth.account, key_id: auth.key_id, via: auth.via, id: request.headers.get('Idempotency-Key') || crypto.randomUUID(),
     name: route.params.name, enabled: route.handler === 'resume-job', dry_run
   });
   if (!dry_run) {

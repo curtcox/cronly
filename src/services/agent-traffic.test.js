@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import worker, { API_ROUTES } from '../index.js';
 import { SENSITIVE_ROUTES, agentOf, isSensitiveRoute } from './agent-traffic.js';
+import { AccountDO } from '../durable-objects/account-do.js';
+import { JobDO } from '../durable-objects/job-do.js';
+import { namespace } from '../../test-utils/storage.js';
 
 // devicebasedauth.org B17 VX13: agent browsers may not use the sensitive routes.
 
@@ -33,5 +36,16 @@ describe('agent browsers', () => {
     }
     const health = await worker.fetch(new Request('https://cronly.org/health', { headers: chatgpt }), { ENVIRONMENT: 'local' });
     expect(health.status).toBe(200);
+  });
+
+  it('changes an agent makes are audited with its name', async () => {
+    const env = { ENVIRONMENT: 'local' }; env.ACCOUNTS = namespace(AccountDO, env); env.JOBS = namespace(JobDO, env);
+    const send = (method, path, body, headers = {}) => worker.fetch(new Request(`https://cronly.org${path}`, { method, headers: { Authorization: 'LocalDev alice', 'Content-Type': 'application/json', ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) }), env);
+    await send('POST', '/api/dev/deposit', { amount_microdollars: 5000000 });
+    expect((await send('PUT', '/api/variables/region', { value: 'eu' }, chatgpt)).status).toBe(200);
+    expect((await send('PUT', '/api/variables/zone', { value: 'a' })).status).toBe(200);
+    const items = (await (await send('GET', '/api/audit')).json()).items;
+    expect(items.find(i => i.changes?.[0]?.name === 'region')).toMatchObject({ via: 'ChatGPT agent' });
+    expect(items.find(i => i.changes?.[0]?.name === 'zone').via).toBeUndefined();
   });
 });

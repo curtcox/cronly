@@ -105,7 +105,7 @@ export async function mutate(tx, args, env, receipt = {}) {
       else await syncJobSchedule(tx, name, await tx.get(`dba-job:${name}`));
     }
   }
-  await tx.put(`audit:${Date.now()}:${receipt.chargeId || args.id}`, { id: receipt.chargeId || args.id, changes, created_at: Date.now(), key_id: args.key_id || null });
+  await tx.put(`audit:${Date.now()}:${receipt.chargeId || args.id}`, { id: receipt.chargeId || args.id, changes, created_at: Date.now(), key_id: args.key_id || null, ...(args.via ? { via: args.via } : {}) });
   const result = { changes, quote_microdollars: quote, cost_microdollars: quote, balance_microdollars: balance_microdollars - quote };
   await tx.put(receiptKey, { request_hash: requestHash, response: result });
   if (changes.some(change => change.kind === 'jobs')) {

@@ -12,7 +12,7 @@ export async function definitions(route, request, env, auth) {
   }
   const value = request.method === 'DELETE' ? undefined : await readJson(request);
   const result = await rpc(env.ACCOUNTS, auth.account, 'mutate', {
-    account: auth.account, key_id: auth.key_id, id: request.headers.get('Idempotency-Key') || crypto.randomUUID(), dry_run: new URL(request.url).searchParams.get('dry_run') === '1',
+    account: auth.account, key_id: auth.key_id, via: auth.via, id: request.headers.get('Idempotency-Key') || crypto.randomUUID(), dry_run: new URL(request.url).searchParams.get('dry_run') === '1',
     operations: [{ kind, name, value, delete: request.method === 'DELETE' }]
   });
   if (!new URL(request.url).searchParams.has('dry_run')) {
