@@ -218,6 +218,12 @@ scan or copy the revoked fleet. Verified events still invalidate immediately; pr
 remains authoritative on storage outages. Large-fleet, expiry and concurrent-binding regressions
 pass; full 1,206 tests, lint and file sizes pass. Retry provider-wait/recovery budgeting closed 2026-12-01: DBA fetches time out at 2 s, a retry's pre-check outage reserves and settles as one paid failure, and DBA-attributed unattended runs/hooks add `dbaUnattendedCheck` 11 µ$ (lowest passing the floor). Discovery advertises `credential_spend_covers_recurring: true`.
 
+B3 / joined J8 account lifecycle (2026-12-01): `GET /api/account/export` (account session, free:
+definitions with secrets redacted, key metadata without hashes, DBA link, ledger and audit first
+pages) and `DELETE /api/account` (`{"confirm":"delete"}`, refused to agent browsers; only with a
+zero balance and no holds, so no money changes hands; deletes definitions, stops jobs, revokes keys,
+unlinks DBA; ledger/audit kept; later sign-ins answer 403 `account_closed`).
+
 B3 / joined J8 conventions: JSON replies and errors mirror integer money in standard cost/balance
 headers; MCP aggregates nested tool billing. Free quotes retain quote_microdollars and add
 operation/price_microdollars/sufficient. Read previews return only a free quote, without the

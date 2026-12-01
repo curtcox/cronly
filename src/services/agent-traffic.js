@@ -24,7 +24,7 @@ export const SENSITIVE_ROUTES = Object.freeze(new Set([
   'POST /api/keys', 'DELETE /api/keys/:id',
   'POST /api/dba/link/start', 'POST /api/dba/link/finish', 'DELETE /api/dba/link',
   'POST /api/jobs/:name/adopt', 'POST /api/secrets/:name/rotate',
-  'POST /api/payments/checkout'
+  'POST /api/payments/checkout', 'DELETE /api/account'
 ]));
 
 /** Is this declared route refused to agent browsers? The list, secrets, and job credentials. */

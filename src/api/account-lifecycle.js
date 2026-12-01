@@ -1,0 +1,19 @@
+import { readJson } from '../utils/errors.js';
+import { rpc } from '../utils/rpc.js';
+
+const free = { quote_microdollars: 0, cost_microdollars: 0 };
+
+/**
+ * GET /api/account/export and DELETE /api/account (account sessions only; deleting is refused
+ * to agent browsers). Both are free. Deleting needs `{ "confirm": "delete" }`, an empty balance
+ * and no running work; it then releases the devicebasedauth.org link claim (DBA B11 J8).
+ */
+export async function accountLifecycle(route, request, env, auth, dryRun) {
+  if (route.handler === 'account-export') return { ...await rpc(env.ACCOUNTS, auth.account, 'export-account'), cost_microdollars: 0 };
+  if (dryRun) return free;
+  const body = await readJson(request);
+  const result = await rpc(env.ACCOUNTS, auth.account, 'close-account', { confirm: body.confirm });
+  if (result.previous_dba_account) await rpc(env.DBA_LINKS, result.previous_dba_account, 'release', { account: auth.account });
+  const { previous_dba_account: _previous, ...closed } = result;
+  return { ...closed, cost_microdollars: 0 };
+}

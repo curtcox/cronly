@@ -1703,6 +1703,159 @@
             "description": "Rate limit exceeded"
           }
         }
+      },
+      "delete": {
+        "operationId": "delete__api_account",
+        "summary": "account-close",
+        "x-access": "account_session",
+        "security": [
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    "/api/account/export": {
+      "get": {
+        "operationId": "get__api_account_export",
+        "summary": "account-export",
+        "x-access": "account_session",
+        "security": [
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        }
       }
     },
     "/api/quote": {

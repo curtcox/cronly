@@ -19,6 +19,7 @@ import { definitions, keys } from './api/definitions.js';
 import { clerkWebhook } from './auth/clerk-webhook.js';
 import { checkout, checkoutStatus, stripeWebhook } from './api/payments.js';
 import { dbaLink } from './api/dba.js';
+import { accountLifecycle } from './api/account-lifecycle.js';
 import { dbaEvent } from './api/dba-events.js';
 import { authorizeDba, quoteView } from './auth/dba-online.js';
 import { visibleJobs } from './auth/job-patterns.js';
@@ -61,6 +62,9 @@ export const API_ROUTES = [
   { method: 'GET', path: '/api/config', access: 'read', handler: 'config-read' },
   { method: 'GET', path: '/api/dba/summary', access: ['account:read', 'read'], handler: 'dba-summary' },
   { method: 'GET', path: '/api/account', access: 'read', handler: 'account' },
+  // The owner's own data, and closing the account (DBA B11 J8; account sessions only).
+  { method: 'GET', path: '/api/account/export', access: ACCOUNT_SESSION, handler: 'account-export' },
+  { method: 'DELETE', path: '/api/account', access: ACCOUNT_SESSION, handler: 'account-close' },
   { method: 'GET', path: '/api/quote', access: PUBLIC, handler: 'quote' },
   { method: 'POST', path: '/api/dev/deposit', access: SESSION, handler: 'dev-deposit' },
   { method: 'POST', path: '/webhooks/clerk', access: PUBLIC, handler: 'clerk-webhook' },
@@ -125,6 +129,7 @@ async function handle(route, request, env, auth) {
     case 'dba-link-status': case 'dba-link-start': case 'dba-link-finish': case 'dba-link-delete': return dbaLink(route, request, env, auth);
     case 'clerk-webhook': return clerkWebhook(request, env);
     case 'stripe-webhook': return stripeWebhook(request, env);
+    case 'account-export': case 'account-close': return accountLifecycle(route, request, env, auth, dryRun);
     case 'checkout': return checkout(request, env, auth, dryRun);
     case 'checkout-status': return checkoutStatus(env, auth, route.params.id);
     case 'transactions': return rpc(env.ACCOUNTS, auth.account, 'list', { prefix: 'ledger:', reverse: true, cursor: url.searchParams.get('cursor') });

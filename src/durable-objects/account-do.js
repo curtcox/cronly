@@ -18,6 +18,7 @@ import { getHold, listHolds, putHold } from './hold-storage.js';
 import { runActivity } from './run-activity.js';
 import { visibleJobs } from '../auth/job-patterns.js';
 import { dbaAccountOp } from './dba-account.js';
+import { closeAccount, exportAccount } from './account-lifecycle.js';
 import { consentOp, queueRunEvent, flushSiteEvent, queueAccountEvent, checkLowBalance } from '../services/site-event-producer.js';
 
 // Wake the alarm by `at` at the latest (site-event outbox flushes).
@@ -274,6 +275,8 @@ export class AccountDO {
         return { items: rows.sort((a, b) => a.period.localeCompare(b.period)), from, to };
       }
       case 'get': return (await tx.get(args.key)) || null;
+      case 'export-account': return exportAccount(tx);
+      case 'close-account': return closeAccount(tx, args);
       case 'authenticate-key': {
         const key = await tx.get(`key:${args.id}`);
         assert(key && !key.revoked && key.hash === args.hash && key.expires_at > Date.now(), 'invalid_auth', 'Invalid API key', 401);
