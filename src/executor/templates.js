@@ -12,7 +12,7 @@ export function references(value) {
 /** The fields of an action that may hold templates. */
 export function templateFields(action) {
   if (action.type === 'ai') return [action.prompt, action.system || ''];
-  if (action.type === 'agent_session') return [action.prompt, action.outcome_rubric || ''];
+  if (action.type === 'agent_session') return action.mode === 'result' ? [] : [action.prompt, action.outcome_rubric || ''];
   return [action.url, action.headers, action.body];
 }
 /** Fail at save time for unknown variables, secrets or built-ins. */

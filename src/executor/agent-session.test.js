@@ -21,23 +21,24 @@ const runId = 'alice:triage:1';
 const sessionAction = extra => ({ type: 'agent_session', agent: 'agent_abc123', environment_id: 'env_abc123', prompt: 'Triage the alert for {{var.team}}', budget_cents: 200, ...extra });
 const idle = (stop = 'end_turn', text = 'Filed ticket OPS-7') => ({ data: [{ type: 'session.status_running' }, { type: 'agent.message', content: [{ type: 'text', text }] }, { type: 'session.status_idle', stop_reason: { type: stop } }], next_page: null });
 
-async function setup(action) {
+async function setup(action, input = { alert: 'disk 97%' }) {
   await call('mutate', { account: 'alice', id: `definitions-${Math.random()}`, operations: [{ kind: 'variables', name: 'team', value: { value: 'ops' } }, { kind: 'actions', name: 'triage', value: action }, { kind: 'jobs', name: 'triage', value: { action: 'triage', cron: null } }] });
   await beginJobAccess(env, 'alice', 'triage', { id: 'setup', access: { aud: ['devicebasedauth.org'], grants: [{ actions: ['dba:models:invoke'], resources: ['claude-agents/agent_abc123'], limits: { spend_usd_per_month: 0.01 } }], lifetime_seconds: 3600 } });
   await finishJobAccess(env, 'alice', 'triage', { id: 'finish' });
-  await call('prepare-run', { account: 'alice', name: 'triage', id: runId, trigger: 'manual', input: { alert: 'disk 97%' } });
+  await call('prepare-run', { account: 'alice', name: 'triage', id: runId, trigger: 'manual', input });
   execution = await call('claim-run', { id: runId });
   context = { account: { id: 'alice' }, job: { name: 'triage' }, run: { id: runId }, var: execution.vars, secret: {}, input: execution.input };
 }
 
 /** A fake DBA broker: session status per poll, then an events page. */
-function broker({ created = 'running', polls = ['idle'], events = idle(), createAnswer } = {}) {
+function broker({ created = 'running', polls = ['idle'], events = idle(), createAnswer, readAnswer, metadata } = {}) {
   const seen = [];
   env.OUTBOUND_FETCH.mockImplementation(async request => {
     const url = new URL(request.url); seen.push({ method: request.method, path: url.pathname + url.search, body: request.method === 'POST' ? await request.json() : undefined, auth: request.headers.get('Authorization') });
     if (request.method === 'POST') return createAnswer ? createAnswer() : Response.json({ id: 'sesn_1abc', status: created }, { headers: { 'DBA-Cost-Microdollars': '20' } });
     if (url.pathname.endsWith('/events')) return Response.json(events, { headers: { 'DBA-Cost-Microdollars': '20' } });
-    return Response.json({ id: 'sesn_1abc', status: polls.shift() ?? 'running' }, { headers: { 'DBA-Cost-Microdollars': '20' } });
+    if (readAnswer) return readAnswer();
+    return Response.json({ id: 'sesn_1abc', status: polls.shift() ?? 'running', ...(metadata ? { metadata } : {}) }, { headers: { 'DBA-Cost-Microdollars': '20' } });
   });
   return seen;
 }
@@ -117,4 +118,69 @@ it('refuses unsafe or unsupported definitions', async () => {
   await expect(save(sessionAction({ agent: 'gpt' }), 'b4')).rejects.toMatchObject({ code: 'invalid_agent' });
   await expect(save(sessionAction({ timeout_seconds: 2 }), 'b5')).rejects.toMatchObject({ code: 'invalid_timeout' });
   expect(sessionOutcome({ data: [{ type: 'session.error', error: { message: 'old' } }, { type: 'session.status_running' }, { type: 'agent.message', content: [{ type: 'text', text: 'ok' }] }], next_page: 'p2' })).toEqual({ message: 'ok', stopReason: null, error: null, complete: false });
+});
+
+// anthropic_integration §13.2: a result job finishes a long session when Anthropic's webhook,
+// ingested by Subetha and tagged with its type, is delivered to the job's trigger.
+const delivery = (type, data = { id: 'sesn_1abc', type: 'session' }) => ({ subetha_message_id: 'msg_1', subetha_message: JSON.stringify({ id: 'msg_1', topic: '@alice/claude', title: `anthropic.${type}`, tags: ['ingest', 'anthropic', type],
+  message: JSON.stringify({ source: 'ing_1', provider: 'anthropic', type: `anthropic.${type}`, delivery: 'whmsg_1', id: 'evt_1', ...(data.id ? { data_id: data.id } : {}) }) }) });
+const resultAction = { type: 'agent_session', mode: 'result', agent: 'agent_abc123' };
+
+it('finishes a session from its idle webhook: two broker reads, the outcome and who started it', async () => {
+  await setup(resultAction, delivery('session.status_idle'));
+  expect(execution.action).toEqual({ type: 'agent_session', provider: 'anthropic', mode: 'result', agent: 'agent_abc123', timeout_seconds: 30 });
+  const seen = broker({ polls: ['idle'], metadata: { source: 'cronly.org', job: 'nightly', run: 'alice:nightly:7' } });
+  const result = await executeAgentSession(execution, context, env, {});
+  expect(result).toMatchObject({ status: 'success', subrequests: 2 });
+  expect(JSON.parse(result.response_excerpt)).toEqual({ session_id: 'sesn_1abc', status: 'idle', stop_reason: 'end_turn', message: 'Filed ticket OPS-7', started_by: { job: 'nightly', run: 'alice:nightly:7' } });
+  expect(seen.map(s => `${s.method} ${s.path}`)).toEqual(['GET /api/v1/claude/sessions/sesn_1abc', 'GET /api/v1/claude/sessions/sesn_1abc/events?limit=1000']);
+  expect(seen[0].auth).toBe(`DBA ${issued.credential}`);
+}, 15000);
+
+it('maps a terminated session with an error to a failure', async () => {
+  await setup(resultAction, delivery('session.status_terminated'));
+  broker({ polls: ['terminated'], events: { data: [{ type: 'session.status_running' }, { type: 'session.error', error: { message: 'container failed' } }, { type: 'session.status_terminated' }] } });
+  expect(await executeAgentSession(execution, context, env, {})).toMatchObject({ status: 'failure', error: expect.stringMatching(/container failed/) });
+}, 15000);
+
+// Each case runs in a fresh account: a job runs at most once a minute.
+it.each([
+  [delivery('session.status_running'), 'not_finished'],
+  [delivery('vault.updated', { id: 'vlt_1' }), 'not_a_session'],
+  [{ subetha_message: 'not json' }, 'no_session_event']
+])('skips an event it cannot finish without calling the broker (%#: %s)', async (input, why) => {
+  await setup(resultAction, input);
+  const seen = broker();
+  const result = await executeAgentSession(execution, context, env, {});
+  expect(result.status).toBe('success');
+  expect(JSON.parse(result.response_excerpt).skipped).toBe(why);
+  expect(seen).toHaveLength(0);
+});
+
+it.each([
+  [() => Response.json({ error: 'No session', code: 'response_not_found' }, { status: 404 }), 'not_started_here'],
+  [() => Response.json({ error: 'Not granted', code: 'model_not_granted' }, { status: 403 }), 'other_agent'],
+  [() => Response.json({ id: 'sesn_1abc', status: 'running' }), 'not_finished']
+])('skips a session it should not finish after one read (%#: %s)', async (answer, why) => {
+  await setup(resultAction, delivery('session.status_idle'));
+  const seen = broker({ readAnswer: answer });
+  const result = await executeAgentSession(execution, context, env, {});
+  expect(result.status).toBe('success');
+  expect(JSON.parse(result.response_excerpt).skipped).toBe(why);
+  expect(seen).toHaveLength(1);
+});
+
+it('fails on other broker refusals for a plain session_id input', async () => {
+  await setup(resultAction, { session_id: 'sesn_1abc' });
+  broker({ readAnswer: () => Response.json({ error: 'over', code: 'link_cap_reached' }, { status: 402 }) });
+  expect(await executeAgentSession(execution, context, env, {})).toMatchObject({ status: 'failure', error: expect.stringMatching(/^link_cap_reached/) });
+});
+
+it('refuses start-only fields on a result action and bad session ids', async () => {
+  const save = (value, id) => call('mutate', { account: 'alice', id, operations: [{ kind: 'actions', name: 'bad', value }] });
+  await expect(save({ ...resultAction, prompt: 'x' }, 'r1')).rejects.toMatchObject({ code: 'invalid_mode' });
+  await expect(save({ ...resultAction, mode: 'poll' }, 'r2')).rejects.toMatchObject({ code: 'invalid_mode' });
+  await setup(resultAction, { session_id: 'nope' });
+  broker();
+  expect(await executeAgentSession(execution, context, env, {})).toMatchObject({ status: 'failure', error: expect.stringMatching(/session_id must be/) });
 });

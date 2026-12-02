@@ -4,7 +4,7 @@ import { guardedFetch } from './http.js';
 import { jobHttpSigner } from './job-http.js';
 import { readCapped } from './ai.js';
 import { AI_AUDIENCE } from '../services/ai-action.js';
-import { SESSION_PATH, sessionOutcome, sessionRequestBody } from '../services/agent-session-action.js';
+import { SESSION_PATH, sessionFromInput, sessionOutcome, sessionRequestBody, stoppedOutcome } from '../services/agent-session-action.js';
 
 const RESULT_MAX = 8192;
 // A run signs at most six requests (durable-objects/job-proofs.js): one starts the session, one is
@@ -41,7 +41,7 @@ export async function executeAgentSession(execution, context, env, secrets) {
     try { json = answer.complete ? JSON.parse(answer.text) : null; } catch { /* reported below */ }
     return { ok: response.ok, json, text: answer.text };
   };
-  const summary = redact(JSON.stringify({ provider: action.provider, agent: action.agent, environment_id: action.environment_id, wait: action.wait, prompt_characters: prompt.length, outcome: Boolean(rubric), input_keys: Object.keys(context.input || {}) }), redactions).slice(0, 4096);
+  const summary = redact(JSON.stringify({ provider: action.provider, agent: action.agent, ...(action.mode === 'result' ? { mode: 'result' } : {}), environment_id: action.environment_id, wait: action.wait, prompt_characters: prompt.length, outcome: Boolean(rubric), input_keys: Object.keys(context.input || {}) }), redactions).slice(0, 4096);
   const result = (status, value, error) => {
     const text = redact(JSON.stringify(value), redactions);
     return { status, ...(error ? { error } : {}), http_status: lastStatus, subrequests: used, duration_ms: Date.now() - started, request: summary,
@@ -50,6 +50,7 @@ export async function executeAgentSession(execution, context, env, secrets) {
   };
   const brokerError = answer => typeof answer.json?.code === 'string' ? `${answer.json.code}: ${String(answer.json.error || '').slice(0, 200)}` : `Broker answered ${lastStatus}`;
   try {
+    if (action.mode === 'result') return await finishFromEvent(context.input || {}, send, result, brokerError);
     const body = JSON.stringify(sessionRequestBody(action, prompt, rubric, context.input || {}, { job: context.job.name, run: context.run.id }));
     const created = await send(SESSION_PATH, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
     if (!created.ok || typeof created.json?.id !== 'string') return result('failure', { session_id: null, status: null, stop_reason: null, message: null }, created.ok ? 'devicebasedauth.org did not return a session' : brokerError(created));
@@ -68,9 +69,40 @@ export async function executeAgentSession(execution, context, env, secrets) {
     if (!page.ok) return result('failure', { session_id: id, status, stop_reason: null, message: null }, brokerError(page));
     const outcome = sessionOutcome(page.json);
     const value = { session_id: id, status, stop_reason: outcome.stopReason, message: outcome.message, ...(outcome.complete ? {} : { events_truncated: true }) };
-    if (outcome.error) return result('failure', value, `The session reported an error: ${outcome.error}`);
-    if (status === 'idle' && outcome.stopReason === 'requires_action') return result('failure', value, 'The agent is waiting for a tool confirmation or custom tool result; give cronly agents always_allow tools');
-    if (status === 'idle' && outcome.stopReason === 'budget_reached') return result('failure', value, 'The session reached its budget (budget_cents)');
-    return result('success', value);
+    const mapped = stoppedOutcome(status, outcome);
+    return result(mapped.status, value, mapped.error);
   } finally { clearTimeout(timeout); }
+}
+
+/**
+ * `mode: "result"`: the session a webhook says has stopped (services/agent-session-action.js
+ * sessionFromInput), read through the broker (two signed requests) and mapped like a waiting run.
+ * Events about other things, unfinished sessions, sessions this account did not start through
+ * devicebasedauth.org and other agents' sessions are skipped as successes, so one Subetha topic
+ * can feed several result jobs.
+ */
+async function finishFromEvent(input, send, result, brokerError) {
+  const found = sessionFromInput(input);
+  const skipped = (id, why, status = null) => result('success', { session_id: id ?? null, status, stop_reason: null, message: null, skipped: why });
+  if (found.skip) {
+    if (found.skip !== 'not_finished' && typeof input.session_id === 'string') return result('failure', { session_id: null, status: null, stop_reason: null, message: null }, 'session_id must be a session id (sesn_…)');
+    return skipped(found.id, found.skip);
+  }
+  const path = `${SESSION_PATH}/${encodeURIComponent(found.id)}`;
+  const session = await send(path, { method: 'GET' });
+  if (!session.ok) {
+    if (session.json?.code === 'response_not_found') return skipped(found.id, 'not_started_here');
+    if (session.json?.code === 'model_not_granted') return skipped(found.id, 'other_agent');
+    return result('failure', { session_id: found.id, status: null, stop_reason: null, message: null }, brokerError(session));
+  }
+  const status = session.json?.status ?? null;
+  const meta = session.json?.metadata;
+  const startedBy = meta?.source === 'cronly.org' && typeof meta.job === 'string' ? { job: meta.job, ...(typeof meta.run === 'string' ? { run: meta.run } : {}) } : undefined;
+  if (status !== 'idle' && status !== 'terminated') return skipped(found.id, 'not_finished', status);
+  const page = await send(`${path}/events?limit=1000`, { method: 'GET' });
+  if (!page.ok) return result('failure', { session_id: found.id, status, stop_reason: null, message: null }, brokerError(page));
+  const outcome = sessionOutcome(page.json);
+  const value = { session_id: found.id, status, stop_reason: outcome.stopReason, message: outcome.message, ...(startedBy ? { started_by: startedBy } : {}), ...(outcome.complete ? {} : { events_truncated: true }) };
+  const mapped = stoppedOutcome(status, outcome);
+  return result(mapped.status, value, mapped.error);
 }

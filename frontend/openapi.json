@@ -6494,6 +6494,14 @@
             "pattern": "^agent_[A-Za-z0-9]{1,100}$",
             "description": "agent_session: one of the owner's Claude Managed Agents (the job grant names it as claude-agents/<id>)"
           },
+          "mode": {
+            "enum": [
+              "start",
+              "result"
+            ],
+            "default": "start",
+            "description": "agent_session: start a session, or (result) finish one another run started with wait: false, named by the run input (a Subetha delivery of an Anthropic session webhook, or session_id)"
+          },
           "agent_version": {
             "type": "integer",
             "minimum": 1

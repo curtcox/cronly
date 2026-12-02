@@ -285,3 +285,30 @@ and the agent as resource (`claude-agents/agent_…`).
 - Each broker call is one DBA `broker_fee` (start, each poll, the events read), counted against
   the job grant's monthly budget; the session's own cost is billed by Anthropic to the link's
   organization. OpenAI agent sessions are not available yet.
+
+### Finishing long sessions from Anthropic's webhooks (`mode: "result"`)
+
+A waiting run gives up after 60 seconds. For longer tasks, start with `wait: false` and let a
+second job finish the session when Anthropic says it stopped, instead of polling:
+
+1. In the Claude Console, add a Managed Agents webhook pointing at a Subetha ingest source:
+   `POST https://subetha.us/v1/ingest-sources` with `{ "provider": "anthropic", "topic":
+   "@you/claude", "secret": "whsec_…" }` (the secret the Console shows). Subetha verifies each
+   delivery and republishes a thin event on the topic, tagged `ingest`, `anthropic` and the
+   event type (`session.status_idle`, `session.status_terminated`, …).
+2. A job whose action is `{ "type": "agent_session", "mode": "result", "agent": "agent_…",
+   "timeout_seconds"?: 5–60 (default 30) }`, with devicebasedauth.org access granting the same
+   `claude-agents/agent_…` resource, and a Subetha-verified trigger
+   (`POST /api/jobs/<name>/triggers` with `{ "verify": { "subetha": true } }`).
+3. A Subetha webhook endpoint in `cronly` format for that trigger, subscribed to the topic with
+   the tag filter `["anthropic", "session.status_idle"]` (and another for
+   `session.status_terminated`).
+
+Each delivery runs the job: it reads the session named in the event (`data_id`) and its events
+through devicebasedauth.org (two broker fees) and succeeds or fails as a waiting run would, with
+output `{ session_id, status, stop_reason, message, started_by? }` (`started_by` names the job and
+run that started it). A manual run with input `{ "session_id": "sesn_…" }` does the same. Events
+it cannot finish succeed with `skipped`: `not_finished` (still running), `not_a_session`,
+`not_started_here` (not started through devicebasedauth.org by this account) and `other_agent`
+(another agent's session; give each agent its own result job). A job runs at most once a minute,
+so sessions ending closer together are delivered again by Subetha's retries.

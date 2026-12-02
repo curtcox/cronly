@@ -12,16 +12,33 @@ import { DATA_LABEL } from './ai-action.js';
  * `provider` is provider-neutral; only `anthropic` exists until OpenAI's Agents API is re-checked
  * (openai_integration §9.2). Prompts follow the ai action's hygiene: variables and run built-ins,
  * never secrets or trigger input; the run input goes as a separate block labelled as data.
+ *
+ * `mode: "result"` (anthropic_integration §13.2) finishes long sessions without polling: a job
+ * triggered by Subetha with Anthropic's session webhooks (a Subetha ingest source on a topic, a
+ * subscription filtered to the tag `session.status_idle` or `session.status_terminated`, delivered
+ * to this job's trigger) reads the session named in the event through the broker and maps its
+ * outcome to the run's result, as a waiting start run does.
  */
 export const SESSION_PATH = '/api/v1/claude/sessions';
 const AGENT = /^agent_[A-Za-z0-9]{1,100}$/;
 const ENVIRONMENT = /^env_[A-Za-z0-9]{1,100}$/;
 const LINK = /^lnk_[0-9A-Z]{16}$/;
 
+const START_ONLY = ['agent_version', 'environment_id', 'prompt', 'outcome_rubric', 'budget_cents', 'wait', 'link'];
+
 /** Normalize a saved `agent_session` action. */
 export function normalizeAgentSessionAction(value) {
   assert(value.provider === undefined || value.provider === 'anthropic', 'invalid_provider', 'provider must be anthropic (OpenAI agent sessions are not available yet)');
   assert(typeof value.agent === 'string' && AGENT.test(value.agent), 'invalid_agent', 'agent must be one of your Managed Agents ids (agent_…)');
+  assert(value.mode === undefined || value.mode === 'start' || value.mode === 'result', 'invalid_mode', 'mode must be start or result');
+  if (value.mode === 'result') {
+    // Finishes a session another run started with wait: false, when its webhook arrives.
+    const extra = START_ONLY.filter(k => value[k] !== undefined && value[k] !== null);
+    assert(!extra.length, 'invalid_mode', `A result action reads a session another run started; leave out ${extra.join(', ')}`);
+    const timeout = value.timeout_seconds ?? 30;
+    assert(Number.isInteger(timeout) && timeout >= 5 && timeout <= 60, 'invalid_timeout', 'Timeout must be 5–60 seconds');
+    return { type: 'agent_session', provider: 'anthropic', mode: 'result', agent: value.agent, timeout_seconds: timeout };
+  }
   assert(value.agent_version === undefined || value.agent_version === null || (Number.isSafeInteger(value.agent_version) && value.agent_version >= 1), 'invalid_agent', 'agent_version must be a positive whole number');
   assert(typeof value.environment_id === 'string' && ENVIRONMENT.test(value.environment_id), 'invalid_environment', 'environment_id must be a Managed Agents environment id (env_…)');
   assert(typeof value.prompt === 'string' && value.prompt.length > 0 && value.prompt.length <= 32768, 'invalid_prompt', 'prompt must be 1–32768 characters');
@@ -72,4 +89,36 @@ export function sessionOutcome(page) {
     if (event?.type === 'session.error') error = String(event.error?.message ?? event.message ?? 'Session error').slice(0, 200);
   }
   return { message, stopReason, error, complete: !page?.next_page };
+}
+
+const SESSION = /^sesn_[A-Za-z0-9]{1,100}$/;
+// Vendor event types (Subetha tags them) after which a session has nothing to report yet.
+const NOT_FINISHED = /(^|\.)(status_running|status_rescheduled|running|rescheduled|created)$/;
+
+/**
+ * The session a result run is about, from its input: a plain `session_id` (a manual run or a plain
+ * webhook), or the thin event of a Subetha delivery (`subetha_message`, whose `message` is the
+ * ingest event JSON with the session as `data_id`). Returns { id, type } or { skip } with why.
+ */
+export function sessionFromInput(input = {}) {
+  if (typeof input.session_id === 'string') return SESSION.test(input.session_id) ? { id: input.session_id, type: null } : { skip: 'not_a_session' };
+  let event = null;
+  try {
+    const envelope = JSON.parse(input.subetha_message ?? 'null');
+    event = typeof envelope?.message === 'string' ? JSON.parse(envelope.message) : null;
+  } catch { event = null; }
+  if (!event || typeof event !== 'object') return { skip: 'no_session_event' };
+  const type = typeof event.type === 'string' ? event.type.replace(/^[a-z]+\./, '') : null;
+  const id = [event.data_id, event.id].find(v => typeof v === 'string' && SESSION.test(v));
+  if (!id) return { skip: 'not_a_session' };
+  if (type && NOT_FINISHED.test(type)) return { skip: 'not_finished', id, type };
+  return { id, type };
+}
+
+/** The run result for a stopped session's events, shared by waiting start runs and result runs. */
+export function stoppedOutcome(status, outcome) {
+  if (outcome.error) return { status: 'failure', error: `The session reported an error: ${outcome.error}` };
+  if (status === 'idle' && outcome.stopReason === 'requires_action') return { status: 'failure', error: 'The agent is waiting for a tool confirmation or custom tool result; give cronly agents always_allow tools' };
+  if (status === 'idle' && outcome.stopReason === 'budget_reached') return { status: 'failure', error: 'The session reached its budget (budget_cents)' };
+  return { status: 'success' };
 }
