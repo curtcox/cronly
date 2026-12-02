@@ -210,3 +210,25 @@ test('edits a model call (ai) action and keeps its fields on reopening (B4, DBA 
   expect(JSON.parse(await page.locator('textarea[name=output_schema]').inputValue())).toMatchObject({ type: 'object', required: ['label'] });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('edits a Claude agent session action and keeps its fields on reopening (B4, DBA VX10)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page); await page.getByRole('link', { name: 'Account', exact: true }).click();
+  await page.getByRole('button', { name: 'Review deposit' }).click(); await apply(page);
+  await page.getByRole('link', { name: 'Actions', exact: true }).click();
+  await page.getByLabel('Name', { exact: true }).fill('triage');
+  await page.locator('#action-type').selectOption('agent_session');
+  await expect(page.locator('#agent-fields')).toBeVisible(); await expect(page.locator('#ai-fields')).toBeHidden(); await expect(page.locator('#http-fields')).toBeHidden();
+  await page.locator('input[name=agent]').fill('agent_abc123');
+  await page.locator('input[name=environment_id]').fill('env_abc123');
+  await page.locator('textarea[name=session_prompt]').fill('Triage for {{job.name}}');
+  await page.locator('input[name=wait]').uncheck();
+  await page.getByRole('button', { name: /Review save/ }).click(); await apply(page);
+  await expect(page.locator('.list')).toContainText('triage');
+  await page.locator('.list li').filter({ hasText: 'triage' }).getByRole('button').first().click();
+  await expect(page.locator('#action-type')).toHaveValue('agent_session');
+  await expect(page.locator('input[name=agent]')).toHaveValue('agent_abc123');
+  await expect(page.locator('textarea[name=session_prompt]')).toHaveValue('Triage for {{job.name}}');
+  await expect(page.locator('input[name=wait]')).not.toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

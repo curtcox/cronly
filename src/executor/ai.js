@@ -10,7 +10,7 @@ const MAX_ANSWER = 256 * 1024;
 const RESULT_MAX = 8192;
 
 /** Read at most `max` bytes of a broker answer; longer answers are refused rather than cut. */
-async function readCapped(response, max = MAX_ANSWER) {
+export async function readCapped(response, max = MAX_ANSWER) {
   if (!response.body) return { text: '', complete: true };
   const reader = response.body.getReader(); const chunks = []; let bytes = 0;
   try {

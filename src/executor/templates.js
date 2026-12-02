@@ -11,7 +11,9 @@ export function references(value) {
 }
 /** The fields of an action that may hold templates. */
 export function templateFields(action) {
-  return action.type === 'ai' ? [action.prompt, action.system || ''] : [action.url, action.headers, action.body];
+  if (action.type === 'ai') return [action.prompt, action.system || ''];
+  if (action.type === 'agent_session') return [action.prompt, action.outcome_rubric || ''];
+  return [action.url, action.headers, action.body];
 }
 /** Fail at save time for unknown variables, secrets or built-ins. */
 export function validateTemplates(action, config) {

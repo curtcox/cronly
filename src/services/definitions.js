@@ -2,6 +2,7 @@ import { isDbaKeyId } from '../durable-objects/dba-account.js';
 import { assert } from '../utils/errors.js';
 import { validateTemplates, references } from '../executor/templates.js';
 import { normalizeAiAction } from './ai-action.js';
+import { normalizeAgentSessionAction } from './agent-session-action.js';
 import { validateDestination } from '../executor/destinations.js';
 import { cron } from './cron.js';
 import { price } from '../utils/pricing.js';
@@ -25,7 +26,8 @@ export function normalize(kind, value) {
       return { type: 'javascript', source: value.source, cpu_ms: value.cpu_ms, subrequests: value.subrequests };
     }
     if (value.type === 'ai') return normalizeAiAction(value);
-    assert(value.type === undefined || value.type === 'http', 'invalid_type', 'Expected http, javascript or ai action');
+    if (value.type === 'agent_session') return normalizeAgentSessionAction(value);
+    assert(value.type === undefined || value.type === 'http', 'invalid_type', 'Expected http, javascript, ai or agent_session action');
     const method = value.method || 'GET'; const timeout = value.timeout_seconds ?? 10;
     assert(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].includes(method), 'invalid_method', 'Invalid HTTP method');
     assert(Number.isInteger(timeout) && timeout >= 1 && timeout <= 30, 'invalid_timeout', 'Timeout must be 1–30 seconds');
@@ -58,7 +60,7 @@ export function validateConfig(config, profile, now = Date.now()) {
   for (const action of Object.values(config.actions)) {
     if (action.type === 'javascript') continue;
     validateTemplates(action, config);
-    if (action.type === 'ai') continue;
+    if (action.type === 'ai' || action.type === 'agent_session') continue;
     const url = action.url.replace(/\{\{\s*var\.([a-zA-Z0-9_-]+)\s*\}\}/g, (_, name) => config.variables[name]);
     validateDestination(url.replace(/\{\{[^}]+\}\}/g, 'preview'));
   }

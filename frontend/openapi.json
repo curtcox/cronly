@@ -6477,7 +6477,8 @@
             "enum": [
               "http",
               "javascript",
-              "ai"
+              "ai",
+              "agent_session"
             ]
           },
           "provider": {
@@ -6486,7 +6487,36 @@
               "openai",
               "google"
             ],
-            "description": "ai: the model family, called through devicebasedauth.org's broker with the job's credential and paid by the owner's provider link"
+            "description": "ai: the model family, called through devicebasedauth.org's broker with the job's credential and paid by the owner's provider link; agent_session: anthropic only"
+          },
+          "agent": {
+            "type": "string",
+            "pattern": "^agent_[A-Za-z0-9]{1,100}$",
+            "description": "agent_session: one of the owner's Claude Managed Agents (the job grant names it as claude-agents/<id>)"
+          },
+          "agent_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "environment_id": {
+            "type": "string",
+            "pattern": "^env_[A-Za-z0-9]{1,100}$"
+          },
+          "outcome_rubric": {
+            "type": "string",
+            "maxLength": 16384,
+            "description": "agent_session: makes the prompt an outcome graded against this rubric"
+          },
+          "budget_cents": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000,
+            "description": "agent_session: the session's spend cap at Anthropic"
+          },
+          "wait": {
+            "type": "boolean",
+            "default": true,
+            "description": "agent_session: wait (within timeout_seconds, 5–60, default 60) for the session to stop and return its final message"
           },
           "model": {
             "type": "string",
@@ -6542,7 +6572,7 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 60,
-            "description": "http: 1–30 (default 10); ai: 1–60 (default 30)"
+            "description": "http: 1–30 (default 10); ai: 1–60 (default 30); agent_session: 5–60 (default 60)"
           },
           "follow_redirects": {
             "type": "boolean"
@@ -6760,7 +6790,8 @@
                 "enum": [
                   "http",
                   "javascript",
-                  "ai"
+                  "ai",
+                  "agent_session"
                 ]
               },
               "text": {

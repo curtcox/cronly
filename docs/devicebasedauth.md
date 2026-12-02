@@ -263,3 +263,25 @@ signed with the job's own credential and a fresh DPoP proof; no vendor key exist
   `output_schema` (a JSON Schema of type object) the vendor's structured-output mode is requested
   and cronly checks the answer too: a run whose output is not JSON or does not match fails, as do
   refusals and answers cut off at `max_tokens`. Broker refusals keep their code in the run's error.
+
+## Claude agent sessions (`agent_session` actions)
+
+An action `{ "type": "agent_session", "provider": "anthropic", "agent": "agent_…", "agent_version"?,
+"environment_id": "env_…", "prompt", "outcome_rubric"?, "budget_cents"? (1–100000), "wait"?
+(default true), "timeout_seconds"? (5–60, default 60), "link"? }` starts a session of one of the
+owner's own Claude Managed Agents through devicebasedauth.org (`POST /api/v1/claude/sessions`),
+paid by their Anthropic link. The job needs `devicebasedauth.org` access with `dba:models:invoke`
+and the agent as resource (`claude-agents/agent_…`).
+
+- The prompt follows the `ai` hygiene (variables, no secrets or input); the run input is a
+  separate data block. With `outcome_rubric`, the prompt becomes a graded outcome
+  (`user.define_outcome`). `budget_cents` sets the session's spend cap at Anthropic.
+- With `wait`, cronly polls the session (within the timeout and the run's six signed requests)
+  and reads its final agent message. The output is JSON `{ session_id, status, stop_reason,
+  message }`. A session left waiting for a tool confirmation, at its budget, or reporting an error
+  fails the run; one still running at the timeout fails it too and keeps running at Anthropic, so
+  use `wait: false` (output: the session id) for long tasks, and no retries if a duplicate session
+  would matter.
+- Each broker call is one DBA `broker_fee` (start, each poll, the events read), counted against
+  the job grant's monthly budget; the session's own cost is billed by Anthropic to the link's
+  organization. OpenAI agent sessions are not available yet.
