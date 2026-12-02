@@ -3,7 +3,7 @@ import { price, passesFloor, PRICES } from './pricing.js';
 import { grossUp, COST_POLICY, worstCaseCost, DBA_MAX_VERIFICATIONS, dbaVerifications } from './cost-policy.js';
 it('keeps every price above the cost floor, including JS extremes', () => {
   for (const op of ['run', 'hook', 'change', 'read']) {
-    for (const action of [{ type: 'http' }, { type: 'javascript', cpu_ms: 10, subrequests: 0 }, { type: 'javascript', cpu_ms: 30000, subrequests: 50 }]) {
+    for (const action of [{ type: 'http' }, { type: 'ai', provider: 'anthropic' }, { type: 'javascript', cpu_ms: 10, subrequests: 0 }, { type: 'javascript', cpu_ms: 30000, subrequests: 50 }]) {
       expect(Number.isSafeInteger(price(op, action))).toBe(true);
       expect(passesFloor(op, action), `${op}: ${JSON.stringify(action)}`).toBe(true);
     }
@@ -17,7 +17,7 @@ it('keeps every price above the cost floor, including JS extremes', () => {
 it('keeps prices above the floor for work started by a devicebasedauth.org credential (S5)', () => {
   // Hooks are public (trigger tokens), so no DBA credential is verified for them.
   for (const op of ['run', 'change', 'read']) {
-    for (const action of [{ type: 'http' }, { type: 'javascript', cpu_ms: 10, subrequests: 0 }, { type: 'javascript', cpu_ms: 30000, subrequests: 50 }]) {
+    for (const action of [{ type: 'http' }, { type: 'ai', provider: 'anthropic' }, { type: 'javascript', cpu_ms: 10, subrequests: 0 }, { type: 'javascript', cpu_ms: 30000, subrequests: 50 }]) {
       expect(passesFloor(op, action, { dba: true }), `${op} via DBA: ${JSON.stringify(action)}`).toBe(true);
     }
   }

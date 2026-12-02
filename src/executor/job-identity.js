@@ -5,7 +5,10 @@ import { assert } from '../utils/errors.js';
 import { validateGrants } from '../vendor/devicebasedauth/grants.js';
 import { generateKeyPair, exportPublicJwk, importJwk, publicJwk, jwkThumbprint, signJws } from '../vendor/devicebasedauth/jose.js';
 
-const NAMESPACES = { 'hashbin.org': 'hashbin', 'cronly.org': 'cronly', 'subetha.us': 'subetha' };
+const NAMESPACES = { 'hashbin.org': 'hashbin', 'cronly.org': 'cronly', 'subetha.us': 'subetha', 'devicebasedauth.org': 'dba' };
+// On devicebasedauth.org a job may only call models through the owner's links (the `ai` action):
+// never manage credentials, keys or the account.
+const DBA_JOB_ACTIONS = ['dba:models:invoke'];
 const KEY_KIND = 'dba-job-key/v1';
 const encryptionName = job => `dba:job:${validateName(job)}:identity`;
 
@@ -18,6 +21,7 @@ export function normalizeJobAccess(value) {
   const wanted = new Set(aud.map(name => NAMESPACES[name]));
   for (const grant of grants) {
     const namespace = grant.actions[0].split(':')[0];
+    assert(namespace !== 'dba' || grant.actions.every(action => DBA_JOB_ACTIONS.includes(action)), 'invalid_job_access', 'A job grant on devicebasedauth.org may only allow dba:models:invoke');
     assert(wanted.delete(namespace) && grant.actions.length <= 16 && grant.actions.every(action => action.startsWith(`${namespace}:`) && !action.includes('*') && !action.endsWith(':session')), 'invalid_job_access', 'Job grants need explicit actions for their audience, without sign-in permissions');
     const budget = grant.limits?.spend_usd_per_month;
     assert(typeof budget === 'number' && budget >= 0 && Number.isSafeInteger(Math.round(budget * 1000000)) && Number(budget.toFixed(6)) === budget, 'invalid_job_access', 'Each site needs a finite monthly budget in whole micro-dollars');

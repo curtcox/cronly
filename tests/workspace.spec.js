@@ -186,3 +186,27 @@ test('links devicebasedauth.org from the account page and escapes credential det
   await expect(section.getByRole('button', { name: 'Unlink devicebasedauth.org' })).toBeVisible();
   expect(await page.evaluate(() => window.pwned)).toBeUndefined();
 });
+
+test('edits a model call (ai) action and keeps its fields on reopening (B4, DBA VX10)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page); await page.getByRole('link', { name: 'Account', exact: true }).click();
+  await page.getByRole('button', { name: 'Review deposit' }).click(); await apply(page);
+  await page.getByRole('link', { name: 'Actions', exact: true }).click();
+  await page.getByLabel('Name', { exact: true }).fill('classify');
+  await page.locator('#action-type').selectOption('ai');
+  await expect(page.locator('#http-fields')).toBeHidden(); await expect(page.locator('#ai-fields')).toBeVisible();
+  await page.locator('select[name=provider]').selectOption('openai');
+  await page.locator('input[name=model]').fill('gpt-5-mini');
+  await page.locator('textarea[name=prompt]').fill('Classify for {{job.name}}');
+  await page.locator('textarea[name=output_schema]').fill('{"type":"object","properties":{"label":{"enum":["ok","alert"]}},"required":["label"]}');
+  await page.getByRole('button', { name: /Review save/ }).click(); await apply(page);
+  await expect(page.locator('.list')).toContainText('classify');
+  await page.locator('.list li').filter({ hasText: 'classify' }).getByRole('button').first().click();
+  await expect(page.locator('#action-type')).toHaveValue('ai');
+  await expect(page.locator('input[name=model]')).toHaveValue('gpt-5-mini');
+  await expect(page.locator('select[name=provider]')).toHaveValue('openai');
+  await expect(page.locator('textarea[name=prompt]')).toHaveValue('Classify for {{job.name}}');
+  await expect(page.locator('input[name=max_tokens]')).toHaveValue('1024');
+  expect(JSON.parse(await page.locator('textarea[name=output_schema]').inputValue())).toMatchObject({ type: 'object', required: ['label'] });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

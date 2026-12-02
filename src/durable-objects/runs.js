@@ -6,7 +6,7 @@ import { PRICES } from '../utils/pricing.js';
 import { assert } from '../utils/errors.js';
 import { reserve } from './ledger.js';
 import { keyBudget } from './definitions.js';
-import { references } from '../executor/templates.js';
+import { references, templateFields } from '../executor/templates.js';
 import { price } from '../utils/pricing.js';
 import { COST_POLICY, dbaVerifications } from '../utils/cost-policy.js';
 import { getHold, listHolds, putHold } from './hold-storage.js';
@@ -49,7 +49,7 @@ export async function prepareRun(tx, args, env = {}) {
     for (const [key, value] of await tx.list({ prefix: 'def:variables:' })) vars[key.slice('def:variables:'.length)] = value;
     for (const [key, value] of await tx.list({ prefix: 'def:secrets:' })) secrets[key.slice('def:secrets:'.length)] = value;
   } else {
-    for (const { type, name } of references([action.url, action.headers, action.body])) {
+    for (const { type, name } of references(templateFields(action))) {
       if (type === 'var') vars[name] = await tx.get(`def:variables:${name}`);
       if (type === 'secret') secrets[name] = await tx.get(`def:secrets:${name}`);
       if (type === 'input') assert(Object.hasOwn(args.input, name), 'missing_input', `Missing webhook input: ${name}`);

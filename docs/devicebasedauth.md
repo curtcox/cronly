@@ -241,3 +241,25 @@ the floor) prepays them on every DBA-attributed scheduled, webhook or retry run.
 during a retry's pre-check no longer causes unpaid redelivery: the retry reserves and its post-hold
 check settles the outage as one paid failure without customer execution. Discovery therefore
 advertises `credential_spend_covers_recurring: true` (DBA B11 J5).
+
+## Model calls (`ai` actions)
+
+An action `{ "type": "ai", "provider": "anthropic" | "openai" | "google", "model", "prompt",
+"system"?, "max_tokens"? (1–8192, default 1024), "output_schema"?, "link"?, "timeout_seconds"?
+(1–60, default 30) }` makes one model call through devicebasedauth.org's model broker
+(`/api/v1/claude/messages`, `/openai/responses` or `/gemini/generate`). The job needs access to
+`devicebasedauth.org` with the single action `dba:models:invoke`, its resources naming the models
+(`claude/claude-haiku-*`, `openai/gpt-5-mini`, `gemini/*`), and a monthly budget. The call is
+signed with the job's own credential and a fresh DPoP proof; no vendor key exists in cronly.
+
+- **Who pays.** The vendor bills the owner's provider link (Anthropic, OpenAI, Google Vertex or
+  Azure Foundry on devicebasedauth.org). DBA charges its `broker_fee` to the owner's DBA balance and
+  counts it against the job grant's monthly budget (`credential_budget_reached`, 402) and the
+  link's own cap. Cronly charges the normal run price plus the 20 µ$ job-proof surcharge.
+- **Hygiene.** Prompts may use `{{var.*}}` and run built-ins, never secrets or trigger input. The
+  run's input goes to the model as a separate block labelled as data, not instructions. Tools are
+  off (the broker refuses them).
+- **Output.** The run's output is the model's text, typed `ai` in run results. With
+  `output_schema` (a JSON Schema of type object) the vendor's structured-output mode is requested
+  and cronly checks the answer too: a run whose output is not JSON or does not match fails, as do
+  refusals and answers cut off at `max_tokens`. Broker refusals keep their code in the run's error.

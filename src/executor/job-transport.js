@@ -5,6 +5,7 @@ const SITES = ['hashbin.org', 'cronly.org', 'subetha.us'];
 export function jobTransportUrl(env, value) {
   const url = new URL(value);
   if (env.ENVIRONMENT !== 'local' || !env.LOCAL_JOINED_ORIGINS) return url.href;
+  if (url.hostname === 'devicebasedauth.org' && url.protocol === 'https:' && !url.port && !url.username && !url.password) return localIssuer(env, url);
   assert(url.protocol === 'https:' && !url.port && ['hashbin.org', 'subetha.us'].includes(url.hostname) && !url.username && !url.password, 'invalid_job_destination', 'Local job transport requires a canonical sibling audience', 403);
   let mapping;
   try { mapping = JSON.parse(env.LOCAL_JOINED_ORIGINS); } catch { /* Refuse below. */ }
@@ -18,6 +19,14 @@ export function jobTransportUrl(env, value) {
   });
   if (new Set(origins).size !== SITES.length) invalid();
   return `${origins[SITES.indexOf(url.hostname)]}${url.pathname}${url.search}`;
+}
+
+/** Local DBA is the configured issuer (DBA_ISSUER), when it is a loopback origin. */
+function localIssuer(env, url) {
+  let issuer;
+  try { issuer = new URL(env.DBA_ISSUER); } catch { /* Refused below. */ }
+  assert(issuer && issuer.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(issuer.hostname) && !issuer.username && !issuer.password && issuer.pathname === '/', 'invalid_local_transport', 'Local devicebasedauth.org transport needs a loopback DBA_ISSUER', 503);
+  return `${issuer.origin}${url.pathname}${url.search}`;
 }
 
 /** Convert only this audience's exact local absolute redirects back to canonical destinations. */

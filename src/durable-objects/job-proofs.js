@@ -11,7 +11,7 @@ import { jobTransportUrl } from '../executor/job-transport.js';
 /** A claimed, funded HTTP run may sign at most six exact-audience requests with its frozen key. */
 export async function jobRunProof(tx, args, env, { name, row, profile, job }) {
   const hold = await getHold(tx, args.id);
-  assert(hold?.claimed && hold.job === name && hold.expires_at > Date.now() && hold.execution?.action?.type === 'http', 'invalid_capability', 'Run is not active', 403);
+  assert(hold?.claimed && hold.job === name && hold.expires_at > Date.now() && ['http', 'ai'].includes(hold.execution?.action?.type), 'invalid_capability', 'Run is not active', 403);
   const audience = jobAudience(hold.execution.action);
   assert(audience && job?.enabled && row?.phase === 'active' && !row.upstream_revoked && row.meta.exp * 1000 > Date.now() && row.meta.aud.includes(audience) && row.identity.jkt === hold.execution.broker_jkt, 'job_access_unavailable', 'Job access expired, changed or needs reapproval', 409);
   const link = await tx.get('dba-link');

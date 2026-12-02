@@ -6476,8 +6476,44 @@
           "type": {
             "enum": [
               "http",
-              "javascript"
+              "javascript",
+              "ai"
             ]
+          },
+          "provider": {
+            "enum": [
+              "anthropic",
+              "openai",
+              "google"
+            ],
+            "description": "ai: the model family, called through devicebasedauth.org's broker with the job's credential and paid by the owner's provider link"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 32768,
+            "description": "ai: may use {{var.*}} and run built-ins, never secrets or input; the run input is sent separately as data"
+          },
+          "system": {
+            "type": "string",
+            "maxLength": 8192
+          },
+          "max_tokens": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8192,
+            "default": 1024
+          },
+          "output_schema": {
+            "type": "object",
+            "description": "ai: JSON Schema (type object) the output must match; the run fails otherwise"
+          },
+          "link": {
+            "type": "string",
+            "pattern": "^lnk_[0-9A-Z]{16}$"
           },
           "url": {
             "type": "string"
@@ -6505,7 +6541,8 @@
           "timeout_seconds": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 30
+            "maximum": 60,
+            "description": "http: 1–30 (default 10); ai: 1–60 (default 30)"
           },
           "follow_redirects": {
             "type": "boolean"
@@ -6570,22 +6607,23 @@
               "aud": {
                 "type": "array",
                 "minItems": 1,
-                "maxItems": 2,
+                "maxItems": 3,
                 "uniqueItems": true,
                 "items": {
                   "enum": [
                     "hashbin.org",
-                    "subetha.us"
+                    "subetha.us",
+                    "devicebasedauth.org"
                   ]
                 }
               },
               "grants": {
                 "type": "array",
                 "minItems": 1,
-                "maxItems": 2,
+                "maxItems": 3,
                 "items": {
                   "type": "object",
-                  "description": "One grant per audience, explicit actions and finite limits.spend_usd_per_month; approval may only narrow it."
+                  "description": "One grant per audience, explicit actions and finite limits.spend_usd_per_month; approval may only narrow it. On devicebasedauth.org only dba:models:invoke, with models as resources (claude/claude-haiku-*), for ai actions."
                 }
               },
               "lifetime_seconds": {
@@ -6721,7 +6759,8 @@
               "type": {
                 "enum": [
                   "http",
-                  "javascript"
+                  "javascript",
+                  "ai"
                 ]
               },
               "text": {

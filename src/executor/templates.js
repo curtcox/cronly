@@ -9,10 +9,14 @@ export function references(value) {
   assert(!text.replace(TOKEN, '').includes('{{'), 'invalid_template', 'Invalid template syntax');
   return refs;
 }
+/** The fields of an action that may hold templates. */
+export function templateFields(action) {
+  return action.type === 'ai' ? [action.prompt, action.system || ''] : [action.url, action.headers, action.body];
+}
 /** Fail at save time for unknown variables, secrets or built-ins. */
 export function validateTemplates(action, config) {
   validateJobTemplate(action);
-  for (const { type, name } of references([action.url, action.headers, action.body])) {
+  for (const { type, name } of references(templateFields(action))) {
     assert(type === 'input' || (type === 'var' && Object.hasOwn(config.variables, name)) || (type === 'secret' && Object.hasOwn(config.secrets, name)) || (Object.hasOwn(BUILTINS, type) && BUILTINS[type].includes(name)), 'unknown_template', `Unknown template: ${type}.${name}`);
   }
 }

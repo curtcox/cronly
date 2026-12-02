@@ -29,6 +29,8 @@ export async function consume(message, env, ctx) {
       const context = { var: execution.vars, secret: secrets, input: execution.input, run: { id, scheduled_at: execution.scheduled_at, trigger: execution.trigger }, job: { name }, account: { id: account } };
       if (execution.action.type === 'javascript') {
         const { executeJavaScript } = await import('./javascript.js'); result = await executeJavaScript(execution, context, env, ctx, secrets);
+      } else if (execution.action.type === 'ai') {
+        const { executeAi } = await import('./ai.js'); result = await executeAi(execution, context, env, secrets);
       } else result = await executeHttp(execution, context, env, secrets);
     }
   } catch { result = { status: 'failure', error: 'Action failed or exceeded its limits' }; }

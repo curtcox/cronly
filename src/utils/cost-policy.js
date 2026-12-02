@@ -60,6 +60,9 @@ function operationCost(op, action) {
   // Six fresh signatures: hold counters, local/global link and watch reads, crypto CPU,
   // bounded DO turns and counter storage. This is added before reserving the HTTP run.
   if (op === 'dba_job_proof') return 6 * c.rowWritten + 18 * c.doRequest + 100 * c.workerCpuMs + 150 * c.rowRead + c.storageKBMonth + 0.5 * c.doSecond;
+  // An ai action is an HTTP run to DBA's broker: a request of at most ~100 KB and an answer of at
+  // most 256 KiB parsed once (~2 ms, within the run's 20 ms); the model and DBA's broker fee are paid
+  // by the owner's link and DBA balance, not by cronly.
   if (op === 'run' || op === 'hook') return base + (jobAudience(action) ? operationCost('dba_job_proof', {}) : 0) + (op === 'hook' ? 2 : 0) + (action.type === 'javascript' ? c.dynamicWorkerDay + c.workerRequest + action.cpu_ms * c.workerCpuMs + action.subrequests * 2.3 : 0);
   // A DBA link charges a change before cronly pays DBA for the OIDC sign-in; an online decision
   // is a durable hold settled after DBA answers (change-sized bookkeeping plus DBA's price).
