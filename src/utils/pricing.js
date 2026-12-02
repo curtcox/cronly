@@ -8,6 +8,7 @@ export const PRICES = Object.freeze({ run: 79, hook: 5, change: 100, read: 21, r
  * carry `dbaRequest` per verification. Other operations' margins already cover that.
  */
 export function price(op, action = {}, { dba = false, unattended = false } = {}) {
+  if (op === 'one_shot') return PRICES.change;
   return operationPrice(op, action) + (['read', 'run', 'hook', 'dba_job'].includes(op) ? dbaVerifications(dba) * PRICES.dbaRequest : 0) +
     (unattended && dbaVerifications(dba) && ['run', 'hook'].includes(op) ? PRICES.dbaUnattendedCheck : 0);
 }

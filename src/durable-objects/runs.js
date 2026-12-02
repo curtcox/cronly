@@ -12,6 +12,8 @@ import { COST_POLICY, dbaVerifications } from '../utils/cost-policy.js';
 import { getHold, listHolds, putHold } from './hold-storage.js';
 import { runActivity, lastRun } from './run-activity.js';
 import { validateRunInput } from '../services/run-input.js';
+import { canonicalJson } from '../utils/records.js';
+import { digest } from '../auth/crypto.js';
 
 // Recovery must use the original reservation, even if a response or JobDO write
 // was lost. Return only orchestration data, never the frozen credentials/code.
@@ -32,6 +34,8 @@ export async function prepareRun(tx, args, env = {}) {
   assert(job, 'not_found', 'Job not found', 404); assert(job.enabled, 'job_disabled', 'Job is disabled', 409);
   if (!args.test_action && (args.trigger !== 'manual' || args.retry)) requireJobAuthority(job);
   const action = await tx.get(`def:actions:${job.action}`); assert(action, 'unknown_action', 'Action missing', 409);
+  const definitionHash = args.expected_definition || args.freeze_definition ? await digest(canonicalJson({ job, action })) : null;
+  if (args.expected_definition) assert(definitionHash === args.expected_definition, 'definition_changed', 'Job or action changed after this one-shot was scheduled', 409);
   if (action.type === 'javascript' && env.ENVIRONMENT === 'production') assert(env.JS_LIVE_ACCEPTED === 'true' || (await tx.get('profile')).id === env.JS_ACCEPTANCE_ACCOUNT, 'sandbox_acceptance_required', 'JavaScript requires live sandbox acceptance', 503);
   const audience = jobAudience(action);
   let broker;
@@ -62,7 +66,8 @@ export async function prepareRun(tx, args, env = {}) {
   const dba = foreground ? args.dba : isDbaKeyId(keyId);
   // Unattended creator checks wait inside JobDO (bounded status fetches); foreground ones in the Worker.
   const amount = price(args.trigger === 'webhook' ? 'hook' : 'run', action, { dba, unattended: !foreground });
-  if (args.dry_run) return { quote_microdollars: amount, cost_microdollars: 0 };
+  if (args.max_price !== undefined) assert(Number.isSafeInteger(args.max_price) && amount <= args.max_price, 'price_changed', 'Execution exceeds the approved one-shot price limit', 409);
+  if (args.dry_run) return { quote_microdollars: amount, cost_microdollars: 0, ...(args.freeze_definition ? { definition_hash: definitionHash } : {}) };
   // This permanent index routes retained test logs, including after action
   // deletion. Activity already tracks recency in the reservation's balance row.
   if (args.test_action && !await tx.get(`job-index:${args.name}`)) await tx.put(`job-index:${args.name}`, { name: args.name, account: args.account, updated_at: now });

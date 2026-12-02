@@ -4269,6 +4269,399 @@
         }
       }
     },
+    "/api/jobs/{name}/once": {
+      "post": {
+        "operationId": "post__api_jobs__name_once",
+        "summary": "one-shots",
+        "x-access": "run",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OneShot"
+              }
+            }
+          }
+        },
+        "description": "Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid changes (100 microdollars each); execution is separately reserved at dispatch, capped at the creation quote. POST requires Idempotency-Key; dry_run quotes without writing. At most 100 retained rows per job; 30-day horizon and 30-day terminal retention. Job/action edits refuse dispatch. Cancellation after its durable dispatch claim returns 409 because the run may execute. No inherited action retries. GET returns metadata only. A completion callback is never authority to bypass a DBA minimum wait."
+      },
+      "get": {
+        "operationId": "get__api_jobs__name_once",
+        "summary": "one-shots",
+        "x-access": "read",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "description": "Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid changes (100 microdollars each); execution is separately reserved at dispatch, capped at the creation quote. POST requires Idempotency-Key; dry_run quotes without writing. At most 100 retained rows per job; 30-day horizon and 30-day terminal retention. Job/action edits refuse dispatch. Cancellation after its durable dispatch claim returns 409 because the run may execute. No inherited action retries. GET returns metadata only. A completion callback is never authority to bypass a DBA minimum wait."
+      }
+    },
+    "/api/jobs/{name}/once/{id}": {
+      "get": {
+        "operationId": "get__api_jobs__name_once__id",
+        "summary": "one-shots",
+        "x-access": "read",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "description": "Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid changes (100 microdollars each); execution is separately reserved at dispatch, capped at the creation quote. POST requires Idempotency-Key; dry_run quotes without writing. At most 100 retained rows per job; 30-day horizon and 30-day terminal retention. Job/action edits refuse dispatch. Cancellation after its durable dispatch claim returns 409 because the run may execute. No inherited action retries. GET returns metadata only. A completion callback is never authority to bypass a DBA minimum wait."
+      },
+      "delete": {
+        "operationId": "delete__api_jobs__name_once__id",
+        "summary": "one-shots",
+        "x-access": "run",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "description": "Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid changes (100 microdollars each); execution is separately reserved at dispatch, capped at the creation quote. POST requires Idempotency-Key; dry_run quotes without writing. At most 100 retained rows per job; 30-day horizon and 30-day terminal retention. Job/action edits refuse dispatch. Cancellation after its durable dispatch claim returns 409 because the run may execute. No inherited action retries. GET returns metadata only. A completion callback is never authority to bypass a DBA minimum wait."
+      }
+    },
     "/api/secrets/{name}/rotate": {
       "post": {
         "operationId": "post__api_secrets__name_rotate",
@@ -6353,6 +6746,38 @@
       }
     },
     "schemas": {
+      "OneShot": {
+        "type": "object",
+        "required": [
+          "at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Explicit UTC instant ending in Z, future and within 30 days."
+          },
+          "input": {
+            "type": "object",
+            "maxProperties": 32,
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "description": "At most 8 KiB total encoded JSON; not returned by metadata reads."
+          },
+          "definition_hash": {
+            "type": "string",
+            "description": "Required when applying: copy definition_hash from the reviewed dry-run quote."
+          },
+          "execution_limit_microdollars": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Required when applying: explicit ceiling from the reviewed execution_quote_microdollars. An increased price or changed definition is refused before charging."
+          }
+        }
+      },
       "Error": {
         "type": "object",
         "required": [
@@ -6729,7 +7154,8 @@
             "enum": [
               "manual",
               "schedule",
-              "webhook"
+              "webhook",
+              "once"
             ]
           },
           "created_at": {

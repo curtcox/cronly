@@ -157,7 +157,8 @@ export class AccountDO {
         if (!args.dry_run) await tx.put(`proposal:${args.id}`, { applied: response }); return response;
       }
       case 'bill-change': {
-        const amount = price('change'); if (args.dry_run) return { quote_microdollars: amount, cost_microdollars: 0 };
+        assert(args.operation === undefined || args.operation === 'one_shot', 'invalid_operation', 'Unknown change operation');
+        const amount = price(args.operation || 'change'); if (args.dry_run) return { quote_microdollars: amount, cost_microdollars: 0 };
         const prior = await tx.get(`receipt:${args.id}`);
         if (prior) {
           assert(!prior.request_hash || prior.request_hash === args.request_hash, 'idempotency_conflict', 'Idempotency key reused', 409);
@@ -167,7 +168,7 @@ export class AccountDO {
         // JobDO can then recover a failed write, but cannot apply different
         // settings using the already-paid identity. Reuse the billing receipt.
         const response = { cost_microdollars: amount, balance_microdollars: (await funds(tx)).balance_microdollars - amount };
-        const receipt = await charge(tx, { id: args.id, amount, kind: 'change', request_hash: args.request_hash, change_response: response, ...await keyBudget(tx, args.key_id) });
+        const receipt = await charge(tx, { id: args.id, amount, kind: args.operation || 'change', ...(args.operation === 'one_shot' ? { dba: args.dba } : {}), request_hash: args.request_hash, change_response: response, ...await keyBudget(tx, args.key_id) });
         if (!receipt.duplicate) { await tx.put(`audit:${Date.now()}:${args.id}`, { id: args.id, kind: 'trigger', created_at: Date.now() }); }
         return receipt.change_response || { cost_microdollars: receipt.charged };
       }

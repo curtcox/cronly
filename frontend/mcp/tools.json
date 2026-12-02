@@ -5,6 +5,180 @@
   "resource_metadata_url": "https://cronly.org/.well-known/oauth-protected-resource/mcp",
   "tools": [
     {
+      "name": "list_one_shots",
+      "title": "List one-shots",
+      "description": "Read retained one-shot metadata for a job; inputs are not returned.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "read"
+          ]
+        }
+      ],
+      "third_party_content": []
+    },
+    {
+      "name": "quote_one_shot",
+      "title": "Quote one-shot",
+      "description": "Validate a future UTC timestamp and input, and quote scheduling plus separate execution without applying.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "at"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "run"
+          ]
+        }
+      ],
+      "third_party_content": []
+    },
+    {
+      "name": "schedule_one_shot",
+      "title": "Schedule one-shot",
+      "description": "Schedule once using explicit scheduling/execution quotes and an idempotency key. Execution is separately prepaid when due; cancellation can be too late.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "quote_microdollars": {
+            "type": "integer"
+          },
+          "execution_limit_microdollars": {
+            "type": "integer"
+          },
+          "definition_hash": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "name",
+          "at",
+          "quote_microdollars",
+          "execution_limit_microdollars",
+          "definition_hash",
+          "idempotency_key"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "run"
+          ]
+        }
+      ],
+      "third_party_content": []
+    },
+    {
+      "name": "cancel_one_shot",
+      "title": "Cancel one-shot",
+      "description": "Cancel a one-shot after checking its quoted cancellation price. Returns a refusal once dispatch has started.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "quote_microdollars": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "id",
+          "quote_microdollars"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false
+      },
+      "securitySchemes": [
+        {
+          "type": "oauth2",
+          "scopes": [
+            "run"
+          ]
+        }
+      ],
+      "third_party_content": []
+    },
+    {
       "name": "list_jobs",
       "title": "List jobs",
       "description": "Read jobs and account configuration.",

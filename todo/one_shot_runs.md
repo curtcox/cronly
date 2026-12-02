@@ -1,6 +1,7 @@
 # P2PMFA: durable, one-shot, cancellable runs
 
-Owner accepted on 2026-12-02 (P2PMFA D9). Cronly B5. **Not implemented.** Existing cron,
+Owner accepted on 2026-12-02 (P2PMFA D9). Cronly B5. **Runtime API in progress on
+`codex/p2pmfa-one-shots`; not deployed.** Existing cron,
 manual and webhook triggers do not supply a durable once-at-T contract.
 
 ## Contract to design and build
@@ -32,3 +33,14 @@ queue redelivery; boundary timestamps; job edits/deletion; credential revocation
 retention; account isolation; and signed event replay. Run a real local Worker/Queue/alarm test
 with P2PMFA's slow-down workflow. Public launch remains subject to Cronly's own release gates.
 Recurring drills can keep using cron; do not emulate once-at-T with a recurring cron expression.
+
+## Implementation checkpoint (2026-12-02)
+
+Bounded JobDO once rows, UTC alarms, cancellation/claim serialization, immutable definition
+binding, execution price ceilings, prepaid creation/cancellation and existing run-hold recovery
+are built. Metadata APIs, OpenAPI and regression tests cover replay, cancellation, restart,
+changed/disabled/deleted jobs, expired/capped credentials and lost replies. UI/MCP quote/apply
+flows and real local Worker/Queue/alarm acceptance are built and tested. Remaining:
+P2PMFA integration, merge and deployment approval. Full regression: 1,323 unit/integration
+and 51 browser tests pass, including the real Worker/Queue/alarm and cancelled-run checks. See
+[`../docs/one-shot-runs.md`](../docs/one-shot-runs.md) for the contract and limits.
