@@ -28,7 +28,7 @@ function output(run) {
   const excerpt = run.response_excerpt;
   // Runs before S5 did not record truncation; a full-length excerpt probably was.
   const cut = run.response_truncated ?? excerpt.length >= RESULT_TEXT_MAX;
-  return { type: ['ai', 'agent_session'].includes(run.output_type) ? run.output_type : 'http', text: excerpt.slice(0, RESULT_TEXT_MAX), content_type: contentType(run), truncated: cut === true || run.truncated === true || excerpt.length > RESULT_TEXT_MAX };
+  return { type: ['ai', 'agent_session', 'provider'].includes(run.output_type) ? run.output_type : 'http', text: excerpt.slice(0, RESULT_TEXT_MAX), content_type: contentType(run), truncated: cut === true || run.truncated === true || excerpt.length > RESULT_TEXT_MAX };
 }
 
 /**

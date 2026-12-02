@@ -5,7 +5,8 @@ import { assert } from '../utils/errors.js';
 import { validateGrants } from '../vendor/devicebasedauth/grants.js';
 import { generateKeyPair, exportPublicJwk, importJwk, publicJwk, jwkThumbprint, signJws } from '../vendor/devicebasedauth/jose.js';
 
-const NAMESPACES = { 'hashbin.org': 'hashbin', 'cronly.org': 'cronly', 'subetha.us': 'subetha', 'devicebasedauth.org': 'dba' };
+// Vendor audiences (DBA B17 VX11) are reached only through DBA's grant-enforcing proxy.
+const NAMESPACES = { 'hashbin.org': 'hashbin', 'cronly.org': 'cronly', 'subetha.us': 'subetha', 'devicebasedauth.org': 'dba', 'github.com': 'github', 'graph.microsoft.com': 'ms', 'googleapis.com': 'google' };
 // On devicebasedauth.org a job may only call models through the owner's links (the `ai` action):
 // never manage credentials, keys or the account.
 const DBA_JOB_ACTIONS = ['dba:models:invoke'];
@@ -16,7 +17,7 @@ const encryptionName = job => `dba:job:${validateName(job)}:identity`;
 export function normalizeJobAccess(value) {
   assert(value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => ['aud', 'grants', 'lifetime_seconds'].includes(key)), 'invalid_job_access', 'Expected aud, grants and optional lifetime_seconds');
   const { aud, grants } = value;
-  assert(Array.isArray(aud) && aud.length > 0 && aud.length <= 3 && new Set(aud).size === aud.length && aud.every(name => Object.hasOwn(NAMESPACES, name)), 'invalid_job_access', 'Choose distinct first-party sibling audiences');
+  assert(Array.isArray(aud) && aud.length > 0 && aud.length <= 4 && new Set(aud).size === aud.length && aud.every(name => Object.hasOwn(NAMESPACES, name)), 'invalid_job_access', 'Choose up to four distinct first-party or vendor audiences');
   assert(validateGrants(grants).length === 0 && grants.length === aud.length, 'invalid_job_access', 'Use one valid grant per audience');
   const wanted = new Set(aud.map(name => NAMESPACES[name]));
   for (const grant of grants) {

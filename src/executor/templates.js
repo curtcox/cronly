@@ -1,5 +1,5 @@
 import { assert } from '../utils/errors.js';
-import { JOB_DBA_TOKEN, validateJobTemplate } from '../utils/job-templates.js';
+import { JOB_DBA_TOKEN, validateJobTemplate, isProviderAction } from '../utils/job-templates.js';
 const TOKEN = /\{\{\s*([a-z]+)\.([a-zA-Z0-9_-]+)\s*\}\}/g;
 const BUILTINS = { run: ['id', 'scheduled_at', 'trigger'], job: ['name'], account: ['id'] };
 /** Extract substitutions and reject malformed template syntax. */
@@ -13,6 +13,7 @@ export function references(value) {
 export function templateFields(action) {
   if (action.type === 'ai') return [action.prompt, action.system || ''];
   if (action.type === 'agent_session') return action.mode === 'result' ? [] : [action.prompt, action.outcome_rubric || ''];
+  if (isProviderAction(action)) return action.operation === 'request' ? [action.path, action.body ?? ''] : [action.params];
   return [action.url, action.headers, action.body];
 }
 /** Fail at save time for unknown variables, secrets or built-ins. */

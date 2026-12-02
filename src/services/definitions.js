@@ -2,6 +2,7 @@ import { isDbaKeyId } from '../durable-objects/dba-account.js';
 import { assert } from '../utils/errors.js';
 import { validateTemplates, references } from '../executor/templates.js';
 import { normalizeAiAction } from './ai-action.js';
+import { normalizeProviderAction, PROVIDER_ACTION_TYPES } from './provider-action.js';
 import { normalizeAgentSessionAction } from './agent-session-action.js';
 import { validateDestination } from '../executor/destinations.js';
 import { cron } from './cron.js';
@@ -27,7 +28,8 @@ export function normalize(kind, value) {
     }
     if (value.type === 'ai') return normalizeAiAction(value);
     if (value.type === 'agent_session') return normalizeAgentSessionAction(value);
-    assert(value.type === undefined || value.type === 'http', 'invalid_type', 'Expected http, javascript, ai or agent_session action');
+    if (PROVIDER_ACTION_TYPES.includes(value.type)) return normalizeProviderAction(value);
+    assert(value.type === undefined || value.type === 'http', 'invalid_type', 'Expected http, javascript, ai, agent_session, github, microsoft or google action');
     const method = value.method || 'GET'; const timeout = value.timeout_seconds ?? 10;
     assert(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'].includes(method), 'invalid_method', 'Invalid HTTP method');
     assert(Number.isInteger(timeout) && timeout >= 1 && timeout <= 30, 'invalid_timeout', 'Timeout must be 1–30 seconds');
@@ -60,7 +62,7 @@ export function validateConfig(config, profile, now = Date.now()) {
   for (const action of Object.values(config.actions)) {
     if (action.type === 'javascript') continue;
     validateTemplates(action, config);
-    if (action.type === 'ai' || action.type === 'agent_session') continue;
+    if (action.type === 'ai' || action.type === 'agent_session' || PROVIDER_ACTION_TYPES.includes(action.type)) continue;
     const url = action.url.replace(/\{\{\s*var\.([a-zA-Z0-9_-]+)\s*\}\}/g, (_, name) => config.variables[name]);
     validateDestination(url.replace(/\{\{[^}]+\}\}/g, 'preview'));
   }

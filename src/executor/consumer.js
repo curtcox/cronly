@@ -31,6 +31,8 @@ export async function consume(message, env, ctx) {
         const { executeJavaScript } = await import('./javascript.js'); result = await executeJavaScript(execution, context, env, ctx, secrets);
       } else if (execution.action.type === 'agent_session') {
         const { executeAgentSession } = await import('./agent-session.js'); result = await executeAgentSession(execution, context, env, secrets);
+      } else if (['github', 'microsoft', 'google'].includes(execution.action.type)) {
+        const { executeProvider } = await import('./provider.js'); result = await executeProvider(execution, context, env, secrets);
       } else if (execution.action.type === 'ai') {
         const { executeAi } = await import('./ai.js'); result = await executeAi(execution, context, env, secrets);
       } else result = await executeHttp(execution, context, env, secrets);

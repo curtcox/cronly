@@ -6478,8 +6478,24 @@
               "http",
               "javascript",
               "ai",
-              "agent_session"
+              "agent_session",
+              "github",
+              "microsoft",
+              "google"
             ]
+          },
+          "operation": {
+            "type": "string",
+            "description": "github/microsoft/google: an operation from the vendor table (e.g. create_issue, send_mail, append_sheet_row) or request (method, path, body); runs through devicebasedauth.org's proxy with the job's credential (audience github.com, graph.microsoft.com or googleapis.com)"
+          },
+          "params": {
+            "type": "object",
+            "description": "github/microsoft/google: the operation's parameters; may use {{var.*}}, run built-ins and {{input.*}}, never secrets"
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "github/microsoft/google request: the vendor API path under the proxy"
           },
           "provider": {
             "enum": [
@@ -6799,7 +6815,8 @@
                   "http",
                   "javascript",
                   "ai",
-                  "agent_session"
+                  "agent_session",
+                  "provider"
                 ]
               },
               "text": {
