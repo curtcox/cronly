@@ -215,6 +215,18 @@ export class AccountDO {
         await tx.put(`audit:${Date.now()}:${args.id}`, { kind: 'create_key', id: args.id, created_at: Date.now() });
         return response;
       }
+      // An API key GitHub's secret scanning found in public (DBA GH8, src/api/dba-leaked-keys.js):
+      // revoked without the change price, audited, and a consented credential.revoked event.
+      case 'leaked-key': {
+        const key = await tx.get(`key:${args.id}`);
+        if (!key || key.hash !== args.hash) return { label: 'false_positive', revoked: false };
+        if (key.revoked) return { label: 'true_positive', revoked: false };
+        const url = typeof args.url === 'string' && args.url.startsWith('https://github.com/') ? args.url.slice(0, 300) : undefined;
+        await tx.put(`key:${args.id}`, { ...key, revoked: true, revoked_reason: 'leaked', ...(url ? { leaked_url: url } : {}) });
+        await tx.put(`audit:${Date.now()}:leaked:${args.id}`, { kind: 'leaked_key', id: args.id, ...(url ? { url } : {}), created_at: Date.now() });
+        await queueAccountEvent(tx, this.env, { type: 'credential.revoked', id: `leaked:${args.id}`, alarmBy, data: { key_id: args.id, reason: 'leaked', ...(url ? { url } : {}) } });
+        return { label: 'true_positive', revoked: true };
+      }
       case 'revoke-key': {
         const receiptKey = `key-revoke:${args.request_id || args.id}`;
         const prior = !args.dry_run && await tx.get(receiptKey);

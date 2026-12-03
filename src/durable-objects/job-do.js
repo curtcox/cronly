@@ -32,6 +32,13 @@ export class JobDO {
         await this.publish(settings); await this.arm(); return settings;
       }
       case 'triggers': return { items: [...(await this.storage.list({ prefix: 'trigger:' })).values()].map(({ id, rate, revoked, verify }) => ({ id, rate_per_minute: rate, revoked, ...(verify ? { verify } : {}) })) };
+      // A trigger token GitHub's secret scanning found in public (DBA GH8, src/api/dba-leaked-keys.js): revoked, free.
+      case 'leaked-trigger': {
+        const trigger = await this.storage.get(`trigger:${args.id}`);
+        if (!trigger) return { label: 'false_positive', revoked: false };
+        if (!trigger.revoked) await this.storage.put(`trigger:${args.id}`, { ...trigger, revoked: true, revoked_reason: 'leaked' });
+        return { label: 'true_positive', revoked: !trigger.revoked };
+      }
       case 'change-trigger': {
         const settings = await this.storage.get('settings'); assert(settings?.job, 'not_found', 'Job not found', 404);
         const prior = await this.storage.get(`trigger:${args.id}`);

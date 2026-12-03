@@ -39,6 +39,8 @@ export async function fakeDbaIssuer() {
 
   return {
     issuer, calls, catalog, online, dns,
+    /** The issuer's signing key (for envelopes such as leaked-key notices). */
+    signer,
     /** Sign a webhook event (spec/events.md at DBA) as the issuer. */
     signEvent(payload) {
       return signJws({ typ: 'dba-event+jwt', kid: signer.kid }, { iss: issuer, aud: 'cronly.org', iat: Math.floor(Date.now() / 1000), jti: `evt_${crypto.randomUUID()}`, ...payload }, signer.key);

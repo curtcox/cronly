@@ -21,6 +21,7 @@ import { checkout, checkoutStatus, stripeWebhook } from './api/payments.js';
 import { dbaLink } from './api/dba.js';
 import { accountLifecycle } from './api/account-lifecycle.js';
 import { dbaEvent } from './api/dba-events.js';
+import { dbaLeakedKeys } from './api/dba-leaked-keys.js';
 import { authorizeDba, quoteView } from './auth/dba-online.js';
 import { visibleJobs } from './auth/job-patterns.js';
 import { dbaIssuer } from './auth/dba.js';
@@ -95,6 +96,8 @@ export const API_ROUTES = [
   { method: 'DELETE', path: '/api/dba/link', access: ACCOUNT_SESSION, handler: 'dba-link-delete' },
   // devicebasedauth.org's revocation webhook: public, but only an issuer-signed event applies.
   { method: 'POST', path: '/api/dba/events', access: PUBLIC, handler: 'dba-events' },
+  // DBA GH8: cronly keys GitHub's secret scanning found in public; only an issuer-signed notice applies.
+  { method: 'POST', path: '/api/dba/leaked-keys', access: PUBLIC, handler: 'dba-leaked-keys' },
   { method: 'POST', path: '/api/cron/explain', access: PUBLIC, handler: 'cron-explain' },
   ...['variables', 'secrets', 'actions', 'jobs'].flatMap(kind => ['GET', 'PUT', 'DELETE'].map(method => ({ method, path: `/api/${kind}/:name`, access: method === 'GET' ? 'read' : kind === 'secrets' ? 'secrets:write' : 'change', handler: 'definitions', kind })))
 ];
@@ -203,6 +206,7 @@ const worker = {
       if (route.handler === 'oauth-resource') return protectedResourceMetadata(env);
       if (route.handler === 'site-event-jwks') return siteEventJwksResponse(env);
       if (route.handler === 'dba-events') { await dbaEvent(request, env); return new Response(null, { status: 204 }); }
+      if (route.handler === 'dba-leaked-keys') return await dbaLeakedKeys(request, env);
       auth = route.access === PUBLIC ? null : await authenticate(request, env);
       // Resource-scoped grants (job:<name>) and grants only devicebasedauth.org can decide (billed) come next.
       if (auth?.dba && !canAccess(auth, route.access)) cost += await authorizeDba(request, env, auth, route);
