@@ -23,3 +23,6 @@ it('publishes a tool catalog with every hint explicit, matching frontend/mcp/too
   const listed = await (await mcp(new Request('https://cronly.org/mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) }), { APP_ORIGIN: 'https://cronly.org' }, { session: false }, async () => null)).json();
   expect(listed.result.tools.find(t => t.name === 'run_job').annotations).toMatchObject({ title: 'Run job', readOnlyHint: false, openWorldHint: true });
 });
+it('marks only the tools that answer the J8 dry run in the catalog', () => {
+  expect(toolCatalog().tools.filter(t => t.dry_run).map(t => t.name).sort()).toEqual(['prose_to_cron', 'run_job']);
+});

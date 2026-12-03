@@ -77,3 +77,14 @@ it('quotes paid reads without returning content, balance or charging, including 
   const runs = await api('/api/runs?dry_run=1', { auth: reader }); expect(runs.data.price_microdollars).toBe(price('read')); expect(runs.data).not.toHaveProperty('items');
   const session = await api('/api/config?dry_run=1'); expect(session.data.price_microdollars).toBe(0); expect(session.data).not.toHaveProperty('config');
 });
+it('answers the J8 dry run over MCP with the ?dry_run=1 quote and runs nothing (DBA B17 VX8)', async () => {
+  const auth = await key(['prose']); const before = await account('account');
+  const call = async (name, args) => (await (await worker.fetch(new Request('http://localhost:8788/mcp', { method: 'POST', headers: { Authorization: auth }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args, _meta: { 'org.devicebasedauth/dry_run': true } } }) }), env)).json()).result;
+  const quoted = await call('prose_to_cron', { text: 'Weekdays at nine' });
+  expect(quoted.isError).toBe(false);
+  expect(quoted.structuredContent).toEqual({ dry_run: true, operation: expect.any(String), price_microdollars: expect.any(Number), balance_microdollars: expect.any(Number), sufficient: expect.any(Boolean) });
+  expect(quoted.structuredContent.price_microdollars).toBeGreaterThan(0);
+  expect((await account('account')).balance_microdollars).toBe(before.balance_microdollars);
+  const refused = await call('explain_cron', { cron: '0 9 * * 1-5' });
+  expect(refused.isError).toBe(true); expect(JSON.parse(refused.content[0].text).code).toBe('dry_run_unsupported');
+});
