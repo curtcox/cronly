@@ -242,6 +242,17 @@ during a retry's pre-check no longer causes unpaid redelivery: the retry reserve
 check settles the outage as one paid failure without customer execution. Discovery therefore
 advertises `credential_spend_covers_recurring: true` (DBA B11 J5).
 
+## HashBin living documents
+
+A HashBin living document (its `docs/living.md`; DBA B17 VX12) is a page a model rewrites from
+fresh data and republishes under an alias. A plain `http` job runs it, with no special action:
+`POST https://hashbin.org/api/living/<id>/run` with `Authorization: {{dba.hashbin.org}}`, and job
+access granting `hashbin:content:write`. HashBin's create answer includes both, as `cronly.job`
+(one entry for `jobs`) and `cronly.dba` (the body for `POST /api/jobs/<name>/dba`). The model runs
+on HashBin's publish-step credential, so the job needs no `dba:models:invoke`. The run continues on
+HashBin after the 30-second HTTP timeout. A failure answers `4xx`/`5xx`, so the run fails and
+retries as configured; a retry during a run is refused with `409 living_running`.
+
 ## Model calls (`ai` actions)
 
 An action `{ "type": "ai", "provider": "anthropic" | "openai" | "google", "model", "prompt",
