@@ -32,7 +32,7 @@ evaluation and acceptance remain required before offering prose.
 
 | Variable | Now | Meaning |
 |----------|-----|---------|
-| `CRONLY_DEPLOY_ENABLED` | `false` | `true` deploys every push to main; otherwise deploy with the manual **Deploy production** workflow |
+| `CRONLY_DEPLOY_ENABLED` | `true` | Owner enabled automatic deployments on 2026-12-06; every push to main runs **Deploy production** |
 | `CRONLY_LAUNCH_APPROVED` | `true` | Owner approved opening Checkout and deployment on 2026-11-29; operator facts and effective policies are complete |
 | `CRONLY_JS_LIVE_ACCEPTED` | `false` | Lets accounts other than `JS_ACCEPTANCE_ACCOUNT` run JavaScript |
 | `CRONLY_DO_NAMESPACES` | six IDs | Comma-separated cronly namespace IDs the cost monitor counts (deployed as `COST_SAFETY_DO_NAMESPACES`). Matches all six deployed bindings, including DBA; preflight rejects omitted or foreign namespaces |
@@ -41,8 +41,9 @@ evaluation and acceptance remain required before offering prose.
 
 ## Deploying
 
-Run **Deploy production** (only main can deploy; runs are serialized and never cancel an active
-one). It runs the dependency audit, lint, unit and browser tests, the operator-profile check,
+Every push to main runs **Deploy production**; the manual workflow remains available for retries
+and redeploys. Only main can deploy; runs are serialized and never cancel an active one.
+It runs the dependency audit, lint, unit and browser tests, the operator-profile check,
 deployment preflight (`scripts/check-deployment-secrets.mjs`), the Worker deploy, secret upload,
 `npm run verify:production` and `npm run verify:production:browser`.
 
@@ -113,7 +114,8 @@ HTTP runs do not depend on Anthropic or JavaScript acceptance. Keep prose unconf
   `Authorization`, request bodies or secret values.
 - **devicebasedauth.org.** The owner steps in [the S5 plan](../../todo/dba_integration.md#owner-steps-ops).
 
-Then record the evidence and release SHA, update STATUS, and enable automatic deploys if wanted.
+Then record the evidence and release SHA and update STATUS. Automatic deployments are enabled;
+keep the separate launch and JavaScript acceptance gates until their owner checks pass.
 
 ### Sandbox runtime probe
 
