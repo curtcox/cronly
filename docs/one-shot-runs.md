@@ -1,6 +1,6 @@
 # Run a saved job once at a future time
 
-Work in progress on `codex/p2pmfa-one-shots`; not deployed. Use a saved, enabled job with a
+Merged to main (B5); deployed with the next main release. Use a saved, enabled job with a
 current authorizing account or credential. Normal action, input, overlap, one-run-per-minute,
 budget and revocation rules apply. A one-shot does not inherit the job's automatic retries.
 
