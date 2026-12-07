@@ -4,6 +4,7 @@ import { Cron } from '../vendor/croner.js';
 import { $, content, state, date, json, empty, refreshHeader } from './workspace.js';
 import { reviewed } from './review.js';
 import { loadJobAccess } from './job-access.js';
+import { loadOneShots } from './one-shots.js';
 
 function jobSummary(name, job) {
   const runtime = Object.hasOwn(state.account.job_runtime || {}, name) ? state.account.job_runtime[name] : {};
@@ -99,6 +100,10 @@ fetch('https://cronly.org/api/${kind}/${e(state.editing)}${kind === 'jobs' ? '/r
 });</pre>${kind === 'actions' ? '<button id="test-action" class="secondary">Review test run</button>' : ''}` : ''}</section></div>`;
   cronPreview(); updateJsPrice(); updateJobPrice();
   if (state.editing && kind === 'jobs') {
+    const target = document.createElement('div'); target.id = 'one-shots'; target.className = 'section';
+    document.getElementById('job-access').before(target);
+    await loadOneShots(editing);
+    if (state.editing !== editing || !$('#job-access')) return;
     await loadJobAccess(editing);
     if (state.editing !== editing || !$('#triggers')) return;
     const result = await api(`/api/jobs/${state.editing}/triggers`);

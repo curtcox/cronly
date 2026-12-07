@@ -14,6 +14,10 @@ const paid = { readOnlyHint: false, destructiveHint: false, idempotentHint: fals
  */
 export const DRY_RUN_META = 'org.devicebasedauth/dry_run';
 export const MCP_TOOLS = [
+  { name: 'list_one_shots', title: 'List one-shots', annotations: read, thirdParty: [], scope: 'read', description: 'Read retained one-shot metadata for a job; inputs are not returned.', inputSchema: object({ name: string }, ['name']), path: '/api/jobs/:name/once' },
+  { name: 'quote_one_shot', title: 'Quote one-shot', annotations: read, thirdParty: [], scope: 'run', description: 'Validate a future UTC timestamp and input, and quote scheduling plus separate execution without applying.', inputSchema: object({ name: string, at: string, input: { type: 'object', additionalProperties: string } }, ['name', 'at']), bodyFields: ['at', 'input'], path: '/api/jobs/:name/once?dry_run=1', method: 'POST' },
+  { name: 'schedule_one_shot', title: 'Schedule one-shot', annotations: { ...paid, idempotentHint: true, openWorldHint: true }, thirdParty: [], scope: 'run', description: 'Schedule once using explicit scheduling/execution quotes and an idempotency key. Execution is separately prepaid when due; cancellation can be too late.', inputSchema: object({ name: string, at: string, input: { type: 'object', additionalProperties: string }, quote_microdollars: { type: 'integer' }, execution_limit_microdollars: { type: 'integer' }, definition_hash: string, idempotency_key: { type: 'string', minLength: 1, maxLength: 128 } }, ['name', 'at', 'quote_microdollars', 'execution_limit_microdollars', 'definition_hash', 'idempotency_key']), bodyFields: ['at', 'input', 'definition_hash', 'execution_limit_microdollars'], path: '/api/jobs/:name/once', method: 'POST', quoteFirst: true, executionQuote: true },
+  { name: 'cancel_one_shot', title: 'Cancel one-shot', annotations: { ...paid, destructiveHint: true, idempotentHint: true }, thirdParty: [], scope: 'run', description: 'Cancel a one-shot after checking its quoted cancellation price. Returns a refusal once dispatch has started.', inputSchema: object({ name: string, id: string, quote_microdollars: { type: 'integer' } }, ['name', 'id', 'quote_microdollars']), bodyFields: [], path: '/api/jobs/:name/once/:id', method: 'DELETE', quoteFirst: true },
   { name: 'list_jobs', title: 'List jobs', annotations: read, thirdParty: [], scope: 'read', description: 'Read jobs and account configuration.', inputSchema: object(), path: '/api/config' },
   { name: 'upcoming', title: 'Upcoming runs', annotations: read, thirdParty: [], scope: 'read', description: 'Read the next scheduled runs and maximum prices.', inputSchema: object({ from: string, to: string }), path: '/api/upcoming' },
   { name: 'recent_runs', title: 'Recent runs', annotations: read, thirdParty: ['items[].output.text', 'items[].error'], scope: 'read', description: 'Read retained run history.', inputSchema: object({ job: string, status: string }), path: '/api/runs' },
@@ -56,15 +60,17 @@ export async function mcp(request, env, auth, invoke) {
   if (!tool) return Response.json({ jsonrpc: '2.0', id: message.id, error: { code: -32602, message: 'Unknown tool' } });
   try {
     const args = message.params.arguments || {};
+    const body = tool.bodyFields ? Object.fromEntries(tool.bodyFields.filter(key => args[key] !== undefined).map(key => [key, args[key]])) : args;
     for (const field of tool.inputSchema.required) assert(args[field] !== undefined, 'invalid_arguments', `Missing ${field}`);
     let path = tool.path.replace(/:([a-z_]+)/g, (_, key) => encodeURIComponent(args[key]));
     if (!tool.method) { const query = new URLSearchParams(args); if (query.size) path += `?${query}`; }
     if (message.params?._meta?.[DRY_RUN_META] === true) return reply(await dryRun(tool, path, args, invoke));
     if (tool.quoteFirst) {
-      const quote = await invoke(`${path}?dry_run=1`, tool.method, args);
-      assert(quote.ok && (await quote.json()).quote_microdollars === args.quote_microdollars, 'quote_changed', 'Quote changed; review the new price', 409);
+      const quote = await invoke(`${path}?dry_run=1`, tool.method, body);
+      const value = await quote.json();
+      assert(quote.ok && value.quote_microdollars === args.quote_microdollars && (!tool.executionQuote || value.execution_quote_microdollars === args.execution_limit_microdollars && value.definition_hash === args.definition_hash), 'quote_changed', 'Quote changed; review the new price', 409);
     }
-    const response = await invoke(path, tool.method || 'GET', args); const result = await response.json();
+    const response = await invoke(path, tool.method || 'GET', body, { idempotency: args.idempotency_key }); const result = await response.json();
     if (tool.name === 'balance' && response.ok) result.id = result.account; // Preserve the original balance-tool account alias.
     return reply({ content: [{ type: 'text', text: JSON.stringify(result) }], isError: !response.ok });
   } catch (error) { return reply({ content: [{ type: 'text', text: JSON.stringify({ error: error.message, code: error.code }) }], isError: true }); }

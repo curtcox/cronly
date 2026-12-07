@@ -8,6 +8,7 @@ import { sameRecord } from '../utils/records.js';
 import { digest } from '../auth/crypto.js';
 import { isDbaKeyId } from './dba-account.js';
 import { dbaStatusRevoked } from '../auth/dba.js';
+import { dispatchOneShots, oneShotTimers, oneShots } from './one-shots.js';
 
 const DAY = 86400000;
 /** Per-job alarm and run log. Never waits for customer HTTP inside the DO. */
@@ -23,6 +24,7 @@ export class JobDO {
   }
   async dispatch(args) {
     switch (args.op) {
+      case 'once-create': case 'once-cancel': case 'once-read': case 'once-list': return oneShots(this, args);
       case 'configure': {
         const prior = await this.storage.get('settings');
         const settings = { account: args.account, name: args.name, job: args.job, paused: null, ...(prior?.last_outcome ? { last_outcome: prior.last_outcome } : {}) };
@@ -106,7 +108,7 @@ export class JobDO {
     const settings = await this.storage.get('settings');
     const summaries = (await this.summaries());
     const pending = await Promise.all(summaries.filter(r => r.status === 'queued' || r.status === 'running').map(r => this.record(r)));
-    const timers = pending.map(r => r.enqueued ? r.expires_at : Date.now() + 1000);
+    const timers = [...pending.map(r => r.enqueued ? r.expires_at : Date.now() + 1000), ...await oneShotTimers(this)];
     if (summaries.some(r => r.retry?.dispatch)) timers.push(Date.now() + 1000);
     if (settings?.job?.enabled && !settings.paused && settings.next_fire) timers.push(settings.next_fire);
     if (settings?.resume_at) timers.push(settings.resume_at);
@@ -240,7 +242,7 @@ export class JobDO {
     if (!staged?.completion) await this.storage.put(`run:${args.id}`, { ...run, completion: outcome });
     // Keep new runs' retry input with the pending outbox: settlement removes the
     // account's execution snapshot before this object's completion can commit.
-    const shouldRetry = outcome.status === 'failure' && run.attempt < (settings.job?.retries || 0);
+    const shouldRetry = run.trigger !== 'once' && outcome.status === 'failure' && run.attempt < (settings.job?.retries || 0);
     const retryData = shouldRetry ? (await this.storage.get(`history:${args.id}`))?.retry || await rpc(this.env.ACCOUNTS, settings.account, 'retry-data', { id: args.id }) : {};
     const receipt = await rpc(this.env.ACCOUNTS, settings.account, 'settle', { id: args.id, actual: outcome.charge_microdollars ?? run.reserved_microdollars, runtime: this.runtime({ ...settings, last_outcome: outcome.status }) });
     const result = { ...run, ...outcome, id: run.id, job: run.job, cost_microdollars: receipt.charged, subrequests: receipt.gateway_count ?? outcome.subrequests ?? 0, finished_at: Date.now() };
@@ -390,6 +392,7 @@ export class JobDO {
   async alarm() {
     return this.ctx.blockConcurrencyWhile(async () => {
       let settings = await this.storage.get('settings'); if (!settings) return;
+      await dispatchOneShots(this);
       const pending = await Promise.all((await this.summaries()).filter(r => ['queued', 'running'].includes(r.status)).map(r => this.record(r)));
       for (const run of pending.filter(Boolean)) {
         if (!['queued', 'running'].includes(run.status)) continue;

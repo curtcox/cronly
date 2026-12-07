@@ -56,6 +56,10 @@ export function worstCaseCost(op, action = {}, { dba = false, unattended = false
 export function dbaUnattendedCheckCost(c) { return 2 * (2 * c.doSecond + c.doRequest + 5 * c.rowRead); }
 function operationCost(op, action) {
   const c = COST_POLICY;
+  // B5: <=8 KiB for a <=30-day horizon and 30-day terminal metadata retention,
+  // bounded 100-row scans, five claim/recovery turns, creation/cancellation receipts,
+  // pruning and alarms. Execution is separately prepaid by the normal run hold.
+  if (op === 'one_shot') return 25 * c.rowWritten + 12 * c.doRequest + 2 * c.workerRequest + 1000 * c.rowRead + 8 * 2 * c.storageKBMonth + c.doSecond + 30 * c.workerCpuMs;
   const base = c.runDoRequests * c.doRequest + c.runRowWrites * c.rowWritten + 6 * c.queueOperation + c.runWorkerRequests * c.workerRequest + 20 * c.workerCpuMs + 16 * c.storageKBMonth + c.doSecond * 0.2 + 3000 * c.rowRead;
   // Six fresh signatures: hold counters, local/global link and watch reads, crypto CPU,
   // bounded DO turns and counter storage. This is added before reserving the HTTP run.

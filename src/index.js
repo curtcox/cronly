@@ -13,6 +13,7 @@ import { mcp, protectedResourceMetadata, resourceMetadataUrl } from './api/mcp.j
 import { reports } from './api/reporting.js';
 import { hook, triggers } from './auth/triggers.js';
 import { runJob, toggleJob, testAction, adoptJob } from './api/jobs.js';
+import { oneShotsApi } from './api/one-shots.js';
 import { consume } from './executor/consumer.js';
 import { rotateSecret } from './executor/rotate-secret.js';
 import { definitions, keys } from './api/definitions.js';
@@ -86,6 +87,10 @@ export const API_ROUTES = [
   ...['finish', 'renew', 'rotate'].map(operation => ({ method: 'POST', path: `/api/jobs/:name/dba/${operation}`, access: operation === 'rotate' ? 'secrets:write' : 'change', handler: `job-access-${operation}` })),
   { method: 'POST', path: '/api/jobs/:name/adopt', access: ACCOUNT_SESSION, handler: 'adopt-job' },
   { method: 'POST', path: '/api/jobs/:name/run', access: 'run', handler: 'run-job' },
+  { method: 'POST', path: '/api/jobs/:name/once', access: 'run', handler: 'one-shots' },
+  { method: 'GET', path: '/api/jobs/:name/once', access: 'read', handler: 'one-shots' },
+  { method: 'GET', path: '/api/jobs/:name/once/:id', access: 'read', handler: 'one-shots' },
+  { method: 'DELETE', path: '/api/jobs/:name/once/:id', access: 'run', handler: 'one-shots' },
   { method: 'POST', path: '/api/secrets/:name/rotate', access: 'secrets:write', handler: 'rotate-secret' },
   { method: 'GET', path: '/api/keys', access: SESSION, handler: 'keys' },
   { method: 'POST', path: '/api/keys', access: ACCOUNT_SESSION, handler: 'keys' },
@@ -115,6 +120,7 @@ export function matchRoute(method, path) {
 async function handle(route, request, env, auth) {
   const url = new URL(request.url); const dryRun = url.searchParams.get('dry_run') === '1';
   switch (route.handler) {
+    case 'one-shots': return oneShotsApi(route, request, env, auth);
     case 'job-access-keys': case 'job-access-status': case 'job-access-start': case 'job-access-remove': case 'job-access-finish': case 'job-access-renew': case 'job-access-rotate': return jobAccess(route, request, env, auth);
     case 'prose': return prose(route, request, env, auth);
     case 'apply-proposal': return applyProposal(route, request, env, auth);
@@ -213,8 +219,8 @@ const worker = {
       assert(canAccess(auth, route.access), 'insufficient_scope', 'Credential does not allow this operation', 403);
       if (route.handler === 'mcp') {
         let lastBalance;
-        const result = await mcp(request, env, auth, async (path, method, body) => {
-          const inner = new Request(new URL(path, request.url), { method, headers: { Authorization: request.headers.get('Authorization'), 'Content-Type': 'application/json', 'Idempotency-Key': request.headers.get('Idempotency-Key') || crypto.randomUUID() }, body: method === 'GET' ? undefined : JSON.stringify(body) });
+        const result = await mcp(request, env, auth, async (path, method, body, options = {}) => {
+          const inner = new Request(new URL(path, request.url), { method, headers: { Authorization: request.headers.get('Authorization'), 'Content-Type': 'application/json', 'Idempotency-Key': options.idempotency || request.headers.get('Idempotency-Key') || crypto.randomUUID() }, body: method === 'GET' ? undefined : JSON.stringify(body) });
           // The parent spent its DPoP proof; verified identity is reused in-process only.
           const response = await worker.fetch(auth.dba ? forwardAuth(inner, auth) : inner, env);
           const innerCost = response.headers.get('X-Cost-Microdollars');
