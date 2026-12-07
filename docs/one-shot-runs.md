@@ -1,6 +1,6 @@
 # Run a saved job once at a future time
 
-Merged to main (B5); deployed with the next main release. Use a saved, enabled job with a
+Live in production since 2026-12-06 (B5). Use a saved, enabled job with a
 current authorizing account or credential. Normal action, input, overlap, one-run-per-minute,
 budget and revocation rules apply. A one-shot does not inherit the job's automatic retries.
 
