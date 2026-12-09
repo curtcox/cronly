@@ -58,33 +58,29 @@ for (const recovery of ['configure', 'wake']) for (const arriving of [false, tru
   });
 }
 
-for (const op of ['deposit', 'dev-deposit', 'resume-cost-jobs']) for (const deadline of [null, 500, 60000]) {
+for (const op of ['resume-cost-jobs']) for (const deadline of [null, 500, 60000]) {
   it(`coalesces ${op} with ${deadline === null ? 'an absent wakeup' : `a ${deadline}ms wakeup`} and recovers after restart`, async () => {
     const { account, storage, deliver } = await setup();
     if (deadline === null) await storage.deleteAlarm();
     else await storage.setAlarm(Date.now() + deadline);
     const alarm = vi.spyOn(storage, 'setAlarm');
-    const args = op === 'resume-cost-jobs' ? {} : { id: 'top-up', amount: 1000 };
+    const args = {};
     await account(op, args);
     expect(await storage.getAlarm()).toBe(Date.now() + Math.min(deadline ?? Infinity, 1000));
     expect(alarm).toHaveBeenCalledTimes(deadline === 500 ? 0 : 1);
-    const wakeKey = `wake:${op === 'resume-cost-jobs' ? 'cost_brake' : 'insufficient_balance'}`;
+    const wakeKey = 'wake:cost_brake';
     expect(await storage.get(wakeKey)).toMatchObject({ account: 'a', names: ['j'] });
     // A wakeup does not supersede an outstanding definition edit.
     expect(await storage.get('sync:j')).toBeDefined();
-    if (op !== 'resume-cost-jobs') {
-      await account(op, args);
-      expect(alarm).toHaveBeenCalledTimes(deadline === 500 ? 0 : 1);
-    }
     vi.setSystemTime(await storage.getAlarm()); await deliver();
     expect(await storage.get('sync:j')).toBeUndefined();
     expect(await storage.list({ prefix: 'wake:' })).toHaveLength(0);
-    expect((await account('account')).balance_microdollars).toBe(op === 'resume-cost-jobs' ? 9800 : 10800);
+    expect((await account('account')).balance_microdollars).toBe(9800);
     expect((await account('account')).job_runtime.j).toMatchObject({ paused: null, next_fire: Date.parse('2026-11-16T13:00:00Z') });
   });
 }
 
-for (const op of ['deposit', 'dev-deposit', 'resume-cost-jobs']) {
+for (const op of ['resume-cost-jobs']) {
   it(`does not wake an account without scheduling work for ${op}`, async () => {
     const { account, storage } = await setup();
     await account('sync-jobs');
@@ -97,7 +93,7 @@ for (const op of ['deposit', 'dev-deposit', 'resume-cost-jobs']) {
   });
 }
 
-for (const op of ['deposit', 'dev-deposit', 'resume-cost-jobs']) for (const failure of ['outbox', 'alarm']) {
+for (const op of ['resume-cost-jobs']) for (const failure of ['outbox', 'alarm']) {
   it(`rolls back ${op} and its wake batch if the ${failure} write fails`, async () => {
     const { account, storage, deliver } = await setup();
     await account('sync-jobs'); await storage.deleteAlarm();
@@ -113,15 +109,15 @@ for (const op of ['deposit', 'dev-deposit', 'resume-cost-jobs']) for (const fail
     expect(storage.rows).toEqual(before); expect(await storage.getAlarm()).toBeNull();
     fault.mockRestore();
     await account(op, args);
-    expect(await storage.get(`wake:${op === 'resume-cost-jobs' ? 'cost_brake' : 'insufficient_balance'}`)).toBeDefined();
+    expect(await storage.get('wake:cost_brake')).toBeDefined();
     vi.setSystemTime(await storage.getAlarm()); await deliver();
     expect(await storage.get('sync:j')).toBeUndefined();
     expect(await storage.list({ prefix: 'wake:' })).toHaveLength(0);
-    expect((await account('account')).balance_microdollars).toBe(op === 'resume-cost-jobs' ? 9800 : 10800);
+    expect((await account('account')).balance_microdollars).toBe(9800);
   });
 }
 
-for (const op of ['deposit', 'resume-cost-jobs']) {
+for (const op of ['resume-cost-jobs']) {
   it(`uses constant account row writes for ${op} with 100 healthy jobs`, async () => {
     const { env, account, storage } = await setup();
     await storage.put('profile', { id: 'a', created_at: Date.now() - 8 * 86400000 });
@@ -137,16 +133,15 @@ for (const op of ['deposit', 'resume-cost-jobs']) {
     expect(pending).toHaveLength(1); expect(pending[0].names).toHaveLength(100);
     expect(await storage.list({ prefix: 'sync:' })).toHaveLength(0);
     await account('sync-jobs');
-    // Two deposit writes, one batch row, one wakeup and one acknowledgement;
-    // recovery without a deposit only needs the last three.
-    expect(put.mock.calls.length + remove.mock.calls.length + alarm.mock.calls.length).toBe(op === 'deposit' ? 5 : 3);
+    // One batch row, one wakeup and one acknowledgement.
+    expect(put.mock.calls.length + remove.mock.calls.length + alarm.mock.calls.length).toBe(3);
     expect(jobWrites.every(write => !write.mock.calls.length)).toBe(true);
     expect(jobs.map(job => [job.storage.rows, job.storage.alarm])).toEqual(before);
     expect(await storage.list({ prefix: 'wake:' })).toHaveLength(0);
   });
 }
 
-for (const op of ['deposit', 'resume-cost-jobs']) for (const paused of ['insufficient_balance', 'cost_brake', 'budget_day', 'budget_month']) {
+for (const op of ['resume-cost-jobs']) for (const paused of ['insufficient_balance', 'cost_brake', 'budget_day', 'budget_month']) {
   it(`only resumes the relevant ${paused} pause for ${op}`, async () => {
     const { env, account, storage, deliver } = await setup();
     await account('sync-jobs');
@@ -156,7 +151,7 @@ for (const op of ['deposit', 'resume-cost-jobs']) for (const paused of ['insuffi
     const before = await job.storage.getAlarm();
     await account(op, { id: 'top-up', amount: 1000 });
     vi.setSystemTime(await storage.getAlarm()); await deliver();
-    const shouldResume = paused === (op === 'deposit' ? 'insufficient_balance' : 'cost_brake');
+    const shouldResume = paused === 'cost_brake';
     const after = await job.storage.get('settings');
     expect(after).toMatchObject({ paused: shouldResume ? null : paused, last_outcome: 'failure' });
     if (!shouldResume) { expect(after).toEqual(settings); expect(await job.storage.getAlarm()).toBe(before); }
@@ -171,47 +166,46 @@ for (const failure of ['delivery', 'acknowledgement']) {
     await account('mutate', { account: 'a', id: 'second', operations: [{ kind: 'jobs', name: 'j2', value: { action: 'ping', cron: '0 * * * *' } }] });
     await account('sync-jobs');
     for (const name of ['j', 'j2']) {
-      const job = env.JOBS.get(`a:${name}`); const settings = { ...await job.storage.get('settings'), paused: 'insufficient_balance' };
+      const job = env.JOBS.get(`a:${name}`); const settings = { ...await job.storage.get('settings'), paused: 'cost_brake' };
       await job.storage.put('settings', settings); await job.publish(settings); await job.arm();
     }
-    await account('deposit', { id: 'top-up', amount: 1000 });
+    await account('resume-cost-jobs');
     const remove = storage.delete.bind(storage);
     const fault = failure === 'delivery' ? vi.spyOn(env.JOBS.get('a:j2'), 'fetch').mockRejectedValueOnce(new Error('job unavailable'))
       : vi.spyOn(storage, 'delete').mockImplementation(async key => {
-        if (key === 'wake:insufficient_balance') throw new Error('acknowledgement unavailable');
+        if (key === 'wake:cost_brake') throw new Error('acknowledgement unavailable');
         return remove(key);
       });
     vi.setSystemTime(await storage.getAlarm()); await deliver();
-    expect(await storage.get('wake:insufficient_balance')).toBeDefined();
+    expect(await storage.get('wake:cost_brake')).toBeDefined();
     expect((await env.JOBS.get('a:j').storage.get('settings')).paused).toBeNull();
     expect(await storage.getAlarm()).toBe(Date.now() + 60000);
     fault.mockRestore();
     for (const [id, object] of env.JOBS.objects) env.JOBS.objects.set(id, new JobDO({ storage: object.storage, blockConcurrencyWhile: fn => fn() }, env));
     vi.setSystemTime(await storage.getAlarm()); await deliver();
-    expect(await storage.get('wake:insufficient_balance')).toBeUndefined();
+    expect(await storage.get('wake:cost_brake')).toBeUndefined();
     const summary = await account('account');
-    expect(summary.balance_microdollars).toBe(10700);
+    expect(summary.balance_microdollars).toBe(9700);
     for (const name of ['j', 'j2']) expect(summary.job_runtime[name]).toMatchObject({ paused: null, next_fire: Date.parse('2026-11-16T13:00:00Z') });
-    expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.id === 'top-up')).toHaveLength(1);
   });
 }
 
-it('does not acknowledge a newer deposit arriving during an older wake batch', async () => {
+it('does not acknowledge a newer wakeup arriving during an older wake batch', async () => {
   const { env, account, storage, deliver } = await setup();
   await account('sync-jobs');
-  await account('deposit', { id: 'first', amount: 1000 });
-  const older = await storage.get('wake:insufficient_balance');
+  await account('resume-cost-jobs');
+  const older = await storage.get('wake:cost_brake');
   const object = env.JOBS.get('a:j'); const fetch = object.fetch.bind(object);
   const fault = vi.spyOn(object, 'fetch').mockImplementationOnce(async request => {
-    await account('deposit', { id: 'newer', amount: 2000 });
+    await account('resume-cost-jobs');
     return fetch(request);
   });
   await account('sync-jobs'); fault.mockRestore();
-  const newer = await storage.get('wake:insufficient_balance');
+  const newer = await storage.get('wake:cost_brake');
   expect(newer.version).not.toBe(older.version);
   vi.setSystemTime(await storage.getAlarm()); await deliver();
-  expect(await storage.get('wake:insufficient_balance')).toBeUndefined();
-  expect((await account('account')).balance_microdollars).toBe(12800);
+  expect(await storage.get('wake:cost_brake')).toBeUndefined();
+  expect((await account('account')).balance_microdollars).toBe(9800);
 });
 
 it('preserves explicit edits and deletions alongside independent balance and cost wake batches', async () => {
@@ -219,7 +213,7 @@ it('preserves explicit edits and deletions alongside independent balance and cos
   await account('sync-jobs');
   await account('mutate', { account: 'a', id: 'second', operations: [{ kind: 'jobs', name: 'j2', value: { action: 'ping', cron: null } }] });
   await account('sync-jobs');
-  await account('deposit', { id: 'top-up', amount: 1000 });
+  const object = env.ACCOUNTS.get('a'); await storage.transaction(tx => object.nudge(tx)); // a balance wakeup
   await account('resume-cost-jobs');
   await account('mutate', { account: 'a', id: 'edit-delete', operations: [
     { kind: 'jobs', name: 'j', value: { action: 'ping', cron: '0 7 * * *' } },
@@ -232,4 +226,20 @@ it('preserves explicit edits and deletions alongside independent balance and cos
   expect(await env.JOBS.get('a:j2').storage.get('settings')).toMatchObject({ job: null, next_fire: null });
   expect(await storage.list({ prefix: 'sync:' })).toHaveLength(0);
   expect(await storage.list({ prefix: 'wake:' })).toHaveLength(0);
+});
+
+it('wakes jobs paused for funds once tally renews a lease it had refused', async () => {
+  const { env, account, storage, deliver } = await setup();
+  await account('sync-jobs');
+  const job = env.JOBS.get('a:j');
+  const settings = { ...await job.storage.get('settings'), paused: 'insufficient_balance' };
+  await job.storage.put('settings', settings); await job.publish(settings); await job.arm();
+  await expect(account('reserve', { id: 'big', amount: 20000, kind: 'run' })).rejects.toMatchObject({ status: 402, code: 'insufficient_balance' });
+  expect(await storage.get('tally:refused')).toBeDefined();
+  env.TALLY.fund('a', 50000);
+  await account('reserve', { id: 'big', amount: 20000, kind: 'run' });
+  expect(await storage.get('tally:refused')).toBeUndefined();
+  expect(await storage.get('wake:insufficient_balance')).toMatchObject({ names: ['j'] });
+  vi.setSystemTime(await storage.getAlarm()); await deliver();
+  expect((await job.storage.get('settings')).paused).toBeNull();
 });

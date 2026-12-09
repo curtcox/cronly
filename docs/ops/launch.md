@@ -13,10 +13,10 @@ are copied from hashbin.
 | Worker `cronly`, custom domain cronly.org, queue `cronly-runs`, Worker Loader | Cloudflare (Workers Paid) | [Cloudflare credentials](cloudflare-credentials.md) |
 | SQLite DO namespaces `AccountDO`, `JobDO`, `SafetyDO`, `DbaLinkDO`, `DbaRevocationsDO`, `DbaReplayCacheDO` | `wrangler.toml` migrations `v1`–`v4` | — |
 | Sign-in: invite-only, email code and Google | Clerk production instance | [Clerk](clerk.md) |
-| Deposits: dedicated credit and card-cost products, restricted key, signed webhook | Stripe | [Stripe](stripe.md) |
+| Money: users' balances and cronly allowances (cronly holds none since 2026-12-09) | tally, the shared ledger: cronly's service key `TALLY_KEY` | STATUS L3; `../tally/docs/PLAN.md` §6 |
 | support@cronly.org | Cloudflare Email Routing | [Support email](support-email.md) |
 | Device credentials | devicebasedauth.org | [DBA reference](../devicebasedauth.md#operating-it) |
-| Secrets (`TOKEN_SIGNING_KEY`, `SECRETS_MASTER_KEY`, Clerk, Stripe, Cloudflare, `DBA_RTT_SECRET`) | GitHub environment `production`; CI uploads them through stdin | [Secret rotation](secret-rotation.md) |
+| Secrets (`TOKEN_SIGNING_KEY`, `SECRETS_MASTER_KEY`, Clerk, `TALLY_KEY`, Cloudflare, `DBA_RTT_SECRET`) | GitHub environment `production`; CI uploads them through stdin | [Secret rotation](secret-rotation.md) |
 
 The full list of Worker secrets is the comment block in `wrangler.toml`. Signing and master
 keys are independent random values; recoverable copies are in the owner's macOS Keychain under
@@ -37,7 +37,7 @@ evaluation and acceptance remain required before offering prose.
 | `CRONLY_JS_LIVE_ACCEPTED` | `false` | Lets accounts other than `JS_ACCEPTANCE_ACCOUNT` run JavaScript |
 | `CRONLY_DO_NAMESPACES` | six IDs | Comma-separated cronly namespace IDs the cost monitor counts (deployed as `COST_SAFETY_DO_NAMESPACES`). Matches all six deployed bindings, including DBA; preflight rejects omitted or foreign namespaces |
 | `CRONLY_COST_SAFETY_HARD_STOP` | unset | Optional CI control of the emergency stop (below) |
-| `CRONLY_STRIPE_CREDIT_PRODUCT_ID`, `CRONLY_STRIPE_CARD_COST_PRODUCT_ID` | set | Distinct dedicated Stripe products, checked by preflight |
+| `CRONLY_STRIPE_CREDIT_PRODUCT_ID`, `CRONLY_STRIPE_CARD_COST_PRODUCT_ID` | delete | No longer used: money is added in tally (STATUS L3) |
 
 ## Deploying
 
@@ -75,8 +75,8 @@ namespaces, provision them during a controlled prelaunch deployment and update
    deposit or API key.
 3. Before any paid run: confirm the approved effective policies (L13) and get a healthy
    cost-monitor report (below). With the owner's approval, set
-   `CRONLY_LAUNCH_APPROVED=true`, redeploy, make one real
-   $5 deposit and check fulfillment. Sign-up stays invite-only throughout.
+   `CRONLY_LAUNCH_APPROVED=true`, redeploy, add $5 and a cronly allowance in
+   tally and check that a paid run settles there. Sign-up stays invite-only throughout.
 4. Use the same account for the live acceptance below, and a capped API key for the sandbox.
    Record each result in `docs/acceptance/` and update its STATUS row.
 
@@ -85,11 +85,11 @@ HTTP runs do not depend on Anthropic or JavaScript acceptance. Keep prose unconf
 
 ## Live acceptance before opening to others
 
-- **Deposit.** The card cost is itemized, the full credit arrives once, a repeated signed webhook
-  does not add it twice, and a refund is operationally possible from Stripe.
+- **Money.** Card payments, refunds and disputes are tally's acceptance. Here: a paid run settles
+  to tally once, a refused lease answers 402 with `topup_url`, and new allowance wakes paused jobs.
 - **HTTP service.** Scheduled, manual and webhook runs; token revocation; missing input; rate
   caps; key scope and daily cap; budget day/month pauses and resumption; empty balance and
-  resumption on deposit; redirects and destination blocks; redaction; retention and export.
+  resumption once tally grants new allowance; redirects and destination blocks; redaction; retention and export.
 - **Cost monitor.** With all six namespace IDs in `CRONLY_DO_NAMESPACES`, invoke the daily
   monitor (Cloudflare dashboard or the scheduled endpoint) and inspect the private SafetyDO
   report. Missing or unsupported analytics fields and stale reports keep the brake on. The

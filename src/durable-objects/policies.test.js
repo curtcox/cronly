@@ -223,7 +223,7 @@ it('skips unchanged completion settings and commits a changed outcome with its l
   await cold.result(args);
   expect((await cold.storage.get('settings')).last_outcome).toBe('failure');
   expect((await call('account')).job_runtime.j.last_outcome).toBe('failure');
-  const ledger = (await call('list', { prefix: 'ledger:' })).items;
+  const ledger = (await call('list', { prefix: 'receipt:' })).items;
   expect(ledger.filter(row => row.id === 'third')).toHaveLength(1);
 });
 
@@ -247,7 +247,7 @@ it('recovers a lost atomic settlement response after restart without billing aga
   expect((await call('account')).job_runtime.j.last_outcome).toBe('success');
   expect((await call('account')).balance_microdollars).toBe(balance);
   expect(await cold.result(args)).toEqual({ duplicate: true });
-  expect((await call('list', { prefix: 'ledger:' })).items.filter(row => row.id === 'r')).toHaveLength(1);
+  expect((await call('list', { prefix: 'receipt:' })).items.filter(row => row.id === 'r')).toHaveLength(1);
 });
 
 it('finalizes a staged log once and overlays authoritative billing after restart', async () => {
@@ -271,7 +271,7 @@ it('finalizes a staged log once and overlays authoritative billing after restart
   }
   await cold.result({ id: 'r', result: { status: 'failure' } });
   expect(await job.storage.get('run:r')).toEqual(staged);
-  expect((await call('list', { prefix: 'ledger:' })).items.filter(row => row.id === 'r')).toHaveLength(1);
+  expect((await call('list', { prefix: 'receipt:' })).items.filter(row => row.id === 'r')).toHaveLength(1);
 });
 
 it('reads legacy completed bodies beside finalized staged logs', async () => {

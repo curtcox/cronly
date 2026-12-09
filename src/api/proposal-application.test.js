@@ -41,7 +41,7 @@ for (const empty of [false, true]) {
     expect(await api()).toEqual(saved);
     expect((await account('config')).variables.greeting).toBe('edited');
     expect(await account('account')).toEqual(before);
-    expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.kind === 'change')).toHaveLength(empty ? 1 : 2);
+    expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.kind === 'change')).toHaveLength(empty ? 1 : 2);
   });
 }
 

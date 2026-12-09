@@ -6,7 +6,7 @@ import { reports } from '../api/reporting.js';
 const setup = () => { const ns = namespace(AccountDO, { ENVIRONMENT: 'local' }); return (op, args) => rpc(ns, 'alice', op, args); };
 afterEach(() => vi.useRealTimers());
 it('serializes competing holds, never overspends, and settles once', async () => {
-  const call = setup(); await call('init', { account: 'alice' }); await call('dev-deposit', { id: 'd1', amount: 100 });
+  const call = setup(); await call('init', { account: 'alice' }); await call('deposit', { id: 'd1', amount: 100 });
   const results = await Promise.allSettled([call('reserve', { id: 'a', amount: 80 }), call('reserve', { id: 'b', amount: 80 })]);
   expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
   await call('settle', { id: 'a', actual: 30 }); await call('settle', { id: 'a', actual: 80 });

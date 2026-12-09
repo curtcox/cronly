@@ -48,7 +48,7 @@ for (const failure of ['begin-reply', 'finish-write', 'finish-reply']) {
     const config = await rpc(env.ACCOUNTS, 'alice', 'config', { public_view: false });
     expect(config.secrets.token.key_version).toBe('v2');
     expect(await decryptSecret(env, 'alice', 'token', config.secrets.token)).toBe('private-token');
-    const ledger = await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'ledger:' });
+    const ledger = await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'receipt:' });
     expect(ledger.items.filter(row => row.id.startsWith('secret-rotation:'))).toHaveLength(1);
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/private-token|old-master|new-master|crk_/);
   });

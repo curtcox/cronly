@@ -2,16 +2,22 @@ import { worstCaseCost, COST_POLICY } from '../utils/cost-policy.js';
 import { PRICES } from '../utils/pricing.js';
 import { assert } from '../utils/errors.js';
 import { accountMoney, accountMetric, updateAccountMetric } from './account-money.js';
-import { appendLedger } from './ledger-history.js';
 import { getHold, listHolds, putHold } from './hold-storage.js';
 import { ownValue } from '../utils/records.js';
+import { localFunds, leaseShort, linkRequired, tallyAccount } from './tally.js';
 /** Validate all money at the boundary; never use floating balances. */
 export function money(value) { assert(Number.isSafeInteger(value) && value >= 0, 'invalid_money', 'Expected nonnegative integer micro-dollars'); return value; }
-/** Read the account's spendable funds inside the same storage transaction. */
+/**
+ * The account's funds, read inside the same storage transaction. Money is held in tally: the
+ * balance is the user's cronly allowance there as last reported (less unsettled use), and what
+ * may be spent right now is the local lease (`spendable_microdollars`).
+ */
 export async function funds(tx) {
-  const state = await accountMoney(tx); const balance = state.balance_microdollars;
+  const state = await accountMoney(tx); const account = await tallyAccount(tx);
   const holds = await listHolds(tx, state);
-  return { balance_microdollars: balance, held_microdollars: holds.reduce((sum, h) => sum + h.amount, 0), holds };
+  const held = holds.reduce((sum, h) => sum + h.amount, 0);
+  const meter = account ? await localFunds(tx).state(account) : null;
+  return { balance_microdollars: (meter?.allowance_microdollars || 0) + held, held_microdollars: held, spendable_microdollars: meter?.remaining_microdollars || 0, tally_account: account, holds };
 }
 // Budget counters share the two account summary writes. Keep reading old counters
 // until each job/key first settles in that period; no bulk migration is needed.
@@ -19,12 +25,15 @@ async function budgetSpent(tx, metric, kind, id, period) {
   return ownValue(metric?.budget_spent?.[kind], id) ?? (await tx.get(`spent:${kind}:${id}:${period}`)) ?? 0;
 }
 // Both durable reservations and immediate charges enforce the same funds and caps.
-async function reservation(tx, args, now) {
+async function reservation(tx, args, now, immediate = false) {
   money(args.amount); assert(args.amount > 0, 'invalid_money', 'Reservation must be positive');
   const prior = await getHold(tx, args.id) || await tx.get(`receipt:${args.id}`);
   if (prior) return { ...prior, duplicate: true };
-  const { balance_microdollars: balance, held_microdollars: held, holds } = await funds(tx);
-  assert(balance - held >= args.amount, 'insufficient_balance', 'Insufficient balance', 402, { required_microdollars: args.amount, needed_microdollars: args.amount - (balance - held) });
+  const { holds, tally_account: account } = await funds(tx);
+  if (!account) throw linkRequired(args.amount);
+  // Funds first, then budgets, and nothing is written until both pass: a refusal stays write-free.
+  const local = localFunds(tx, now); const lease = await local.state(account);
+  if (lease.withdrawal_pending || lease.remaining_microdollars < args.amount) throw leaseShort(account, args.amount, { needed_microdollars: args.amount - lease.remaining_microdollars });
   const day = new Date(now).toISOString().slice(0, 10); const month = day.slice(0, 7);
   for (const [kind, id, budget] of [['job', args.job, args.budget], ['key', args.key_id, args.key_budget]]) {
     if (!id || !budget) continue;
@@ -37,7 +46,9 @@ async function reservation(tx, args, now) {
       assert(spent + pending + args.amount <= limit, `${kind === 'key' ? 'key_' : ''}budget_${window}`, `${kind} ${window} budget exceeded`, 402);
     }
   }
-  return { ...args, day, month, created_at: now, expires_at: now + (args.ttl_ms || 120000), settled: false };
+  // An immediate charge settles with a single authorize write; a reservation holds its maximum.
+  if (!immediate) assert((await local.reserve(account, args.amount, { id: args.id })).ok, 'ledger_invariant', 'Invalid ledger state', 500);
+  return { ...args, tally_account: account, day, month, created_at: now, expires_at: now + (args.ttl_ms || 120000), settled: false };
 }
 /** Reserve before any external work; budgets include every outstanding hold. */
 export async function reserve(tx, args, now = Date.now(), activity) {
@@ -58,7 +69,7 @@ export async function settle(tx, id, actual, now = Date.now()) {
 export async function charge(tx, args, now = Date.now()) {
   // Fixed-price broker work is paid in full before its Worker coordinator makes HTTP calls.
   assert(['read', 'change', 'one_shot', 'dba_job', 'site_event', 'account_event'].includes(args.kind), 'invalid_charge', 'External work requires a durable reservation');
-  const hold = await reservation(tx, args, now);
+  const hold = await reservation(tx, args, now, true);
   return settleReservation(tx, hold, hold.amount, now, !hold.duplicate);
 }
 async function settleReservation(tx, hold, actual, now, immediate = false) {
@@ -74,9 +85,16 @@ async function settleReservation(tx, hold, actual, now, immediate = false) {
   }
   const amount = Math.min(hold.amount, actual, maximum);
   const state = await accountMoney(tx);
-  const balance = state.balance_microdollars;
-  assert(balance >= amount, 'ledger_invariant', 'Invalid ledger state', 500);
-  state.balance_microdollars = balance - amount;
+  // The charge lands in this same commit. Holds from before tally have no lease to commit to.
+  if (hold.tally_account) {
+    const local = localFunds(tx, now);
+    const opening = (await local.state(hold.tally_account)).flush_at === null;
+    const committed = immediate ? await local.authorize(hold.tally_account, amount) : await local.commit({ id, account: hold.tally_account }, amount);
+    assert(committed.ok, 'ledger_invariant', 'Invalid ledger state', 500);
+    // Settlement runs from the alarm: arm it when this charge opens a settlement window or makes
+    // one due. Later charges in an open window keep the alarm already set.
+    if (committed.flush_at !== null && (opening || committed.settle_due)) { const alarm = await tx.getAlarm(); if (alarm === null || alarm > committed.flush_at) await tx.setAlarm(committed.flush_at); }
+  }
   const compact = state.holds?.some(item => item.id === id);
   if (compact) state.holds = state.holds.filter(item => item.id !== id);
   for (const period of [hold.day, hold.month]) {
@@ -93,8 +111,7 @@ async function settleReservation(tx, hold, actual, now, immediate = false) {
     const run_count_by_job = { ...metric.run_count_by_job, [jobGroup]: (ownValue(metric.run_count_by_job, jobGroup) ?? 0) + (hold.kind === 'run' ? 1 : 0) };
     await updateAccountMetric(tx, state, { period, budget_spent, run_count_by_job, by_job, by_action, spent_microdollars: (metric.spent_microdollars || 0) + amount, estimated_cost_microdollars: (metric.estimated_cost_microdollars || 0) + Math.ceil(estimate) });
   }
-  // The balance and active summaries always commit together, including deposits.
-  await appendLedger(tx, state, { id, amount_microdollars: -amount, kind: hold.kind, job: hold.job, action: hold.action, created_at: now });
+  // The compact holds and the active summaries commit together with the charge.
   await tx.put('balance', state);
   const { execution: _execution, ...receipt } = hold;
   const result = { ...receipt, ...(hold.activation_day ? { actual_price: maximum } : {}), settled: true, charged: amount, settled_at: now };
@@ -102,14 +119,4 @@ async function settleReservation(tx, hold, actual, now, immediate = false) {
   if (!immediate && !compact) await tx.delete(`hold:${id}`);
   await tx.put(`receipt:${id}`, result);
   return result;
-}
-/** Credit a verified payment once, even across repeated webhook deliveries. */
-export async function deposit(tx, id, amount, now = Date.now()) {
-  money(amount);
-  if (await tx.get(`deposit:${id}`)) return { duplicate: true };
-  const state = await accountMoney(tx);
-  const balance = state.balance_microdollars + amount; money(balance);
-  await appendLedger(tx, state, { id, kind: 'deposit', amount_microdollars: amount, created_at: now });
-  await tx.put('balance', { ...state, balance_microdollars: balance }); await tx.put(`deposit:${id}`, { amount, created_at: now });
-  return { balance_microdollars: balance };
 }

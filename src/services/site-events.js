@@ -3,7 +3,7 @@ import { issuerSigner, jwksFor } from '../vendor/devicebasedauth/issuer.js';
 import { signSiteEvent } from '../vendor/devicebasedauth/site-events.js';
 
 // Only facts cronly itself knows; transfer events wait on DBA D19.
-const TYPES = new Set(['balance.low', 'balance.deposited', 'account.frozen', 'account.link_removed', 'run.finished', 'run.failed']);
+const TYPES = new Set(['balance.low', 'account.frozen', 'account.link_removed', 'run.finished', 'run.failed']);
 let cached;
 const coordinate = value => typeof value === 'string' && value.length === 43 && !/[^A-Za-z0-9_-]/.test(value);
 const flag = value => value === undefined || typeof value === 'boolean';

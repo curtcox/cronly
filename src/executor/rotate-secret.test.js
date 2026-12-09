@@ -149,7 +149,7 @@ for (const failure of ['begin-reply', 'finish-write', 'finish-reply']) {
     expect((await rpc(env.ACCOUNTS, 'alice', 'account')).held_microdollars).toBe(0);
     const audit = await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'audit:' });
     expect(audit.items.filter(item => item.kind === 'rotate_secret')).toHaveLength(1);
-    const ledger = await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'ledger:' });
+    const ledger = await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'receipt:' });
     expect(ledger.items.filter(item => item.id.startsWith('secret-rotation:'))).toHaveLength(1);
     expect(JSON.stringify(recovered)).not.toMatch(/private-token|ciphertext|old-master|new-master/);
   });
@@ -211,7 +211,7 @@ it('concurrent retries share a single rotation receipt, charge and audit entry',
   expect(await stored()).toMatchObject({ key_version: 'v2', fingerprint: original.fingerprint });
   const audit = await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'audit:' });
   expect(audit.items.filter(item => item.kind === 'rotate_secret')).toHaveLength(1);
-  const ledger = await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'ledger:' });
+  const ledger = await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'receipt:' });
   expect(ledger.items.filter(item => item.id.startsWith('secret-rotation:'))).toHaveLength(1);
 });
 

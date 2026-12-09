@@ -62,7 +62,7 @@ for (const holdMode of ['compact', 'standalone']) for (const failure of ['respon
     expect(messages).toHaveLength(1); expect(env.OUTBOUND_FETCH).toHaveBeenCalledOnce();
     expect(env.OUTBOUND_FETCH.mock.calls[0][0].headers.get('X-Event')).toBe('original');
     expect((await account('account')).held_microdollars).toBe(0);
-    const ledger = (await account('list', { prefix: 'ledger:' })).items;
+    const ledger = (await account('list', { prefix: 'receipt:' })).items;
     expect(ledger.filter(row => row.id === 'r')).toHaveLength(1);
   });
 
@@ -76,7 +76,7 @@ for (const holdMode of ['compact', 'standalone']) for (const failure of ['respon
     await job.alarm();
     await rpc(env.JOBS, 'a:j', 'start', args);
     expect(messages).toHaveLength(0);
-    expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.id === 'r')).toHaveLength(1);
+    expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.id === 'r')).toHaveLength(1);
   });
 
   it(`preserves private retry input after recovering a lost ${failure} (${holdMode})`, async () => {

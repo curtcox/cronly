@@ -8,7 +8,7 @@ deployment returns `{"keys":[]}`. No event producer or background delivery is en
 foundation; ordinary runs incur no additional event fee.
 
 The signer (`src/services/site-events.js`, `signCronlyEvent`) signs only cronly's own types —
-`balance.low`, `balance.deposited`, `account.frozen`, `account.link_removed`, `run.finished`,
+`balance.low`, `account.frozen`, `account.link_removed`, `run.finished`,
 `run.failed` — with the issuer fixed to `APP_ORIGIN` and a fresh `iat`. Callers cannot set the
 issuer, time or extra claims.
 
@@ -40,7 +40,7 @@ audience owner with scope `events:issue`), cronly produces `run.finished` and `r
 1. devicebasedauth.org sends a signed `events.consent` webhook to `/api/dba/events` when the owner
    turns site events on, changes or stops them. cronly stores the newest version for the cronly
    account linked to that DBA account (`site-events` row); other accounts are ignored.
-2. A run's settlement, in the same transaction, charges `site_event` (51 µ$, the lowest integer
+2. A run's settlement, in the same transaction, charges `site_event` (53 µ$, the lowest integer
    passing the cost floor) and stages one message when the owner consented to that outcome, the
    balance covers it and fewer than 50 are pending. A replayed settlement stages nothing. Event
    data is `{ job, outcome, charged_microdollars }`; the stable `jti` derives from the run id.
@@ -54,17 +54,16 @@ Tokens and events are never logged or stored.
 
 ## Producing account events
 
-The same keys and consent also produce three account events, each charged `account_event`
-(69 µ$, the lowest integer passing the cost floor with the receipt below) and staged in the
+The same keys and consent also produce two account events, each charged `account_event`
+(71 µ$, the lowest integer passing the cost floor with the receipt below) and staged in the
 transaction that caused it, idempotent on its stable `jti`:
 
 | Type | When | Data |
 |------|------|------|
-| `balance.deposited` | A new deposit is credited (repeated Stripe deliveries stage nothing) | `amount_microdollars`, `balance_microdollars` |
-| `balance.low` | A run's settlement leaves spendable credit (balance less holds) below $1; sent once, re-armed when spendable credit is $1 or more again | `balance_microdollars`, `threshold_microdollars` |
+| `balance.low` | A run's settlement leaves spendable credit (balance less holds) below $1; sent once, re-armed when cronly next sees $1 or more (a tally lease renewal or refresh; money is added in tally, so there is no deposit event) | `balance_microdollars`, `threshold_microdollars` |
 | `account.link_removed` | Unlinking, or linking a different DBA account; sent to the account being left | `{}` |
 
-cronly has no account freeze, so it never sends `account.frozen`; consent for it is dropped.
+cronly has no account freeze, so it never sends `account.frozen`, and deposits happen in tally, so it no longer sends `balance.deposited`; consent for either is dropped.
 After an account event is published, the consumer also posts it to devicebasedauth.org's
 `POST /api/v1/joined/event-receipt` (DBA charges cronly 10 µ$), so the joined view refreshes its
 cached cronly summary. Receipts are best effort and never retried: the cache expires in a minute.

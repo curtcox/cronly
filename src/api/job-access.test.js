@@ -63,15 +63,15 @@ it('quotes without creating keys and enforces the actual caller cap despite forg
 });
 it('returns only metadata, uses verified issuer approval and replays paid setup/completion', async () => {
   const before = (await account('account')).balance_microdollars;
-  expect(await api('', 'POST', { access }, { id: 'start' })).toMatchObject({ http_status: 200, approval_url: `${issuer.issuer}/approve.html#enr_public-ticket`, cost_microdollars: 100 });
+  expect(await api('', 'POST', { access }, { id: 'start' })).toMatchObject({ http_status: 200, approval_url: `${issuer.issuer}/approve.html#enr_public-ticket`, cost_microdollars: price('dba_job') });
   await api('', 'POST', { access }, { id: 'start' }); expect(env.JOB_DBA_FETCH).toHaveBeenCalledTimes(1);
   const { header, payload } = decodeJws(signed);
   issued = await issuer.issueForKey({ publicJwk: header.jwk, acct: payload.requested_account, grants: payload.grants, aud: payload.aud, lifetime: payload.lifetime_seconds }); approval = 'approved';
   const active = await api('/finish', 'POST', { credential: 'forged', verified_payload: { acct: 'attacker' } }, { id: 'finish' });
-  expect(active).toMatchObject({ status: 'active', cid: issued.payload.cid, cost_microdollars: 100 });
+  expect(active).toMatchObject({ status: 'active', cid: issued.payload.cid, cost_microdollars: price('dba_job') });
   expect(JSON.stringify(active)).not.toContain(issued.credential);
   await api('/finish', 'POST', {}, { id: 'finish' });
-  expect((await account('account')).balance_microdollars).toBe(before - 200);
+  expect((await account('account')).balance_microdollars).toBe(before - 2 * price('dba_job'));
   const reader = await key(['read']);
   expect(await api('', 'GET', undefined, reader)).toMatchObject({ status: 'active', cost_microdollars: price('read') });
 });
@@ -111,5 +111,5 @@ it('requires secrets:write for retained-key inventory and rotation, including de
   env.SECRETS_KEYRING = JSON.stringify({ active: 'new', keys: { v1: 'broker-api-test-master', new: 'new-api-test-master' } });
   expect(await api('job-keys', 'GET', undefined, operator)).toMatchObject({ cost_microdollars: price('read'), items: [{ name: 'nightly', key_version: 'v1' }] });
   expect(await api('/rotate?dry_run=1', 'POST', undefined, operator)).toMatchObject({ needs_rotation: true, cost_microdollars: 0 });
-  expect(await api('/rotate', 'POST', undefined, { ...operator, id: 'rotation' })).toMatchObject({ rotated: true, key_version: 'new', cost_microdollars: 100 });
+  expect(await api('/rotate', 'POST', undefined, { ...operator, id: 'rotation' })).toMatchObject({ rotated: true, key_version: 'new', cost_microdollars: price('dba_job') });
 });

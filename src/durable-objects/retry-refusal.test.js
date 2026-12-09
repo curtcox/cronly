@@ -53,7 +53,7 @@ for (const holdMode of ['compact', 'standalone']) for (const refusal of ['revoke
     expect(ack).toHaveBeenCalledTimes(failure === 'cleanup' ? 1 : 2);
     expect(messages).toHaveLength(1); expect(env.OUTBOUND_FETCH).toHaveBeenCalledOnce();
     expect(await account('account')).toMatchObject({ balance_microdollars: before.balance_microdollars - PRICES.run, held_microdollars: 0 });
-    expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.kind === 'run')).toHaveLength(1);
+    expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.kind === 'run')).toHaveLength(1);
     expect((await job.storage.get('history:parent')).retry).toBeUndefined();
     expect(await cold.dispatch({ op: 'runs' })).toMatchObject({ items: [{ id: 'parent', status: 'failure', cost_microdollars: PRICES.run }] });
     expect(JSON.stringify(await cold.dispatch({ op: 'runs', summary: true }))).not.toContain('private-retry-input');

@@ -52,7 +52,7 @@ for (const mode of ['to-cron', 'ask', 'change']) for (const failed of [false, tr
     expect(recovered).toMatchObject({ status: failed ? 502 : 200, cost_microdollars: 4436 });
     expect(env.LLM_FETCH).toHaveBeenCalledTimes(1);
     expect(await account('account')).toMatchObject({ balance_microdollars: balance.balance_microdollars, held_microdollars: 0 });
-    expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.id === id)).toHaveLength(1);
+    expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.id === id)).toHaveLength(1);
     if (mode === 'change') expect((await account('config')).variables).toEqual({});
     // A contradictory late completion cannot rewrite the original response.
     expect(await account('finish-prose', { id, actual: proseQuote(mode), response: { failed: !failed } })).toEqual(saved.response);

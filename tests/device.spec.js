@@ -50,7 +50,7 @@ test('signs in with a devicebasedauth.org device, keeps it across visits and del
   await expect(page.locator('#content')).toContainText('create and revoke API keys');
   await expect(page.locator('#key-form')).toHaveCount(0);
   await expect(page.locator('#dba-link')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Review deposit' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Add money in tally' })).toBeVisible();
 
   // A later visit signs in with the saved device, without asking.
   await page.reload();
@@ -71,27 +71,6 @@ test('forgets a device session whose credential is gone and shows the sign-in ch
   await page.reload();
   await expect(page.locator('#local-login')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('cronly-device-session'))).toBeNull();
-});
-
-test('checks a returned payment once per explicit request for a billed device session', async ({ page }) => {
-  const account = `device-payment-${crypto.randomUUID()}`;
-  await page.route('**/vendor/devicebasedauth.js', route => route.fulfill({ contentType: 'text/javascript', body: stub(account) }));
-  let checks = 0;
-  await page.route('**/api/payments/checkout/cs_test_pending', route => {
-    checks++;
-    return route.fulfill({ json: { credited: false, credit_microdollars: 0 } });
-  });
-  await page.goto('/app.html');
-  await page.getByRole('button', { name: 'Sign in with devicebasedauth.org' }).click();
-  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
-  await page.goto('/app.html?checkout_session=cs_test_pending#account');
-  await expect(page.getByRole('status')).toContainText('Payment is not confirmed yet');
-  expect(checks).toBe(1);
-  await page.clock.install(); await page.clock.fastForward(30000);
-  expect(checks).toBe(1);
-  await page.getByRole('button', { name: 'Check payment status' }).click();
-  await expect(page.getByRole('button', { name: 'Check payment status' })).toBeVisible();
-  expect(checks).toBe(2);
 });
 
 test('loads the real vendored SDK from cronly\'s own origin under the workspace CSP', async ({ page }) => {

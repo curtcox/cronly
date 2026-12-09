@@ -1,6 +1,6 @@
 import { jobAudience } from './job-templates.js';
-import { worstCaseCost, dbaVerifications, COST_POLICY } from './cost-policy.js';
-export const PRICES = Object.freeze({ run: 79, hook: 5, change: 100, read: 21, readJob: 2, jsActivation: 3300, jsCpuMs: 0.05, jsSubrequest: 5, proseBase: 500, proseMarkup: 1.64, minimumDepositCents: 500, dbaRequest: 7, dbaJobProof: 20, dbaDecision: 58, siteEvent: 51, accountEvent: 69, dbaUnattendedCheck: 11 });
+import { worstCaseCost, dbaVerifications, ledgerTerm, COST_POLICY } from './cost-policy.js';
+export const PRICES = Object.freeze({ run: 84, hook: 5, change: 100, read: 23, readJob: 2, jsActivation: 3300, jsCpuMs: 0.05, jsSubrequest: 5, proseBase: 500, proseMarkup: 1.64, dbaRequest: 7, dbaJob: 102, dbaJobProof: 22, dbaDecision: 59, siteEvent: 53, accountEvent: 71, dbaUnattendedCheck: 11 });
 /**
  * Quote the maximum integer charge before any billable work starts. `dba` is a request
  * authenticated by a devicebasedauth.org credential (`true`, or the number of verifications when
@@ -14,7 +14,7 @@ export function price(op, action = {}, { dba = false, unattended = false } = {})
 }
 function operationPrice(op, action) {
   if (op === 'dba_job_proof') return PRICES.dbaJobProof;
-  if (op === 'dba_job') return PRICES.change;
+  if (op === 'dba_job') return PRICES.dbaJob;
   if (op === 'dba_link') return PRICES.change;
   if (op === 'dba_decision') return PRICES.dbaDecision;
   if (op === 'site_event') return PRICES.siteEvent;
@@ -24,4 +24,6 @@ function operationPrice(op, action) {
   return PRICES[op] ?? 0;
 }
 /** Assert a price preserves the required margin after payment losses. */
-export function passesFloor(op, action, options) { return price(op, action, options) * COST_POLICY.revenueKept >= COST_POLICY.minimumMargin * Math.ceil(worstCaseCost(op, action, options)); }
+/** What a price `p` must cover, after the revenue haircut: the margin over the worst-case cost and the ledger term. */
+export function floorCost(op, action, options, p = price(op, action, options)) { return COST_POLICY.minimumMargin * (Math.ceil(worstCaseCost(op, action, options)) + ledgerTerm(p)); }
+export function passesFloor(op, action, options) { const p = price(op, action, options); return p * COST_POLICY.revenueKept >= floorCost(op, action, options, p); }

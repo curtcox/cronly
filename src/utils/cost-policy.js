@@ -3,12 +3,17 @@ import { jobAudience } from './job-templates.js';
 export const COST_POLICY = Object.freeze({
   workerRequest: 0.30, workerCpuMs: 0.02, doRequest: 0.15,
   doSecond: 1.5625, rowWritten: 1, rowRead: 0.001, storageKBMonth: 0.2,
-  queueOperation: 0.40, dynamicWorkerDay: 2000, stripeRate: 0.029, stripeFixedCents: 30,
-  revenueKept: 0.92, minimumMargin: 1.5, newAccountDepositCapCents: 2000,
+  queueOperation: 0.40, dynamicWorkerDay: 2000,
+  revenueKept: 0.92, minimumMargin: 1.5,
   maxJobs: 100, newAccountMaxJobs: 10, concurrency: 10,
   destinationRequestsPerMinute: 60, projectionBrakeCents: 5000,
   // Includes redirects, test-job setup, alarms, pruning, refused retries and redelivery.
-  runRowWrites: 33, runDoRequests: 27, runWorkerRequests: 5,
+  // The tally meter adds its lease row's write on reserve and on commit, and the settlement alarm
+  // when a run opens a settlement window (2026-12-09).
+  runRowWrites: 35, runDoRequests: 27, runWorkerRequests: 5,
+  // tally's cost of one settlement (S, tally docs/PLAN.md §7, with one retry) and the settlement
+  // amount that triggers it. Each price carries ceil(price × S / amount) for it (tally T4).
+  tallySettlement: 21, tallySettleAmount: 10000,
   // devicebasedauth.org (its docs/business/pricing.md): online decisions and OIDC sign-ins are
   // billed to cronly as the cronly.org audience owner, including denials.
   dbaDecision: 15, dbaLogin: 15,
@@ -21,11 +26,6 @@ export const COST_POLICY = Object.freeze({
   // credential row (a write when it changes), the pushed-revocations read and ECDSA CPU.
   dbaVerification: 3.64
 });
-/** Gross up the credit to itemize payment costs, ported from hashbin. */
-export function grossUp(creditCents) {
-  if (!Number.isSafeInteger(creditCents) || creditCents < 0) throw new Error('Invalid credit');
-  return Math.ceil((creditCents + COST_POLICY.stripeFixedCents) / (1 - COST_POLICY.stripeRate));
-}
 /**
  * A request answering timed DPoP challenges (`net.client.latency`) was verified once per
  * challenge it answered and once more: at most 1 + DBA's 5 samples (its NET_LIMITS.samples).
@@ -44,6 +44,8 @@ export function dbaVerifications(dba) {
  * cost of verifying a devicebasedauth.org credential (once per `dbaVerifications`) on the
  * request that started the work.
  */
+/** The ledger's share of an action priced `price` µ$: one settlement per `tallySettleAmount`. */
+export function ledgerTerm(price) { return Math.ceil(price * COST_POLICY.tallySettlement / COST_POLICY.tallySettleAmount); }
 export function worstCaseCost(op, action = {}, { dba = false, unattended = false } = {}) {
   return operationCost(op, action) + dbaVerifications(dba) * COST_POLICY.dbaVerification +
     (unattended && dbaVerifications(dba) && ['run', 'hook'].includes(op) ? dbaUnattendedCheckCost(COST_POLICY) : 0);

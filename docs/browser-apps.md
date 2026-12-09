@@ -69,7 +69,7 @@ An app owns the jobs and actions named `<namespace>--<name>`. A namespace matche
 Everything else answers `403 insufficient_scope`: the account, configuration, variables,
 secrets, other jobs and actions, upcoming fires, costs, transactions, the audit log, prose and
 MCP. Each response still carries the account's `balance_microdollars`, so an app can tell when
-the account needs a deposit.
+the account needs more cronly allowance (added at tally).
 
 A run that does not exist answers like a run outside the grant (`403`), except that a missing run
 of a granted job is `404 not_found`.

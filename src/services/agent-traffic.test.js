@@ -18,11 +18,11 @@ describe('agent browsers', () => {
     expect(agentOf(new Request('https://cronly.org'))).toBeNull();
   });
 
-  it('every listed route exists, and keys, links, secrets, job credentials and deposits are covered', () => {
+  it('every listed route exists, and keys, links, secrets, and job credentials are covered', () => {
     const declared = new Set(API_ROUTES.map(r => `${r.method} ${r.path}`));
     for (const entry of SENSITIVE_ROUTES) expect(declared, entry).toContain(entry);
     const sensitive = API_ROUTES.filter(isSensitiveRoute).map(r => `${r.method} ${r.path}`);
-    for (const expected of ['POST /api/keys', 'POST /api/dba/link/start', 'PUT /api/secrets/:name', 'DELETE /api/secrets/:name', 'POST /api/payments/checkout']) expect(sensitive).toContain(expected);
+    for (const expected of ['POST /api/keys', 'POST /api/dba/link/start', 'PUT /api/secrets/:name', 'DELETE /api/secrets/:name']) expect(sensitive).toContain(expected);
     expect(sensitive).not.toContain('POST /api/jobs/:name/run');
     expect(sensitive).not.toContain('GET /api/secrets/:name');
   });

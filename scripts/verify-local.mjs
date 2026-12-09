@@ -1,3 +1,6 @@
+// Local acceptance against `npm run dev:local`. Paid work needs a local tally: `npm run dev:local`
+// in ../tally with cronly's key in .dev.vars, or `node scripts/fake-tally-server.mjs` and
+// TALLY_KEY=tly_cronly_test (README "Local tally").
 import assert from 'node:assert/strict';
 import { price, PRICES } from '../src/utils/pricing.js';
 const origin = process.env.CRONLY_ORIGIN || 'http://localhost:8787';
@@ -110,7 +113,6 @@ assert.equal(testedRuns[0].cost_microdollars, PRICES.run);
 assert.equal((await testApi('/api/actions/ping/test', 'POST', {}, 'same-test')).duplicate, true);
 const testAccount = await testApi('/api/account');
 assert.equal(testAccount.held_microdollars, 0); assert.equal(testAccount.balance_microdollars, 1000 - PRICES.change - PRICES.run);
-assert.equal((await testApi('/api/transactions')).items.filter(row => row.kind === 'run').length, 1);
 await api('/api/dev/deposit', 'POST', { amount_microdollars: 5000000 }, 'fund');
 const before = await api('/api/account');
 await api('/api/variables/token?dry_run=1', 'PUT', { value: 'test' });
@@ -176,10 +178,8 @@ assert.equal(account.spend_by_job.constructor, PRICES.run);
 const forecast = (await api('/api/projection')).jobs.find(job => job.job === 'constructor').monthly_microdollars;
 // The current budget is spent, but a 30-day forecast can cross UTC month resets.
 assert(Number.isSafeInteger(forecast) && forecast >= 0 && forecast <= 2 * PRICES.run);
-const transactions = (await api('/api/transactions')).items;
-const spent = -transactions.filter(row => row.kind !== 'deposit').reduce((sum, row) => sum + row.amount_microdollars, 0);
-assert.equal(account.balance_microdollars, transactions.reduce((sum, row) => sum + row.amount_microdollars, 0));
-assert.equal(transactions.filter(row => row.kind === 'run').length, 9);
+// Every charge is in the cost reports: the allowance is what was funded less what was spent.
+const spent = 5000000 - account.balance_microdollars;
 assert.equal((await api('/api/costs')).total_microdollars, spent);
 assert.equal((await hookApi(hookPath, 'POST', {}, 'original')).duplicate, true);
 const hookRuns = (await hookApi('/api/runs?job=j')).items;
@@ -188,7 +188,6 @@ assert.equal(hookRuns[0].cost_microdollars, price('hook'));
 const hookAccount = await hookApi('/api/account');
 assert.equal(hookAccount.held_microdollars, 0);
 assert.equal(hookAccount.balance_microdollars, 1000 - 3 * PRICES.change - price('hook'));
-assert.equal((await hookApi('/api/transactions')).items.filter(row => row.kind === 'run').length, 1);
 for (const group of ['job', 'action']) {
   const costs = await api(`/api/costs?group=${group}`);
   assert.equal(costs.total_microdollars, spent);
@@ -199,20 +198,6 @@ await api('/api/dev/deposit', 'POST', { amount_microdollars: 1000 }, 'top-up');
 await api('/api/dev/deposit', 'POST', { amount_microdollars: 1000 }, 'top-up');
 assert.equal((await api('/api/account')).balance_microdollars, account.balance_microdollars + 1000);
 assert.equal((await api('/api/costs')).total_microdollars, spent);
-// Force a ledger page to archive in real SQLite, then compare every financial row
-// with the pre-archive result. No external payment or run is needed for this check.
-const beforeArchive = (await api('/api/transactions')).items;
-// Long, valid IDs reach the byte boundary with fewer than 120 requests/minute.
-const archiveId = index => `archive-${index}`.padEnd(128, 'x');
-for (let index = 0; index < 50; index++) await api('/api/dev/deposit', 'POST', { amount_microdollars: 1 }, archiveId(index));
-const archived = (await api('/api/transactions')).items;
-assert.equal(archived.length, beforeArchive.length + 50);
-assert.deepEqual(archived.filter(row => !row.id.startsWith('archive-')), beforeArchive);
-assert.equal(archived.reduce((sum, row) => sum + row.amount_microdollars, 0), account.balance_microdollars + 1050);
-assert.equal((await api('/api/account')).balance_microdollars, account.balance_microdollars + 1050);
-assert.equal((await api('/api/costs')).total_microdollars, spent);
-await api('/api/dev/deposit', 'POST', { amount_microdollars: 1 }, archiveId(0));
-assert.deepEqual((await api('/api/transactions')).items, archived);
 await api('/api/jobs/no-budget', 'PUT', { action: 'http', cron: null, budget: { day: 0 } });
 for (let index = 0; index < 3; index++) assert.equal((await api('/api/jobs/no-budget/run', 'POST', {}, `refused-${index}`, 402)).code, 'budget_day');
 const pauses = (await api('/api/runs?job=no-budget')).items;
@@ -224,7 +209,7 @@ for (const name of ['http', 'js', 'gateway']) assert.equal(synced.job_runtime[na
 assert.equal(synced.job_runtime.blocked.last_outcome, 'failure'); assert.equal(synced.held_microdollars, 0);
 assert.equal(synced.job_runtime['no-budget'].paused, 'budget_day');
 assert.deepEqual((await api('/api/runs?job=no-budget')).items, pauses);
-// Observe the account alarm delivering a real deposit wakeup. A budget-paused
+// Observe the account alarm delivering a real wakeup once tally shows new money. A budget-paused
 // job sorts before the balance-paused one, so successful resumption also proves
 // the batch preserved the earlier job's pause instead of reconfiguring it.
 const recoveryApi = localClient(`recovery-${crypto.randomUUID()}`);
@@ -274,8 +259,7 @@ const scheduledAccount = await scheduledApi('/api/account');
 assert.equal(scheduledAccount.job_runtime.scheduled.next_fire, scheduledAt + 60000);
 assert.equal(scheduledAccount.job_runtime.scheduled.last_outcome, 'success');
 assert.equal(scheduledAccount.held_microdollars, 0);
-const scheduledLedger = (await scheduledApi('/api/transactions')).items.filter(row => row.kind === 'run' && row.job === 'scheduled');
-assert.equal(scheduledLedger.length, 1); assert.equal(scheduledLedger[0].amount_microdollars, -PRICES.run);
+assert.equal(scheduledAccount.balance_microdollars, 10000 - 2 * PRICES.change - PRICES.run);
 await scheduledApi('/api/jobs/scheduled', 'PUT', { action: 'ping', cron: '* * * * *', enabled: false, budget: { day: PRICES.run } });
 assert.equal((await scheduledApi('/api/account')).job_runtime.scheduled.next_fire, null);
 let inputAccount;
@@ -289,7 +273,6 @@ assert.equal(inputAccount.balance_microdollars, 800); assert.equal(inputAccount.
 const inputPauses = (await inputApi('/api/runs?job=needs-input')).items;
 assert.equal(inputPauses.length, 1); assert.equal(inputPauses[0].status, 'paused');
 assert.equal(inputPauses[0].reason, 'missing_input'); assert.equal(inputPauses[0].cost_microdollars, 0);
-assert.equal((await inputApi('/api/transactions')).items.filter(row => row.kind === 'run').length, 0);
 await inputApi('/api/dev/deposit', 'POST', { amount_microdollars: 100 }, 'top-up');
 await new Promise(resolve => setTimeout(resolve, 1500));
 assert.equal((await inputApi('/api/account')).job_runtime['needs-input'].paused, 'missing_input');
@@ -297,4 +280,4 @@ assert.deepEqual((await inputApi('/api/runs?job=needs-input')).items, inputPause
 await inputApi('/api/actions/needs-input', 'PUT', { url: 'https://example.com/corrected' });
 await inputApi('/api/jobs/needs-input', 'PUT', { action: 'needs-input', cron: null, budget: { day: 0 } });
 assert.equal((await inputApi('/api/account')).job_runtime['needs-input'].paused, null);
-console.log('Local acceptance passed: combined action-test setup/start with free previews, queued/completed replay and one execution/charge; webhook replay at a one-attempt token limit with one execution/charge; API-key and trigger receipt replay with original charges, preserved revocation/rates, private metadata and current dry-run quotes; transactional config/no-op and pause/resume receipt replay after later edits, dry-run quotes and conflicting intent rejection, deposits, dry runs, HTTP, JS with large UTF-8 standalone and small compact reservations, one settled activation across three jobs sharing an action version, cross-job cooldowns and duplicate runs, constructor-named jobs/actions with numeric spend/costs and budget-capped forecasts, escaped-secret redaction before console/return truncation, native network denial, gateway, separately charged retries with preserved input, ledger/cost agreement, SQLite ledger archival and duplicate deposits across archive boundaries, one log for repeated budget refusals, preserved outcomes after configuration sync, durable deposit resumption without clearing a budget pause, a real scheduled alarm with one charge, next-fire publication and final disable, and one unpaid missing-input schedule pause that survives a deposit and resumes after correction. CPU enforcement requires live acceptance (Miniflare does not enforce production CPU limits).');
+console.log('Local acceptance passed: combined action-test setup/start with free previews, queued/completed replay and one execution/charge; webhook replay at a one-attempt token limit with one execution/charge; API-key and trigger receipt replay with original charges, preserved revocation/rates, private metadata and current dry-run quotes; transactional config/no-op and pause/resume receipt replay after later edits, dry-run quotes and conflicting intent rejection, deposits, dry runs, HTTP, JS with large UTF-8 standalone and small compact reservations, one settled activation across three jobs sharing an action version, cross-job cooldowns and duplicate runs, constructor-named jobs/actions with numeric spend/costs and budget-capped forecasts, escaped-secret redaction before console/return truncation, native network denial, gateway, separately charged retries with preserved input, allowance/cost agreement, duplicate development top-ups, one log for repeated budget refusals, preserved outcomes after configuration sync, durable resumption after new money without clearing a budget pause, a real scheduled alarm with one charge, next-fire publication and final disable, and one unpaid missing-input schedule pause that survives a deposit and resumes after correction. CPU enforcement requires live acceptance (Miniflare does not enforce production CPU limits).');

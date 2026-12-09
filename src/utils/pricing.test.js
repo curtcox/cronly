@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import { price, passesFloor, PRICES } from './pricing.js';
-import { grossUp, COST_POLICY, worstCaseCost, DBA_MAX_VERIFICATIONS, dbaVerifications } from './cost-policy.js';
+import { COST_POLICY, worstCaseCost, DBA_MAX_VERIFICATIONS, dbaVerifications } from './cost-policy.js';
 it('keeps every price above the cost floor, including JS extremes', () => {
   for (const op of ['run', 'hook', 'change', 'read']) {
     for (const action of [{ type: 'http' }, { type: 'ai', provider: 'anthropic' }, { type: 'javascript', cpu_ms: 10, subrequests: 0 }, { type: 'javascript', cpu_ms: 30000, subrequests: 50 }]) {
@@ -45,7 +45,4 @@ it('charges one dbaRequest per verification after timed challenges, within the f
   }
   // Prose's fixed base covers the most verifications a request can carry.
   expect(PRICES.proseBase * COST_POLICY.revenueKept).toBeGreaterThanOrEqual(COST_POLICY.minimumMargin * Math.ceil(DBA_MAX_VERIFICATIONS * COST_POLICY.dbaVerification));
-});
-it('passes payment costs through without reducing the credited deposit', () => {
-  for (const credit of [500, 2000, 100000]) expect(grossUp(credit) * (1 - COST_POLICY.stripeRate) - COST_POLICY.stripeFixedCents).toBeGreaterThanOrEqual(credit);
 });

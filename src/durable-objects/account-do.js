@@ -10,16 +10,16 @@ import { rpc } from '../utils/rpc.js';
 import { price } from '../utils/pricing.js';
 import { dbaVerifications } from '../utils/cost-policy.js';
 import { parseScopes } from '../auth/scopes.js';
-import { funds, reserve, settle, deposit, charge } from './ledger.js';
+import { funds, reserve, settle, charge } from './ledger.js';
+import { tallyMeter, tallyAccount, refusalError, topupUrl, LOCAL_ACCOUNT } from './tally.js';
 import { beginSecretRotation, finishSecretRotation } from './secret-rotation.js';
 import { accountMoney, accountMetric } from './account-money.js';
-import { listLedger } from './ledger-history.js';
 import { getHold, listHolds, putHold } from './hold-storage.js';
 import { runActivity } from './run-activity.js';
 import { visibleJobs } from '../auth/job-patterns.js';
 import { dbaAccountOp } from './dba-account.js';
 import { closeAccount, exportAccount } from './account-lifecycle.js';
-import { consentOp, queueRunEvent, flushSiteEvent, queueAccountEvent, checkLowBalance } from '../services/site-event-producer.js';
+import { consentOp, queueRunEvent, flushSiteEvent, queueAccountEvent, checkLowBalance, rearmLowBalance } from '../services/site-event-producer.js';
 
 // Wake the alarm by `at` at the latest (site-event outbox flushes).
 const alarmBy = async (tx, at) => { const alarm = await tx.getAlarm(); if (alarm === null || alarm > at) await tx.setAlarm(at); };
@@ -31,7 +31,18 @@ export class AccountDO {
     try {
       const args = await request.json();
       if (args.op === 'sync-jobs') { await this.syncJobs(); return Response.json({}); }
-      const result = await this.storage.transaction(tx => this.dispatch(tx, args));
+      // Re-read the allowance from tally (local dev funding; outside any transaction).
+      if (args.op === 'tally-refresh') {
+        const account = await this.storage.transaction(tx => tallyAccount(tx));
+        const refreshed = account ? await this.meter().refresh(account) : null;
+        await this.storage.transaction(async tx => {
+          await rearmLowBalance(tx);
+          // New money wakes jobs paused for funds now, rather than at their hourly recheck.
+          if (refreshed?.ok && refreshed.allowance_microdollars > 0 && await tx.get('tally:refused')) { await tx.delete('tally:refused'); await this.nudge(tx); }
+        });
+        return Response.json({ balance_microdollars: (await this.storage.transaction(tx => funds(tx))).balance_microdollars });
+      }
+      const result = await this.funded(tx => this.dispatch(tx, args));
       if (args.op === 'init' && result.needs_registration && this.env.SAFETY) {
         await rpc(this.env.SAFETY, 'global', 'register', { account: args.account });
         await this.storage.transaction(async tx => { const profile = await tx.get('profile'); await tx.put('profile', { ...profile, platform_registered: true }); });
@@ -45,6 +56,8 @@ export class AccountDO {
       case 'init': {
         if (!await tx.get('profile')) {
           await tx.put('profile', { id: args.account, created_at: Date.now() });
+          // Local development has no devicebasedauth.org link, so the cronly id pays in local tally.
+          if (this.env.ENVIRONMENT === 'local') await tx.put(LOCAL_ACCOUNT, args.account);
           await tx.put('balance', 0);
         }
         const profile = await tx.get('profile'); return { ...profile, needs_registration: !profile.platform_registered };
@@ -57,8 +70,8 @@ export class AccountDO {
         const spent = Object.fromEntries(await Promise.all(summaryCredentialIds(args.credentials).map(async cid => [cid, Object.hasOwn(monthly?.budget_spent?.key || {}, cid) ? monthly.budget_spent.key[cid] : (await tx.get(`spent:key:${cid}:${day.slice(0, 7)}`)) || 0])));
         return { credential_spend_version: 1, credential_spend_month: day.slice(0, 7), spent_month_by_credential: spent, site: 'cronly.org', account: profile.id, handle: null, status: profile.frozen ? 'frozen' : 'active', balance_microdollars, held_microdollars,
           spent_today_microdollars: daily?.spent_microdollars || 0, spent_month_microdollars: monthly?.spent_microdollars || 0,
-          caps: { daily_microdollars: null, monthly_microdollars: null }, refundable: true,
-          links: { dashboard: 'https://cronly.org/app.html', deposit: 'https://cronly.org/app.html#account' }, as_of: new Date().toISOString() };
+          caps: { daily_microdollars: null, monthly_microdollars: null }, refundable: false, ledger: 'tally',
+          links: { dashboard: 'https://cronly.org/app.html', deposit: topupUrl(this.env) }, as_of: new Date().toISOString() };
       }
       case 'meter-summary': {
         if (args.dry_run) return { quote_microdollars: price('read', {}, { dba: args.dba }), cost_microdollars: 0 };
@@ -71,13 +84,9 @@ export class AccountDO {
         const { holds, ...balance } = await funds(tx);
         const state = await accountMoney(tx); const day = new Date().toISOString().slice(0, 10);
         const daily = await accountMetric(tx, day, state); const monthly = await accountMetric(tx, day.slice(0, 7), state);
-        return { ...await tx.get('profile'), ...balance, job_runtime: Object.fromEntries([...(await tx.list({ prefix: 'runtime:' }))].map(([key, value]) => [key.slice('runtime:'.length), value])), spend_by_job: monthly?.by_job || {}, spend_today_by_job: daily?.by_job || {}, spent_today_microdollars: daily?.spent_microdollars || 0, spent_month_microdollars: monthly?.spent_microdollars || 0, holds: holds.map(({ id, amount, expires_at }) => ({ id, amount, expires_at })) };
+        return { ...await tx.get('profile'), ...balance, topup_url: topupUrl(this.env), job_runtime: Object.fromEntries([...(await tx.list({ prefix: 'runtime:' }))].map(([key, value]) => [key.slice('runtime:'.length), value])), spend_by_job: monthly?.by_job || {}, spend_today_by_job: daily?.by_job || {}, spent_today_microdollars: daily?.spent_microdollars || 0, spent_month_microdollars: monthly?.spent_microdollars || 0, holds: holds.map(({ id, amount, expires_at }) => ({ id, amount, expires_at })) };
       }
       case 'reserve': return reserve(tx, { ...args, ...await keyBudget(tx, args.key_id) });
-      case 'deposit-status': {
-        const receipt = await tx.get(`deposit:${args.id}`);
-        return { credited: !!receipt, credit_microdollars: receipt?.amount || 0, credited_at: receipt?.created_at ?? null };
-      }
       case 'gateway-request': {
         const hold = await getHold(tx, args.id);
         assert(hold?.claimed && hold.expires_at > Date.now() && hold.execution?.action?.type === 'javascript', 'invalid_capability', 'Run is not active', 403);
@@ -263,19 +272,7 @@ export class AccountDO {
         if (live) await checkLowBalance(tx, this.env, { id: `low:${args.id}`, alarmBy });
         return settled;
       }
-      case 'dev-deposit': assert(this.env.ENVIRONMENT === 'local', 'not_found', 'Not found', 404);
-      // falls through: local deposits behave like real ones, site events included
-      case 'deposit': {
-        const result = await deposit(tx, args.id, args.amount);
-        if (!result.duplicate) {
-          await this.nudge(tx);
-          await checkLowBalance(tx, this.env, { id: `low:${args.id}`, alarmBy });
-          await queueAccountEvent(tx, this.env, { type: 'balance.deposited', id: args.id, alarmBy, data: { amount_microdollars: args.amount, balance_microdollars: result.balance_microdollars } });
-        }
-        return result;
-      }
       case 'list': {
-        if (args.prefix === 'ledger:') return listLedger(tx, args);
         const entries = [...await tx.list({ prefix: args.prefix, ...(args.cursor ? args.reverse ? { end: args.cursor } : { startAfter: args.cursor } : {}), limit: Math.min(args.limit || 1000, 1000), reverse: args.reverse || false })];
         return { items: entries.map(([, value]) => value), next_cursor: entries.length === Math.min(args.limit || 1000, 1000) ? entries.at(-1)[0] : null };
       }
@@ -303,6 +300,29 @@ export class AccountDO {
       }
       case 'dba-link-begin': case 'dba-link-take': case 'dba-link-status': case 'dba-authenticate': case 'dba-key-status': case 'dba-key-revoked': return dbaAccountOp(tx, args);
       default: assert(false, 'unknown_operation', 'Unknown internal operation', 404);
+    }
+  }
+  /** tally's meter for this object (settlement and lease renewal); created once. */
+  meter() { return (this.tallyMeter ||= tallyMeter(this.env, this.storage)); }
+  /**
+   * Runs `work` in a storage transaction. A charge the local lease cannot cover rolls the
+   * transaction back with `error.lease`; the lease is then renewed from tally (outside any
+   * transaction: it is a network call) and the work runs again. Refusals become 402 or 503.
+   */
+  async funded(work) {
+    for (let attempt = 0; ; attempt++) {
+      try { return await this.storage.transaction(work); } catch (error) {
+        if (!error?.lease || attempt >= 2) throw error;
+        const renewed = await this.meter().ensure(error.lease.account, error.lease.amount);
+        // tally does not tell cronly when money arrives. A renewal it once refused and now grants
+        // means it did, so jobs paused for funds wake (they also look again hourly).
+        if (!renewed.ok) {
+          if (renewed.code === 'allowance_exhausted' && !(await this.storage.get('tally:refused'))) await this.storage.put('tally:refused', Date.now());
+          throw refusalError(renewed, this.env);
+        }
+        if (await this.storage.get('tally:refused')) await this.storage.transaction(async tx => { await tx.delete('tally:refused'); await this.nudge(tx); });
+        await this.storage.transaction(tx => rearmLowBalance(tx));
+      }
     }
   }
   async nudge(tx, reason = 'insufficient_balance') {
@@ -349,6 +369,9 @@ export class AccountDO {
     await runDueJobTask(this);
     await flushJobTask(this);
     if (await flushSiteEvent(this)) await this.storage.transaction(async tx => { const at = Date.now() + 1000; const alarm = await tx.getAlarm(); if (alarm === null || alarm > at) await tx.setAlarm(at); });
+    // Settle what is due with tally (batched per object); retries keep their own backoff.
+    const flushed = await this.meter().flush().catch(() => ({ next_at: Date.now() + 60000 }));
+    if (flushed.next_at !== null) await this.storage.transaction(tx => alarmBy(tx, Math.max(flushed.next_at, Date.now() + 1000)));
     try { await this.syncJobs(); } catch {
       // Synchronization may yield to new reservations. Its retry must not delay
       // either the next existing expiry or a newly committed hold's deadline.

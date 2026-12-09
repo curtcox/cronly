@@ -70,7 +70,7 @@ for (const failure of ['billing-reply', 'trigger-write']) {
     expect((await api('/api/jobs/j/triggers', 'GET')).items).toEqual([{ id: recovered.id, rate_per_minute: 23, revoked: false }]);
     cold(); expect(await api()).toEqual(recovered);
     expect((await account('account')).balance_microdollars).toBe(9700);
-    expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.id.startsWith('trigger:'))).toHaveLength(1);
+    expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.id.startsWith('trigger:'))).toHaveLength(1);
   });
 }
 
@@ -124,7 +124,7 @@ for (const failure of ['billing-reply', 'trigger-write']) {
     cold(); expect(await api(path, 'DELETE')).toEqual(recovered);
     expect((await api('/api/jobs/j/triggers', 'GET')).items).toEqual([{ id: created.id, rate_per_minute: 23, revoked: true }]);
     expect((await account('account')).balance_microdollars).toBe(9600);
-    expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.id.startsWith('trigger:'))).toHaveLength(2);
+    expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.id.startsWith('trigger:'))).toHaveLength(2);
   });
 }
 

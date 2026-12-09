@@ -5,7 +5,7 @@ import { namespace } from '../test-utils/storage.js';
 import { rpc } from './utils/rpc.js';
 import { signToken, digest } from './auth/crypto.js';
 import { price } from './utils/pricing.js';
-import { depositUrl } from './utils/money-response.js';
+import { topupUrl } from './durable-objects/tally.js';
 let env;
 const account = (op, args = {}) => rpc(env.ACCOUNTS, 'alice', op, args);
 async function api(path, { method = 'GET', body, auth = 'LocalDev alice', id } = {}) {
@@ -39,12 +39,14 @@ it('adds price/operation/sufficiency to free previews without altering the walle
   expect((await account('config')).variables).toEqual({});
   const quote = await api('/api/quote?op=read', { auth: null }); expect(quote.data).toMatchObject({ operation: 'read', price_microdollars: price('read') });
 });
-it('distinguishes required price from the funding shortfall and supplies a local deposit link', async () => {
+it('distinguishes required price from the funding shortfall and links to tally to add money', async () => {
   await account('reserve', { id: 'existing-hold', kind: 'run', amount: 9975 });
   const refused = await api('/api/variables/new', { method: 'PUT', body: { value: 'draft' } });
   expect(refused.response.status).toBe(402);
-  expect(refused.data).toMatchObject({ required_microdollars: price('change'), needed_microdollars: 75, deposit_url: 'http://localhost:8788/app.html#account', cost_microdollars: 0 });
-  for (const APP_ORIGIN of ['invalid', 'https://private:password@example.test', 'http://example.test']) expect(depositUrl({ APP_ORIGIN })).toBe('https://cronly.org/app.html#account');
+  const tally = 'https://tally.devicebasedauth.org/?service=cronly';
+  expect(refused.data).toMatchObject({ required_microdollars: price('change'), needed_microdollars: 75, topup_url: tally, deposit_url: tally, cost_microdollars: 0 });
+  for (const TALLY_ORIGIN of ['invalid', 'https://private:password@example.test']) expect(topupUrl({ TALLY_ORIGIN })).toMatch(/^https:\/\/tally\.devicebasedauth\.org\//);
+  expect(topupUrl({ TALLY_ORIGIN: 'http://localhost:8790' })).toBe('http://localhost:8790/?service=cronly');
 });
 it('keeps headers consistent with a replayed receipt after later mutations', async () => {
   const options = { method: 'PUT', body: { value: 'first' }, id: 'same-write' };

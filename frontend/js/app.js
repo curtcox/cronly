@@ -3,10 +3,9 @@ import { $, content, state, currentPage, setRenderer, notify, clearNotice, downl
 import { review, reviewed, runInput } from './review.js';
 import { definitionsPage, cronPreview, updateJsPrice, updateJobPrice, translateJob } from './definitions.js';
 import { upcomingPage, runsPage, costsPage, filterUpcoming, filterCosts, exportRuns } from './history.js';
-import { dashboard, askPage, accountPage, ask, pageTransactions } from './pages.js';
+import { dashboard, askPage, accountPage, ask } from './pages.js';
 import { dbaClick, finishDbaLink } from './dba.js';
 import { savedDevice, enrollDevice, loadSdk, grantsSession } from './device.js';
-import { deposit } from './payments.js';
 import { jobAccessClick, submitJobAccess } from './job-access.js';
 import { cancelOneShot, scheduleOneShot } from './one-shots.js';
 
@@ -38,7 +37,6 @@ content.addEventListener('click', async event => {
   const button = event.target.closest('button'); if (!button) return;
   const page = location.hash.slice(1) || 'dashboard';
   try {
-    if (button.dataset.transactionsCursor || button.id === 'latest-transactions') await pageTransactions(button, button.dataset.transactionsCursor);
     if (button.dataset.runsCursor) { const query = new URLSearchParams(state.runsQuery); query.delete('before'); query.set('cursor', button.dataset.runsCursor); await runsPage(`?${query}`); }
     if (button.dataset.edit) { state.editing = button.dataset.edit; await definitionsPage(page); }
     if (button.id === 'new-definition') { state.editing = null; await definitionsPage(page); }
@@ -80,6 +78,8 @@ content.addEventListener('click', async event => {
 content.addEventListener('submit', async event => {
   event.preventDefault(); const form = event.target; const data = new FormData(form); const fields = Object.fromEntries(data);
   try {
+    // Local mode only: development credit through the local tally (production money is added in tally).
+    if (form.id === 'deposit-form') await reviewed('/api/dev/deposit', 'POST', { amount_microdollars: Number(fields.amount) * 1000000 }, undefined, () => form.isConnected);
     if (form.id === 'job-access-form') await submitJobAccess(form);
     if (form.id === 'one-shot-form') await scheduleOneShot(form);
     if (form.id === 'definition-form') {
@@ -94,7 +94,6 @@ content.addEventListener('submit', async event => {
     if (form.id === 'costs-filter') await filterCosts(form, data);
     if (form.id === 'key-form') await reviewed('/api/keys', 'POST', { name: fields.name, scopes: data.getAll('scopes'), daily_spend_microdollars: fields.daily_spend_microdollars === '' ? null : Number(fields.daily_spend_microdollars) }, async result => { await render(); $('#new-key-result').innerHTML = `<p>Copy your key now:</p><pre>${e(result.token)}</pre>`; });
     if (form.id === 'config-form') await reviewed('/api/config', 'PUT', JSON.parse(fields.config));
-    if (form.id === 'deposit-form') await deposit(form, Number(fields.amount));
     if (form.id === 'ask-form') await ask(form, fields);
   } catch (error) { notify(error.message, true); }
 });

@@ -62,8 +62,8 @@ for (const mode of ['compact', 'standalone']) {
     expect(put).not.toHaveBeenCalled();
     const day = await accountMetric(storage, '2026-11-30');
     expect(day.by_job.j).toBe(2 * maximum - PRICES.jsActivation);
-    const ledger = (await call('list', { prefix: 'ledger:' })).items.filter(row => row.kind === 'run');
-    expect(ledger.map(row => row.amount_microdollars).sort((a, b) => a - b)).toEqual([-maximum, -(maximum - PRICES.jsActivation), 0]);
+    const ledger = (await call('list', { prefix: 'receipt:' })).items.filter(row => row.kind === 'run');
+    expect(ledger.map(row => 0 - row.charged).sort((a, b) => a - b)).toEqual([-maximum, -(maximum - PRICES.jsActivation), 0]);
     expect((await call('account')).held_microdollars).toBe(0);
   });
 

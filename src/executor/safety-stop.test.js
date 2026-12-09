@@ -77,7 +77,7 @@ for (const stop of ['operator', 'analytics']) for (const type of ['http', 'javas
       expect(await rpc(env.JOBS, 'a:j', 'run', { id: 'r' })).toMatchObject({ status: 'failure', cost_microdollars: 0, error: 'Paused by cost safety brake' });
       expect((await job.storage.get('history:r')).retry).toBeUndefined();
       expect(await account('account')).toMatchObject({ balance_microdollars: before.balance_microdollars, held_microdollars: 0, spent_today_microdollars: before.spent_today_microdollars });
-      expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.id === 'r')).toMatchObject([{ amount_microdollars: 0 }]);
+      expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.id === 'r')).toMatchObject([{ charged: 0 }]);
       expect((await storage.list({ prefix: 'activation:' })).size).toBe(0);
 
       // A skipped isolate must not discount the first actual activation later.

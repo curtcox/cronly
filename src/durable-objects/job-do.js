@@ -11,6 +11,7 @@ import { dbaStatusRevoked } from '../auth/dba.js';
 import { dispatchOneShots, oneShotTimers, oneShots } from './one-shots.js';
 
 const DAY = 86400000;
+export const BALANCE_RECHECK_MS = 3600000;
 /** Per-job alarm and run log. Never waits for customer HTTP inside the DO. */
 export class JobDO {
   constructor(ctx, env) { this.ctx = ctx; this.storage = ctx.storage; this.env = env; }
@@ -164,10 +165,14 @@ export class JobDO {
       if (moneyRefusal || scheduledInputRefusal || creatorRefusal || error.code === 'job_creator_unknown') {
         if (finalize) settings.last_outcome = finalize.last_outcome;
         const prior = JSON.stringify(settings);
+        const recheck = settings.paused === 'insufficient_balance' && settings.resume_at > Date.now() ? settings.resume_at : Date.now() + BALANCE_RECHECK_MS;
         settings.paused = error.code;
         delete settings.resume_at;
         if (['budget_day', 'key_budget_day'].includes(error.code)) settings.resume_at = Date.parse(new Date(Date.now() + DAY).toISOString().slice(0, 10));
         if (['budget_month', 'key_budget_month'].includes(error.code)) { const date = new Date(); settings.resume_at = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1); }
+        // Money is added in tally, which does not tell cronly. A schedule refused for funds looks
+        // again hourly (one lease request to tally), and the user can resume it at once.
+        if (error.code === 'insufficient_balance') settings.resume_at = recheck; // repeated refusals keep the first deadline
         // Publish before committing the pause: a failed publication must leave
         // the due schedule available for alarm redelivery, even without a hold.
         await this.publish(settings);

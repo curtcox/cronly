@@ -36,7 +36,7 @@ for (const operation of ['pause', 'resume']) {
     expect(await api(operation)).toEqual(original);
     expect((await account('config')).jobs.j).toMatchObject({ enabled: job.enabled, budget: { day: 5000 } });
     expect(await rpc(env.JOBS, 'a:j', 'status')).toMatchObject({ job: { enabled: job.enabled, budget: { day: 5000 } } });
-    expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.kind === 'change')).toHaveLength(3);
+    expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.kind === 'change')).toHaveLength(3);
   });
 }
 
@@ -67,7 +67,7 @@ it('keeps a failed publication in the durable outbox and recovers once after res
   expect(await rpc(env.JOBS, 'a:j', 'status')).toMatchObject({ job: { enabled: false } });
   expect(await env.ACCOUNTS.get('a').storage.get('sync:j')).toBeUndefined();
   expect(await api('pause')).toEqual(saved);
-  expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.kind === 'change')).toHaveLength(2);
+  expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.kind === 'change')).toHaveLength(2);
 });
 
 it('rolls back the toggle, charge and sync outbox when its receipt cannot persist', async () => {

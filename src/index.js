@@ -1,5 +1,6 @@
 import { jobAccess } from './api/job-access.js';
-import { moneyHeaders, quoteAliases, depositUrl } from './utils/money-response.js';
+import { moneyHeaders, quoteAliases } from './utils/money-response.js';
+import { devFund, topupUrl } from './durable-objects/tally.js';
 import { consumeJobMaintenance } from './executor/job-maintenance.js';
 import { isDbaKeyId } from './durable-objects/dba-account.js';
 import { summaryCredentialIds } from './services/summary-credentials.js';
@@ -18,7 +19,6 @@ import { consume } from './executor/consumer.js';
 import { rotateSecret } from './executor/rotate-secret.js';
 import { definitions, keys } from './api/definitions.js';
 import { clerkWebhook } from './auth/clerk-webhook.js';
-import { checkout, checkoutStatus, stripeWebhook } from './api/payments.js';
 import { dbaLink } from './api/dba.js';
 import { accountLifecycle } from './api/account-lifecycle.js';
 import { dbaEvent } from './api/dba-events.js';
@@ -30,7 +30,6 @@ import { dbaPreflight, withDbaCors } from './auth/dba-cors.js';
 import { explainCron } from './services/cron.js';
 import { PUBLIC, SESSION, ACCOUNT_SESSION, USER_SCOPES, canAccess } from './auth/scopes.js';
 import { authenticate, forwardAuth } from './auth/middleware.js';
-import { money } from './durable-objects/ledger.js';
 import { errorResponse, assert, readJson } from './utils/errors.js';
 import { rpc } from './utils/rpc.js';
 import { price, PRICES } from './utils/pricing.js';
@@ -68,12 +67,9 @@ export const API_ROUTES = [
   { method: 'GET', path: '/api/account/export', access: ACCOUNT_SESSION, handler: 'account-export' },
   { method: 'DELETE', path: '/api/account', access: ACCOUNT_SESSION, handler: 'account-close' },
   { method: 'GET', path: '/api/quote', access: PUBLIC, handler: 'quote' },
+  // Local development: funds the account in a local tally (money itself lives in tally).
   { method: 'POST', path: '/api/dev/deposit', access: SESSION, handler: 'dev-deposit' },
   { method: 'POST', path: '/webhooks/clerk', access: PUBLIC, handler: 'clerk-webhook' },
-  { method: 'POST', path: '/webhooks/stripe', access: PUBLIC, handler: 'stripe-webhook' },
-  { method: 'POST', path: '/api/payments/checkout', access: SESSION, handler: 'checkout' },
-  { method: 'GET', path: '/api/payments/checkout/:id', access: SESSION, handler: 'checkout-status' },
-  { method: 'GET', path: '/api/transactions', access: 'read', handler: 'transactions' },
   { method: 'GET', path: '/api/audit', access: 'read', handler: 'audit' },
   ...['GET', 'POST'].map(method => ({ method, path: '/api/jobs/:name/triggers', access: method === 'GET' ? 'read' : 'change', handler: 'triggers' })),
   { method: 'DELETE', path: '/api/jobs/:name/triggers/:id', access: 'change', handler: 'triggers' },
@@ -137,11 +133,7 @@ async function handle(route, request, env, auth) {
     case 'keys': return keys(route, request, env, auth);
     case 'dba-link-status': case 'dba-link-start': case 'dba-link-finish': case 'dba-link-delete': return dbaLink(route, request, env, auth);
     case 'clerk-webhook': return clerkWebhook(request, env);
-    case 'stripe-webhook': return stripeWebhook(request, env);
     case 'account-export': case 'account-close': return accountLifecycle(route, request, env, auth, dryRun);
-    case 'checkout': return checkout(request, env, auth, dryRun);
-    case 'checkout-status': return checkoutStatus(env, auth, route.params.id);
-    case 'transactions': return rpc(env.ACCOUNTS, auth.account, 'list', { prefix: 'ledger:', reverse: true, cursor: url.searchParams.get('cursor') });
     case 'audit': return rpc(env.ACCOUNTS, auth.account, 'list', { prefix: 'audit:', reverse: true, cursor: url.searchParams.get('cursor') });
     case 'cron-explain': { const body = await readJson(request); return { ...explainCron(body.cron, body.timezone), cost_microdollars: 0 }; }
     case 'openapi': return openapi(API_ROUTES);
@@ -168,13 +160,18 @@ async function handle(route, request, env, auth) {
       return { quote_microdollars: op === 'prose' ? proseQuote('ask') : price(op, action, { dba, unattended }), cost_microdollars: 0 };
     }
     case 'dba-summary': return rpc(env.ACCOUNTS, auth.account, 'dba-summary', { credentials: summaryCredentialIds(url.searchParams.get('credentials')) });
-    case 'site-discovery': return {"name": "cronly.org", "namespace": "cronly", "origin": "https://cronly.org", "summary_url": "https://cronly.org/api/dba/summary", "openapi_url": "https://cronly.org/openapi.json", "llms_url": "https://cronly.org/llms.txt", "mcp_url": "https://cronly.org/mcp", "link_url": "https://cronly.org/app.html#account", "deposit_url": "https://cronly.org/app.html#account", "events_jwks_url": "https://cronly.org/.well-known/jwks.json", "service_tokens": ["joined-view"], "credential_spend_version": 1, "credential_spend_covers_recurring": true};
+    case 'site-discovery': return {"name": "cronly.org", "namespace": "cronly", "origin": "https://cronly.org", "summary_url": "https://cronly.org/api/dba/summary", "openapi_url": "https://cronly.org/openapi.json", "llms_url": "https://cronly.org/llms.txt", "mcp_url": "https://cronly.org/mcp", "link_url": "https://cronly.org/app.html#account", "deposit_url": topupUrl(env), "events_jwks_url": "https://cronly.org/.well-known/jwks.json", "service_tokens": ["joined-view"], "credential_spend_version": 1, "credential_spend_covers_recurring": true};
     case 'account': return rpc(env.ACCOUNTS, auth.account, 'account');
     case 'dev-deposit': {
       assert(env.ENVIRONMENT === 'local', 'not_found', 'Not found', 404);
-      const body = await readJson(request); money(body.amount_microdollars);
-      if (dryRun) return { quote_microdollars: 0, cost_microdollars: 0, development_credit_microdollars: body.amount_microdollars };
-      return rpc(env.ACCOUNTS, auth.account, 'dev-deposit', { id: request.headers.get('Idempotency-Key') || crypto.randomUUID(), amount: body.amount_microdollars });
+      const body = await readJson(request); const amount = body.amount_microdollars;
+      assert(Number.isSafeInteger(amount) && amount > 0, 'invalid_money', 'Expected positive integer micro-dollars');
+      if (dryRun) return { quote_microdollars: 0, cost_microdollars: 0, development_credit_microdollars: amount };
+      const { tally_account: account } = await rpc(env.ACCOUNTS, auth.account, 'account');
+      assert(account, 'dba_link_required', 'Link a devicebasedauth.org account to pay for cronly', 402);
+      await devFund(env, account, amount, request.headers.get('Idempotency-Key') || crypto.randomUUID());
+      const { balance_microdollars } = await rpc(env.ACCOUNTS, auth.account, 'tally-refresh');
+      return { development_credit_microdollars: amount, balance_microdollars, cost_microdollars: 0 };
     }
   }
 }
@@ -254,7 +251,8 @@ const worker = {
     } catch (error) {
       let balance; if (auth) { try { balance = (await rpc(env.ACCOUNTS, auth.account, path === '/api/dba/summary' ? 'dba-summary' : 'account')).balance_microdollars; } catch { /* Preserve the original failure. */ } }
       error.details = { ...error.details, cost_microdollars: cost + (Number.isSafeInteger(error.details?.cost_microdollars) ? error.details.cost_microdollars : 0), balance_microdollars: error.details?.balance_microdollars ?? balance };
-      if (error.code === 'insufficient_balance') error.details.deposit_url = depositUrl(env);
+      // Money is added in tally; deposit_url stays as an alias of topup_url (DBA spec/conventions.md).
+      if (['insufficient_balance', 'dba_link_required'].includes(error.code)) { error.details.topup_url = topupUrl(env); error.details.deposit_url = error.details.topup_url; }
       const response = errorResponse(error);
       for (const [name, value] of Object.entries(moneyHeaders(error.details))) response.headers.set(name, value);
       if (new URL(request.url).pathname.startsWith('/hook/')) { response.headers.set('Access-Control-Allow-Origin', '*'); response.headers.set('Access-Control-Expose-Headers', 'X-Cost-Microdollars, X-Balance-Microdollars'); }

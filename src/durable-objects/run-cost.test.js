@@ -84,14 +84,8 @@ for (const activityMode of ['ordinary', 'eviction']) for (const holdMode of ['co
         job.historyCache = null; // Include the cold object's index scan.
         const accountStorage = env.ACCOUNTS.get('a').storage;
         if (activityMode === 'eviction') await accountStorage.put('recent-jobs', { items: Array.from({ length: 100 }, (_, index) => [`old-${index}`, Date.now() - 1000]) });
-        // Include a full ledger buffer: this run must archive a page as well as
-        // roll over/archive money summaries in the corresponding scenarios.
-        const state = await accountStorage.get('balance');
-        while (state.ledger.items.length < 100) {
-          const sequence = ++state.ledger.sequence;
-          state.ledger.items.push([`ledger:${state.ledger.timestamp}:~${String(sequence).padStart(16, '0')}:seed`, { id: `seed-${sequence}`, amount_microdollars: 0, created_at: state.ledger.timestamp }]);
-        }
-        await accountStorage.put('balance', state);
+        // Measure a run on a lease already granted: renewal is one tally call per lease, not per run.
+        expect((await env.ACCOUNTS.get('a').meter().ensure('a', 50000)).ok).toBe(true);
         await accountStorage.deleteAlarm(); // Include a fresh hold's expiry alarm.
         usage.writes = 0; usage.requests = 0; usage.reads = 0; usage.workerRequests = 0;
         if (mode === 'schedule') { job.storage.alarm = null; usage.requests++; await job.alarm(); }

@@ -1,3 +1,4 @@
+import { setSpendable } from '../../test-utils/fake-tally.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AccountDO } from './account-do.js';
 import { JobDO } from './job-do.js';
@@ -20,8 +21,7 @@ async function setup(reason) {
   await account('sync-jobs');
   const accountStorage = env.ACCOUNTS.get('a').storage;
   if (reason === 'insufficient_balance') {
-    const state = await accountStorage.get('balance');
-    await accountStorage.put('balance', { ...state, balance_microdollars: 0 });
+    await setSpendable(env, accountStorage, 0);
   }
   return { env, account, start, object: env.JOBS.get('a:j'), accountStorage };
 }
@@ -86,8 +86,7 @@ it('retries a failed pause publication before durably recording one pause', asyn
 
 it('records a new pause reason and resumes at the next budget window', async () => {
   const { env, account, start, object, accountStorage } = await setup('budget_day');
-  const state = await accountStorage.get('balance');
-  await accountStorage.put('balance', { ...state, balance_microdollars: 0 });
+  await setSpendable(env, accountStorage, 0);
   await expect(start('no-balance')).rejects.toMatchObject({ code: 'insufficient_balance' });
   await account('deposit', { id: 'top-up', amount: 1000 });
   await expect(start('no-budget')).rejects.toMatchObject({ code: 'budget_day' });

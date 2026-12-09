@@ -9,8 +9,8 @@ import { beginJobAccess, finishJobAccess } from './job-coordinator.js';
 import { decodeJws } from '../vendor/devicebasedauth/jose.js';
 import { verifyProof } from '../vendor/devicebasedauth/credential.js';
 import { executeHttp } from './http.js';
-import { PRICES, price, passesFloor } from '../utils/pricing.js';
-import { COST_POLICY, worstCaseCost } from '../utils/cost-policy.js';
+import { PRICES, price, passesFloor, floorCost } from '../utils/pricing.js';
+import { COST_POLICY } from '../utils/cost-policy.js';
 import { normalize, validateConfig } from '../services/definitions.js';
 let env, issuer, issued, execution, context, balance;
 const call = (op, args = {}) => rpc(env.ACCOUNTS, 'alice', op, args);
@@ -106,8 +106,8 @@ it('enforces the authorizing API key after claim', async () => {
   await expect(executeHttp(execution, context, env, {})).rejects.toMatchObject({ code: 'invalid_auth' }); expect(env.OUTBOUND_FETCH).not.toHaveBeenCalled();
 });
 it('uses the minimum proof surcharge that passes its measured floor', () => {
-  expect(price('dba_job_proof')).toBe(20); expect(passesFloor('dba_job_proof')).toBe(true);
-  expect((price('dba_job_proof') - 1) * COST_POLICY.revenueKept).toBeLessThan(Math.ceil(worstCaseCost('dba_job_proof')) * COST_POLICY.minimumMargin);
+  expect(price('dba_job_proof')).toBe(22); expect(passesFloor('dba_job_proof')).toBe(true);
+  expect((price('dba_job_proof') - 1) * COST_POLICY.revenueKept).toBeLessThan(floorCost('dba_job_proof', {}, {}, price('dba_job_proof') - 1));
   for (const op of ['run', 'hook']) for (let dba = 0; dba <= 6; dba++) expect(passesFloor(op, normalize('actions', action()), { dba })).toBe(true);
 });
 it('accepts only whole Authorization templates and refuses keys in bodies, URLs or DPoP', () => {

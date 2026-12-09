@@ -2,8 +2,8 @@ import { beforeEach, expect, it } from 'vitest';
 import { AccountDO } from './account-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { rpc } from '../utils/rpc.js';
-import { price, passesFloor } from '../utils/pricing.js';
-import { worstCaseCost, COST_POLICY } from '../utils/cost-policy.js';
+import { price, passesFloor, floorCost, PRICES } from '../utils/pricing.js';
+import { COST_POLICY } from '../utils/cost-policy.js';
 import { openJobIdentity } from '../executor/job-identity.js';
 
 let env;
@@ -70,8 +70,8 @@ it('preserves keys and their pinned owner across master rotation and link change
   await account('job-dba-rotate', { name: 'nightly', id: 'changed' });
   expect((await openJobIdentity(env, 'alice', 'nightly', (await storage().get('dba-job:nightly')).identity)).requested_account).toBe('acct_alice');
 });
-it('reuses the normal change price at its floor, including up to six incoming verifications', () => {
-  expect(price('dba_job')).toBe(price('change')); expect((price('dba_job') - 1) * COST_POLICY.revenueKept).toBeLessThan(COST_POLICY.minimumMargin * Math.ceil(worstCaseCost('dba_job')));
+it('prices broker setup at its floor, including up to six incoming verifications', () => {
+  expect(price('dba_job')).toBe(PRICES.dbaJob); expect((price('dba_job') - 1) * COST_POLICY.revenueKept).toBeLessThan(floorCost('dba_job', {}, {}, price('dba_job') - 1));
   for (let dba = 0; dba <= 6; dba++) expect(passesFloor('dba_job', {}, { dba })).toBe(true);
 });
 
@@ -114,11 +114,11 @@ it('rotates retained keys after deletion/unlink, skips current versions and fail
   env.SECRETS_KEYRING = JSON.stringify({ active: 'new', keys: { v1: 'job-state-test-master', new: 'new-master' } });
   const balance = (await account('account')).balance_microdollars;
   const rows = await tx.list({});
-  expect(await account('job-dba-rotate', { name: 'nightly', id: 'preview', dry_run: true })).toMatchObject({ needs_rotation: true, quote_microdollars: price('change'), cost_microdollars: 0 });
+  expect(await account('job-dba-rotate', { name: 'nightly', id: 'preview', dry_run: true })).toMatchObject({ needs_rotation: true, quote_microdollars: price('dba_job'), cost_microdollars: 0 });
   expect(await tx.list({})).toEqual(rows);
-  expect(await account('job-dba-rotate', { name: 'nightly', id: 'rewrap' })).toMatchObject({ rotated: true, cost_microdollars: price('change') });
+  expect(await account('job-dba-rotate', { name: 'nightly', id: 'rewrap' })).toMatchObject({ rotated: true, cost_microdollars: price('dba_job') });
   await account('job-dba-rotate', { name: 'nightly', id: 'rewrap' });
-  expect((await account('account')).balance_microdollars).toBe(balance - price('change'));
+  expect((await account('account')).balance_microdollars).toBe(balance - price('dba_job'));
   delete env.SECRETS_MASTER_KEY;
   env.SECRETS_KEYRING = JSON.stringify({ active: 'new', keys: { new: 'new-master' } });
   expect((await openJobIdentity(env, 'alice', 'nightly', (await tx.get('dba-job:nightly')).identity)).requested_account).toBe('acct_alice');

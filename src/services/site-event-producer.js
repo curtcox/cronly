@@ -17,14 +17,14 @@ const MAX_PENDING = 50;
 export const SITE_EVENT_ATTEMPTS = 2;
 const RETRY_SECONDS = 60;
 const TOPIC = /^(?:@[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\/[A-Za-z0-9_-]{1,64}|t_[a-z2-7]{26})$/;
-const TYPES = new Set(['run.finished', 'run.failed', 'balance.low', 'balance.deposited', 'account.link_removed', 'credential.revoked']);
+const TYPES = new Set(['run.finished', 'run.failed', 'balance.low', 'account.link_removed', 'credential.revoked']);
 /**
  * Account events (cronly has no account freeze, so it never sends account.frozen; credential.revoked
  * is an API key revoked because it leaked, DBA GH8). After one is
  * published, cronly also shows it to DBA (an event receipt), which marks the joined view's cached
  * cronly summary stale; `account_event` prepays that receipt.
  */
-export const ACCOUNT_TYPES = new Set(['balance.low', 'balance.deposited', 'account.link_removed', 'credential.revoked']);
+export const ACCOUNT_TYPES = new Set(['balance.low', 'account.link_removed', 'credential.revoked']);
 /** balance.low fires when spendable credit first falls below $1, and re-arms at $1 or more. */
 export const LOW_BALANCE_MICRODOLLARS = 1_000_000;
 const LOW = 'site-events-low';
@@ -92,7 +92,7 @@ export async function queueAccountEvent(tx, env, { type, id, data, dbaAccount, a
 }
 
 /**
- * Check the low-balance edge after spending or a deposit: below $1 sends balance.low once; $1 or
+ * Check the low-balance edge after spending: below $1 sends balance.low once; $1 or
  * more re-arms it. Spending by the event itself never sends another.
  */
 export async function checkLowBalance(tx, env, { id, alarmBy }) {
@@ -106,6 +106,16 @@ export async function checkLowBalance(tx, env, { id, alarmBy }) {
   const staged = await queueAccountEvent(tx, env, { type: 'balance.low', id, alarmBy, data: { balance_microdollars: Math.max(0, available - price('account_event')), threshold_microdollars: LOW_BALANCE_MICRODOLLARS } });
   if (staged) await tx.put(LOW, { at: Date.now(), jti: staged.jti });
   return staged;
+}
+
+/**
+ * Re-arm balance.low once the allowance is back at $1 or more. Money now arrives in tally, so
+ * cronly sees it only when it re-reads its lease (a renewal or a refresh), not as a deposit.
+ */
+export async function rearmLowBalance(tx) {
+  if (!(await tx.get(LOW))) return;
+  const { balance_microdollars: balance, held_microdollars: held } = await funds(tx);
+  if (balance - held >= LOW_BALANCE_MICRODOLLARS) await tx.delete(LOW);
 }
 
 /** Move one staged event to the queue per call (the alarm repeats while any remain). */

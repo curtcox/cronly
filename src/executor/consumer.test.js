@@ -1,3 +1,4 @@
+import { BALANCE_RECHECK_MS } from '../durable-objects/job-do.js';
 import { price, PRICES } from '../utils/pricing.js';
 import { afterEach, it, expect, vi } from 'vitest';
 import worker from '../index.js';
@@ -35,12 +36,14 @@ it('queues only after holding funds, redacts output, and deduplicates delivery',
   expect((await api('/api/account')).held_microdollars).toBe(0);
   await api('/api/jobs/pinger/run', 'POST', {}, { 'Idempotency-Key': 'r1' }); expect(messages).toHaveLength(1);
 });
-it('pauses an unfunded schedule with no recurring alarm and never sends it', async () => {
+it('pauses an unfunded schedule, looks again only hourly, and never sends it', async () => {
   const { api, messages, env } = await setup(300);
   expect((await api('/api/jobs/pinger/run', 'POST', {})).status).toBe(402);
   expect(messages).toHaveLength(0);
   const settings = await rpc(env.JOBS, 'a:pinger', 'status'); expect(settings.paused).toBe('insufficient_balance');
-  expect(env.JOBS.get('a:pinger').storage.alarm).toBeGreaterThan(Date.now() + 86400000);
+  // tally does not tell cronly when money arrives, so the pause re-checks once an hour.
+  expect(env.JOBS.get('a:pinger').storage.alarm).toBeGreaterThanOrEqual(Date.now() + BALANCE_RECHECK_MS - 1000);
+  expect(env.JOBS.get('a:pinger').storage.alarm).toBeLessThanOrEqual(Date.now() + BALANCE_RECHECK_MS);
 });
 it('freezes definitions at reservation and blocks concurrent overlap', async () => {
   const { api, messages, env } = await setup();

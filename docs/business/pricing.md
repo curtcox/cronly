@@ -10,18 +10,18 @@ plan defer to this file.
 
 | Operation | Price | Estimated worst-case marginal cost |
 |---|---|---|
-| HTTP run | 79 µ$ | ceil(policy run bound), currently 48 µ$ |
+| HTTP run | 84 µ$ | ceil(policy run bound), currently 50 µ$, + 1 µ$ tally settlement |
 | Webhook run | HTTP/JS price + 5 µ$ | run bound + 2 µ$ |
 | Change: action, variable, secret (including key rotation), job, key, trigger | 100 µ$ | 20 µ$ |
-| API-key read | 21 µ$ base + 2 µ$ per job scanned for aggregate history | ceil(12 µ$ base + 1.2 µ$/job) |
-| devicebasedauth.org credential: read or authorizing run | API-key price + 7 µ$ (reads 28 µ$ base, HTTP runs 86 µ$) | API-key bound + 3.64 µ$ verification |
-| devicebasedauth.org online decision | 58 µ$ per decision, allowed or not | 35 µ$ (15 µ$ DBA charge + change-sized hold) |
-| Site event (DBA B11 J7, only with the owner's consent at devicebasedauth.org) | 51 µ$ per `run.finished`/`run.failed` event | 31 µ$ (two attempts, each a 10 µ$ DBA publish token, queue message and signing; charge and outbox rows); subetha charges its own message price |
-| Account event (DBA B11 J7, with consent) | 69 µ$ per `balance.deposited`/`balance.low`/`account.link_removed` | 42 µ$ (a site event, the low-balance edge row and a 10 µ$ DBA receipt after publishing) |
+| API-key read | 23 µ$ base + 2 µ$ per job scanned for aggregate history | ceil(12 µ$ base + 1.2 µ$/job) |
+| devicebasedauth.org credential: read or authorizing run | API-key price + 7 µ$ (reads 30 µ$ base, HTTP runs 91 µ$) | API-key bound + 3.64 µ$ verification |
+| devicebasedauth.org online decision | 59 µ$ per decision, allowed or not | 35 µ$ (15 µ$ DBA charge + change-sized hold) |
+| Site event (DBA B11 J7, only with the owner's consent at devicebasedauth.org) | 53 µ$ per `run.finished`/`run.failed` event | 31 µ$ (two attempts, each a 10 µ$ DBA publish token, queue message and signing; charge and outbox rows); subetha charges its own message price |
+| Account event (DBA B11 J7, with consent) | 71 µ$ per `balance.low`/`account.link_removed` | 42 µ$ (a site event, the low-balance edge row and a 10 µ$ DBA receipt after publishing) |
 | Unattended DBA creator check (DBA B11 J5) | +11 µ$ on scheduled, webhook and retry runs attributed to a devicebasedauth.org credential | 6.4 µ$ (two status fetches bounded at 2 s of Durable Object time, two credential-row reads) |
 | devicebasedauth.org link start | 100 µ$ (a change); finish and unlink free | 35 µ$ (15 µ$ DBA sign-in charge + change) |
 | Web session reads, cron explain, quotes, mutation dry runs | Free, rate-limited | Bounded fixed operating cost |
-| JavaScript run | 79 µ$ + ceil(0.05 × CPU-ms limit) + 5 µ$ × allowed subrequests | base + configured CPU + counted gateway |
+| JavaScript run | 84 µ$ + ceil(0.05 × CPU-ms limit) + 5 µ$ × allowed subrequests | base + configured CPU + counted gateway |
 | JS daily activation | 3,300 µ$ on first invocation of each action version per UTC day | 2,000 µ$ provider activation |
 | Prose | ceil(1.64 × actual model-token cost) + 500 µ$ | actual tokens + bookkeeping |
 
@@ -45,8 +45,9 @@ a version.
 
 Verifying a DBA credential on each request costs cronly the link-index lookup, one write and
 one delete in the shared DPoP replay cache, and the account's credential row: `dbaVerification`,
-3.64 µ$. That pushes reads (bound 15.64 µ$, so a 21 µ$ read keeps 19.32 µ$ against a 24 µ$ floor) and runs
-(bound 51.64 µ$: 72.68 µ$ kept against 78 µ$) below the floor, so D5/D6's standing approval of
+3.64 µ$. Without a surcharge that pushes reads (bound 15.64 µ$: a 23 µ$ read keeps 21.16 µ$ against a
+25.5 µ$ floor, tally term included) and runs (bound 53.5 µ$: 77.28 µ$ kept against 82.5 µ$) below the
+floor, so D5/D6's standing approval of
 upward floor corrections adds `dbaRequest` (7 µ$) to reads and to manual runs and action tests a
 DBA caller starts. Jobs saved by a DBA credential retain that creator: scheduled, webhook
 and retry work rechecks it and pays the same fee. An account-session adoption changes future
@@ -75,7 +76,7 @@ cannot (5xx, unfunded, unreachable). Starting a link charges a change before cro
 A regular hourly HTTP job is about $0.05688 per 30 days; a minutely job is $3.4128. These
 are run charges only. Changes, API polling, prose and JS activation are additional.
 
-## Units and deposits
+## Units and money
 
 Internal money is integer micro-dollars: $1 = 1,000,000 µ$; 1¢ = 10,000 µ$.
 Round charges and costs up. A balance cannot go negative; every billable operation
@@ -84,22 +85,29 @@ Lost or uncertain results expire against the held maximum. Outstanding holds cou
 against account availability, job UTC daily/monthly budgets, key UTC daily caps and
 devicebasedauth.org credentials' UTC monthly caps (a grant's `spend_usd_per_month`, in µ$).
 
-Minimum credit: $5. The card payment cost is itemized on top, using hashbin's grossUp:
-`ceil((creditCents + 30) / (1 - 0.029))`. A $5 credit costs $5.46, including $0.46 of
-card cost. Full selected credit is credited exactly once from a verified paid Stripe
-Checkout webhook, never a browser redirect. New accounts may deposit at most $20
-per checkout in their first week. Unused credit does not expire while the account
-exists; refunds are owner-operated, less non-refundable card cost, subject to the
-reviewed Terms and applicable law.
+Since 2026-12-09 users' money is held in [tally](https://tally.devicebasedauth.org), the shared
+ledger, not in cronly (STATUS L3). A user adds money and a cronly allowance there; tally takes the
+card payment and its cost. cronly reserves and charges against a local lease of that allowance
+and settles with tally in batches, so cronly no longer pays card costs or handles refunds.
+
+**Ledger term.** tally charges nothing per operation, but settling has a cost: tally's estimate
+is 21 µ$ per settlement batch, and cronly settles at the latest once 10,000 µ$ has been spent
+(tally T4). Each price therefore carries `ledgerTerm(p) = ceil(p × 21 / 10,000)` (1 µ$ for every
+current price below 477 µ$), and the floor test is
+`p × 0.92 ≥ 1.5 × (ceil(worst-case cost) + ledgerTerm(p))` (`floorCost` in `src/utils/pricing.js`).
+Metering the lease adds two row writes to a run's worst case (35, up from 33). Raising prices to
+the lowest integers that pass again gave: run 84 (was 79), read 23 (21), a DBA-authorized job run
+its own 102 so changes stay 100, DBA job proof 22 (20), DBA decision 59 (58), site event 53 (51)
+and account event 71 (69).
 
 ## Cost assumptions
 
 Included provider allowances are ignored, so every operation pays its own way.
 
-**HTTP run bound: 48 µ$.** `worstCaseCost('run')` allows 33 SQLite row writes, 27 DO requests,
+**HTTP run bound: 50 µ$.** `worstCaseCost('run')` allows 35 SQLite row writes (two for the tally lease), 27 DO requests,
 five Worker invocations, 3,000 row reads, six Queue operations, 20 ms of Worker CPU, 0.2 s of
-DO wall time and 16 KB of retained log storage, which sums to 47.86 µ$ and rounds up to 48.
-At 79 µ$, `79 × 0.92 = 72.68 ≥ 1.5 × 48`. The allowance covers the whole schedule, manual,
+DO wall time and 16 KB of retained log storage, which sums to 49.86 µ$ and rounds up to 50.
+At 84 µ$, `84 × 0.92 = 77.28 ≥ 1.5 × (50 + 1)`. The allowance covers the whole schedule, manual,
 action-test and webhook paths: up to six HTTP requests when following redirects, alarms,
 retention deletes, ingress counters, production safety lookups, three Queue redeliveries
 (the production retry count) with separately billed consumer batches, and the bookkeeping
@@ -126,11 +134,11 @@ savings come from sharing rows:
 - Unchanged alarms, settings and repeated refusal pauses are not rewritten.
 
 **Reads and changes.** A read is bounded at 12 µ$ plus 1.2 µ$ per job scanned for aggregate
-history (priced 21 µ$ + 2 µ$/job, checked for every job count from 0 to 100); a change at
+history (priced 23 µ$ + 2 µ$/job, checked for every job count from 0 to 100); a change at
 20 µ$, including ledger, key budget, audit and rate-counter writes. Transactional reads and
 changes enforce balance and budgets without durable holds; action, variable and secret
-edits do not rewrite or resynchronize jobs. Deposits and cost-brake recovery wake jobs through
-one bounded batch per cause (five account writes for a deposit with 100 jobs).
+edits do not rewrite or resynchronize jobs. New money (a lease tally once refused and now grants) and cost-brake recovery wake jobs
+through one bounded batch per cause; jobs paused for funds also look again hourly.
 
 **Prose.** Markup is 1.64 because `1.64 × 0.92 ≥ 1.5` and 1.5 itself fails; the additive
 500 µ$ covers orchestration. The hold uses bounded input bytes, maximum output tokens,
@@ -151,7 +159,7 @@ their original maximum.
 - [Queues](https://developers.cloudflare.com/queues/platform/pricing/)
 - [Dynamic Workers](https://developers.cloudflare.com/dynamic-workers/pricing/)
 - [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing)
-- [Stripe](https://stripe.com/pricing)
+- tally's settlement estimate: `../tally/docs/PLAN.md` §7
 
 Workers: 0.30 µ$/request, 0.02 µ$/CPU-ms. DO: 0.15 µ$/request, 1 µ$/row written,
 0.001 µ$/row read, approximately 0.2 µ$/KB-month, 1.5625 µ$/second at 128 MB.
@@ -176,9 +184,9 @@ its own normal issuance/renewal prices from the linked DBA balance; sibling call
 their normal prices separately.
 
 An HTTP run using a whole Authorization template such as `{{dba.hashbin.org}}` reserves an
-additional 20 µ$ before signing. The bound covers six fresh proofs (including redirects/nonce
+additional 22 µ$ before signing. The bound covers six fresh proofs (including redirects/nonce
 retries), six hold-counter writes, eighteen private calls, bounded crypto/DO time and reads.
-Its rounded cost is 12 µ$; 20 µ$ is the smallest integer price meeting the floor. A customer
+Its rounded cost is 12 µ$; 22 µ$ is the smallest integer price meeting the floor with the tally term. A customer
 JavaScript action never receives the job key, credential or proofs.
 
 Renewal preserves the approved key/account/cid and may only retain narrowed permission. A

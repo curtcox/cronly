@@ -17,6 +17,9 @@ APP_ORIGIN = "http://localhost:8787"
 # on another port, e.g. DBA_ISSUER = "http://localhost:8788", and register
 # http://localhost:8787/auth/dba/callback for client cronly.org there.
 DBA_ISSUER = "https://devicebasedauth.org"
+# A local tally (`npm run dev:local` in ../tally, port 8790) holds the money. Register cronly there
+# and put the key it returns in .dev.vars as TALLY_KEY (README "Local tally").
+TALLY_ORIGIN = "http://localhost:8790"
 # dev:joined supplies LOCAL_JOINED_ORIGINS for broker HTTP only. Ordinary actions retain SSRF guards.
 
 SECRETS_MASTER_KEY = "local-only-master-key-never-use-in-production"
@@ -24,7 +27,7 @@ TOKEN_SIGNING_KEY = "local-only-signing-key-never-use-in-production"
 
 # Production secrets are not used in local mode:
 # CLERK_SECRET_KEY, CLERK_PUBLISHABLE_KEY, CLERK_WEBHOOK_SECRET,
-# STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, SECRETS_MASTER_KEY,
+# SECRETS_MASTER_KEY,
 # TOKEN_SIGNING_KEY, ANTHROPIC_API_KEY
 # Optional SECRETS_KEYRING replaces the local master key for rotation acceptance.
 # Optional: CLOUDFLARE_ANALYTICS_TOKEN, CLOUDFLARE_ACCOUNT_ID, ALERT_WEBHOOK_URL

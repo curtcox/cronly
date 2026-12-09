@@ -1,12 +1,12 @@
 import { secretKeyring } from '../src/executor/secret-keys.js';
 import { siteEventJwks } from '../src/services/site-events.js';
-const required = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_ANALYTICS_TOKEN', 'CLERK_SECRET_KEY', 'CLERK_PUBLISHABLE_KEY', 'CLERK_WEBHOOK_SECRET', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'TOKEN_SIGNING_KEY'];
-// Payments and deterministic scheduling can launch before optional prose.
+const required = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_ANALYTICS_TOKEN', 'CLERK_SECRET_KEY', 'CLERK_PUBLISHABLE_KEY', 'CLERK_WEBHOOK_SECRET', 'TOKEN_SIGNING_KEY'];
+// Deterministic scheduling can launch before optional prose.
 // The API refuses unconfigured prose before reserving funds or calling Anthropic.
 const missing = required.filter(name => !process.env[name]);
-const products = ['STRIPE_CREDIT_PRODUCT_ID', 'STRIPE_CARD_COST_PRODUCT_ID'];
-for (const name of products) if (!/^prod_[a-zA-Z0-9]+$/.test(process.env[name] || '')) missing.push(name);
-if (process.env[products[0]] && process.env[products[0]] === process.env[products[1]]) missing.push('Stripe credit and card cost products must be distinct');
+// Money lives in tally. Until TALLY_KEY is set paid work fails closed (503), so it is optional,
+// but a key that is not cronly's would only surface later as refused settlements.
+if (process.env.TALLY_KEY && !/^tly_cronly_[A-Za-z0-9_-]+$/.test(process.env.TALLY_KEY)) missing.push('TALLY_KEY (must be a tally service key for cronly)');
 if (process.env.TOKEN_SIGNING_KEY && new TextEncoder().encode(process.env.TOKEN_SIGNING_KEY).length < 32) missing.push('TOKEN_SIGNING_KEY (requires at least 32 random bytes)');
 try { secretKeyring({ ...process.env, ENVIRONMENT: 'production' }); }
 catch { missing.push('SECRETS_MASTER_KEY or valid SECRETS_KEYRING (each key requires at least 32 random bytes)'); }

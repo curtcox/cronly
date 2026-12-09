@@ -1,3 +1,4 @@
+import { leaseFunds, setSpendable } from '../../test-utils/fake-tally.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryStorage, namespace } from '../../test-utils/storage.js';
 import { runActivity, lastRun, recordRun } from './run-activity.js';
@@ -54,11 +55,11 @@ it('shares the reservation balance write when switching jobs and retains timesta
 });
 
 it('does not change activity on dry runs, duplicates or balance refusals', async () => {
-  const { call, storage, start } = await setup();
+  const { call, storage, start, env } = await setup();
   await start('first'); const before = await runActivity(storage);
   expect(await start('first', 'k')).toMatchObject({ duplicate: true });
   expect(await start('dry', 'k', { dry_run: true })).toMatchObject({ cost_microdollars: 0 });
-  const state = await storage.get('balance'); await storage.put('balance', { ...state, balance_microdollars: PRICES.run });
+  await setSpendable(env, storage, 0); // only the running hold is left
   await expect(start('refused', 'k')).rejects.toMatchObject({ code: 'insufficient_balance' });
   expect(await runActivity(storage)).toEqual(before);
   expect(await getHold(storage, 'refused')).toBeUndefined();
@@ -164,10 +165,12 @@ it('bounds the full balance value with maximum names, summaries, ledger and clai
   const storage = new MemoryStorage(); const now = Date.now();
   const items = Array.from({ length: 100 }, (_, index) => [`_test:${String(index).padStart(64, 'x')}`, now]);
   await recordRun(storage, items[0][0], now, items);
-  const state = await storage.get('balance'); state.balance_microdollars = 100000;
+  const state = await storage.get('balance');
   for (const [slot, period] of [['day', '2026-11-16'], ['month', '2026-11']]) state.summaries[slot] = { period, padding: 'x'.repeat(49900) };
+  // Accounts from before tally keep their old history buffer in this row; count it too.
   state.ledger = { timestamp: now, sequence: 100, items: [['ledger:large', { padding: 'x'.repeat(15900) }]] };
   await storage.put('balance', state);
+  await storage.transaction(tx => leaseFunds(tx, 'fund', 100000, now));
   for (let index = 0; index < 20; index++) await storage.transaction(tx => reserve(tx, { id: `r${index}`, amount: 100, kind: 'run', execution: { padding: '😀'.repeat(30) } }, now));
   const compact = (await storage.get('balance')).holds;
   expect(compact.length).toBeGreaterThan(0); expect(compact.length).toBeLessThan(20);

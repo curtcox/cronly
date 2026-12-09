@@ -6,7 +6,7 @@ import { DbaLinkDO } from './durable-objects/dba-link-do.js';
 import { namespace } from '../test-utils/storage.js';
 import { fakeDbaIssuer, dbaObjects } from '../test-utils/dba-issuer.js';
 import { rpc } from './utils/rpc.js';
-import { price, passesFloor, PRICES } from './utils/pricing.js';
+import { price, passesFloor, PRICES, floorCost } from './utils/pricing.js';
 import { COST_POLICY, worstCaseCost } from './utils/cost-policy.js';
 import { consume } from './executor/consumer.js';
 import { dbaStatusRevoked, DBA_FETCH_TIMEOUT_MS } from './auth/dba.js';
@@ -38,7 +38,7 @@ describe('unattended DBA creator checks are bounded and prepaid (B11 J5 retry-co
   it('prices unattended DBA runs and hooks at the lowest integer covering two bounded status waits', () => {
     const o = { dba: true, unattended: true };
     for (const op of ['run', 'hook']) for (const action of [{ type: 'http' }, { type: 'javascript', cpu_ms: 50, subrequests: 3 }]) expect(passesFloor(op, action, o)).toBe(true);
-    expect((price('run', {}, o) - 1) * COST_POLICY.revenueKept).toBeLessThan(COST_POLICY.minimumMargin * Math.ceil(worstCaseCost('run', {}, o)));
+    expect((price('run', {}, o) - 1) * COST_POLICY.revenueKept).toBeLessThan(floorCost('run', {}, o, price('run', {}, o) - 1));
     expect(price('run', {}, o)).toBe(price('run', {}, { dba: true }) + PRICES.dbaUnattendedCheck);
     expect(worstCaseCost('run', {}, o) - worstCaseCost('run', {}, { dba: true })).toBeGreaterThanOrEqual(2 * (DBA_FETCH_TIMEOUT_MS / 1000) * COST_POLICY.doSecond);
     // Foreground (Worker-verified) requests keep their price.
@@ -69,7 +69,7 @@ describe('unattended DBA creator checks are bounded and prepaid (B11 J5 retry-co
     expect(env.OUTBOUND_FETCH).toHaveBeenCalledOnce();
     expect(env.RUN_QUEUE.send).toHaveBeenCalledTimes(1); // the retry never reached customer HTTP
     expect(await rpc(env.JOBS, 'alice:one', 'run', { id: 'parent:retry' })).toMatchObject({ status: 'failure' });
-    const runs = (await account('list', { prefix: 'ledger:' })).items.filter(row => row.kind === 'run');
+    const runs = (await account('list', { prefix: 'receipt:' })).items.filter(row => row.kind === 'run');
     expect(runs).toHaveLength(2);
     // The first run's hold and the retry's paid failure: two unattended DBA run prices, nothing unpaid.
     expect((await account('account')).balance_microdollars).toBe(before - 2 * price('run', {}, { dba: true, unattended: true }));

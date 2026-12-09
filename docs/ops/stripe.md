@@ -1,4 +1,9 @@
-# Stripe setup and payment acceptance (L3/L14)
+# Stripe setup and payment acceptance (L3/L14) — retired
+
+> **Retired 2026-12-09.** cronly no longer takes payments: users add money in tally, the shared
+> ledger, which is the only service that talks to Stripe (STATUS L3). This page records the
+> pre-tally setup. To finish retiring it: delete the `STRIPE_*` Worker secrets and vars, the
+> `CRONLY_STRIPE_*` GitHub variables and the cronly webhook endpoint in Stripe.
 
 Use the existing Stripe account used by hashbin, with dedicated cronly products,
 restricted runtime credentials and a separate webhook. Never reuse or rotate

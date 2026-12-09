@@ -2,7 +2,7 @@
  * Agent browsers (devicebasedauth.org STATUS B17 VX13; its src/services/agent-traffic.js): an
  * agent browser (ChatGPT agent, Google's agents) may read and use a signed-in session, but the
  * sensitive actions stay with the person on their own device: API keys, devicebasedauth.org
- * links, job credentials and secrets, adopting jobs and deposits. The same rule holds on all
+ * links, job credentials and secrets, and adopting jobs. The same rule holds on all
  * four sites.
  *
  * Refusing needs no proof of which agent it is: a request carrying Web Bot Auth headers
@@ -24,7 +24,7 @@ export const SENSITIVE_ROUTES = Object.freeze(new Set([
   'POST /api/keys', 'DELETE /api/keys/:id',
   'POST /api/dba/link/start', 'POST /api/dba/link/finish', 'DELETE /api/dba/link',
   'POST /api/jobs/:name/adopt', 'POST /api/secrets/:name/rotate',
-  'POST /api/payments/checkout', 'DELETE /api/account'
+  'DELETE /api/account'
 ]));
 
 /** Is this declared route refused to agent browsers? The list, secrets, and job credentials. */

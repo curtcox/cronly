@@ -103,7 +103,7 @@ it('quotes matching jobs and dry-runs them without charging', async () => {
 
 it('still refuses everything without a job resource', async () => {
   const device = await pages(['cronly:read', 'cronly:run', 'cronly:change']);
-  for (const [method, path, body] of [['GET', '/api/account'], ['GET', '/api/config'], ['PUT', '/api/config', {}], ['GET', '/api/actions/ping'], ['POST', '/api/actions/ping/test', {}], ['GET', '/api/runs?job=_test:ping'], ['GET', '/api/upcoming'], ['GET', '/api/transactions'], ['GET', '/api/jobs/pages-x'], ['POST', '/api/jobs/pages-pro--x/run', {}]]) {
+  for (const [method, path, body] of [['GET', '/api/account'], ['GET', '/api/config'], ['PUT', '/api/config', {}], ['GET', '/api/actions/ping'], ['POST', '/api/actions/ping/test', {}], ['GET', '/api/runs?job=_test:ping'], ['GET', '/api/upcoming'], ['GET', '/api/jobs/pages-x'], ['POST', '/api/jobs/pages-pro--x/run', {}]]) {
     expect([method, path, await send(device, method, path, body)]).toMatchObject([method, path, { status: 403, body: { code: 'insufficient_scope' } }]);
   }
   const mcp = await send(device, 'POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'balance', arguments: {} } });

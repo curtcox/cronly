@@ -90,9 +90,9 @@ for (const failure of ['dispatch', 'finalization']) it(`recovers a staged outcom
   expect(env.OUTBOUND_FETCH).toHaveBeenCalledTimes(2);
   expect(env.OUTBOUND_FETCH.mock.calls[1][0].headers.get('X-Event')).toBe('original');
   expect(await account('account')).toMatchObject({ balance_microdollars: before - PRICES.run, held_microdollars: 0 });
-  expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.id === 'r')).toHaveLength(1);
+  expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.id === 'r')).toHaveLength(1);
   expect(await cold.storage.get('history:r')).toBeUndefined();
-  expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.id === 'r:retry')).toHaveLength(1);
+  expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.id === 'r:retry')).toHaveLength(1);
   // A retry delivered before the outage is itself past retention by now.
   if (failure === 'dispatch') expect(await cold.readRun('r:retry')).toMatchObject({ status: 'failure', cost_microdollars: PRICES.run });
   else expect(await cold.readRun('r:retry')).toBeUndefined();

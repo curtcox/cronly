@@ -123,8 +123,8 @@ it('meters reads like API keys and enforces the grant spend cap as a monthly key
   expect(first).toMatchObject({ status: 200, body: { cost_microdollars: READ, balance_microdollars: 1000000 - READ } });
   expect((await rpc(env.ACCOUNTS, 'alice', 'dba-link-status')).credentials[0]).toMatchObject({ monthly_spend_microdollars: 50 });
   // 28 µ$ spent; a second read would pass 50 µ$ this UTC month.
-  expect(await send(device, 'GET', '/api/transactions')).toMatchObject({ status: 402, body: { code: 'key_budget_month' } });
-  expect((await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'ledger:' })).items.at(-1)).toMatchObject({ kind: 'read', amount_microdollars: -READ });
+  expect(await send(device, 'GET', '/api/audit')).toMatchObject({ status: 402, body: { code: 'key_budget_month' } });
+  expect((await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'receipt:' })).items.at(-1)).toMatchObject({ kind: 'read', charged: READ });
   await expect(rpc(env.ACCOUNTS, 'alice', 'reserve', { id: 'run-1', amount: 85, kind: 'run', key_id: device.payload.cid })).rejects.toMatchObject({ status: 402, code: 'key_budget_month' });
   // The cap belongs to that credential; another credential of the same device owner has its own.
   const uncapped = await dba.device({ acct: 'dba_alice', grants: grants('read') });

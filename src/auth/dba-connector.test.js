@@ -65,7 +65,7 @@ it('enforces the grant\'s monthly spend cap on MCP tool calls', async () => {
 it('refuses a connector token off /mcp, for an unlinked account, once revoked, or for another audience', async () => {
   vi.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
   const { token, payload } = await connector(['read', 'run', 'change']);
-  for (const [method, path] of [['GET', '/api/account'], ['GET', '/api/keys'], ['POST', '/api/payments/checkout'], ['GET', '/api/dba/summary']]) {
+  for (const [method, path] of [['GET', '/api/account'], ['GET', '/api/keys'], ['GET', '/api/dba/summary']]) {
     expect(await send(`Bearer ${token}`, method, path), path).toMatchObject({ status: 403, body: { code: 'connector_token_mcp_only' } });
   }
   // A public route that authenticates its caller refuses it too.

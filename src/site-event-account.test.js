@@ -5,7 +5,7 @@ import { DbaLinkDO } from './durable-objects/dba-link-do.js';
 import { namespace } from '../test-utils/storage.js';
 import { fakeDbaIssuer, dbaObjects } from '../test-utils/dba-issuer.js';
 import { rpc } from './utils/rpc.js';
-import { price, passesFloor } from './utils/pricing.js';
+import { price, passesFloor, floorCost } from './utils/pricing.js';
 import { COST_POLICY, worstCaseCost } from './utils/cost-policy.js';
 import { deliverSiteEvent, LOW_BALANCE_MICRODOLLARS } from './services/site-event-producer.js';
 import { generateKeyPair } from './vendor/devicebasedauth/jose.js';
@@ -40,27 +40,16 @@ const balance = async () => (await account('account')).balance_microdollars;
 describe('cronly account events (DBA B11 J7)', () => {
   it('prices an account event at the lowest integer passing the floor, receipt included', () => {
     expect(passesFloor('account_event')).toBe(true);
-    expect((price('account_event') - 1) * COST_POLICY.revenueKept).toBeLessThan(COST_POLICY.minimumMargin * Math.ceil(worstCaseCost('account_event')));
+    expect((price('account_event') - 1) * COST_POLICY.revenueKept).toBeLessThan(floorCost('account_event', {}, {}, price('account_event') - 1));
     expect(worstCaseCost('account_event')).toBeGreaterThan(worstCaseCost('site_event') + COST_POLICY.dbaEventReceipt);
   });
 
   it('keeps consented account types and never claims account.frozen', async () => {
     await consent(['balance.low', 'balance.deposited', 'account.frozen', 'account.link_removed']);
-    expect((await account('get', { key: 'site-events' })).types).toEqual(['balance.low', 'balance.deposited', 'account.link_removed']);
+    expect((await account('get', { key: 'site-events' })).types).toEqual(['balance.low', 'account.link_removed']);
   });
 
-  it('charges and stages balance.deposited once per deposit', async () => {
-    await consent(['balance.deposited']);
-    const before = await balance();
-    await account('deposit', { id: 'cs_1', amount: 5_000_000 });
-    await account('deposit', { id: 'cs_1', amount: 5_000_000 });
-    const items = await staged();
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ type: 'balance.deposited', dba_account: 'dba_alice', receipt: true, data: { amount_microdollars: 5_000_000, balance_microdollars: before + 5_000_000, charged_microdollars: price('account_event') } });
-    expect(await balance()).toBe(before + 5_000_000 - price('account_event'));
-  });
-
-  it('sends balance.low once when spendable credit falls below $1, and re-arms on a deposit', async () => {
+  it('sends balance.low once when spendable credit falls below $1, and re-arms once tally shows money again', async () => {
     await account('deposit', { id: 'cs_0', amount: 5_000_000 });
     await consent(['balance.low']);
     const spend = async (id, amount) => { await account('reserve', { id, amount, kind: 'run', job: 'nightly' }); await account('settle', { id, actual: amount, runtime: { next_fire: null, paused: false, last_outcome: 'success' } }); };
@@ -86,16 +75,16 @@ describe('cronly account events (DBA B11 J7)', () => {
   });
 
   it('shows DBA a published account event as a receipt, best effort, and run events never', async () => {
-    tokenAnswer = () => Response.json({ token: 'tok_publish', topic: '@alice/events', types: ['balance.deposited', 'run.failed'], expires_at: 1 });
-    const msg = message({ kind: 'site-event', account: 'alice', dba_account: 'dba_alice', type: 'balance.deposited', jti: 'balance_deposited_x', receipt: true, data: {} });
+    tokenAnswer = () => Response.json({ token: 'tok_publish', topic: '@alice/events', types: ['balance.low', 'run.failed'], expires_at: 1 });
+    const msg = message({ kind: 'site-event', account: 'alice', dba_account: 'dba_alice', type: 'balance.low', jti: 'balance_low_x', receipt: true, data: {} });
     await deliverSiteEvent(msg, env);
     expect(msg.ack).toHaveBeenCalled();
     expect(dbaCalls.map(c => c.url)).toEqual([`${dba.issuer}/api/v1/joined/event-token`, `${dba.issuer}/api/v1/joined/event-receipt`]);
     expect(JSON.parse(dbaCalls[1].init.body)).toEqual({ event: posts[0].init.body });
     // A receipt failure never retries the published event.
-    const answers = [() => Response.json({ token: 't', topic: '@alice/events', types: ['balance.deposited'] }), () => new Response('down', { status: 503 })];
+    const answers = [() => Response.json({ token: 't', topic: '@alice/events', types: ['balance.low'] }), () => new Response('down', { status: 503 })];
     tokenAnswer = () => answers.shift()();
-    const again = message({ ...msg.body, jti: 'balance_deposited_y' }); await deliverSiteEvent(again, env);
+    const again = message({ ...msg.body, jti: 'balance_low_y' }); await deliverSiteEvent(again, env);
     expect(again.ack).toHaveBeenCalled(); expect(again.retry).not.toHaveBeenCalled();
     dbaCalls = [];
     tokenAnswer = () => Response.json({ token: 't', topic: '@alice/events', types: ['run.failed'] });

@@ -6,7 +6,9 @@ current instead of copying it.
 cronly.org ("cron only") is a pay-as-you-go scheduling service. Customers define named actions
 (HTTP requests or JavaScript), the variables and secrets they use, and when they run (cron,
 on demand, or webhook). It runs on Cloudflare Workers, Durable Objects and Queues, with Clerk
-for sign-in, Stripe for deposits into a prepaid balance, and Claude for prose ↔ cron.
+for sign-in, tally (`../tally`, the shared ledger) for users' money, and Claude for prose ↔ cron.
+cronly meters spending locally against a tally lease through the vendored client in
+`src/vendor/tally/` (sync with `npm run client:sync` in ../tally); it never talks to Stripe.
 
 It is a sibling of hashbin.org (`../hashbin.org` on the owner's machine). When in doubt about a
 convention, do what hashbin does, and port its code (auth, scopes, payments, local mode)

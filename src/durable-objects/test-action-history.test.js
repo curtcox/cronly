@@ -83,7 +83,7 @@ for (const failure of ['settings', 'history', 'response']) {
     expect((await api('/api/actions/ping/test', 'POST', 'recover')).duplicate).toBe(true);
     expect(messages).toHaveLength(1); expect(env.OUTBOUND_FETCH).toHaveBeenCalledTimes(1);
     expect(await account('account')).toMatchObject({ held_microdollars: 0, balance_microdollars: 10000 - PRICES.change - PRICES.run });
-    expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.kind === 'run')).toHaveLength(1);
+    expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.kind === 'run')).toHaveLength(1);
     expect((await api('/api/runs?job=_test:ping')).items).toMatchObject([{ status: 'success', cost_microdollars: PRICES.run }]);
   });
 }

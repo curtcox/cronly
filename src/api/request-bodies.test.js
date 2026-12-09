@@ -31,7 +31,7 @@ it('rejects non-object JSON across request handlers before any charge or externa
       ['PUT', '/api/variables/message'], ['PUT', '/api/config'],
       ['POST', '/api/jobs/j/run'], ['POST', '/api/actions/ping/test'],
       ['POST', '/api/jobs/j/triggers'], ['POST', '/api/keys'],
-      ['POST', '/api/payments/checkout'], ['POST', '/api/prose/to-cron'],
+      ['POST', '/api/prose/to-cron'],
       ['POST', '/api/changes/missing/apply']
     ]) {
       const response = await request(path, body, method);

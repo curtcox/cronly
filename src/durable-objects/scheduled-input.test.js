@@ -1,3 +1,4 @@
+import { setSpendable } from '../../test-utils/fake-tally.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AccountDO } from './account-do.js';
 import { JobDO } from './job-do.js';
@@ -21,8 +22,7 @@ async function setup(reason = 'missing_input') {
   ] });
   await account('sync-jobs');
   if (reason === 'insufficient_balance') {
-    const storage = env.ACCOUNTS.get('a').storage; const state = await storage.get('balance');
-    await storage.put('balance', { ...state, balance_microdollars: 0 });
+    await setSpendable(env, env.ACCOUNTS.get('a').storage, 0);
   }
   const job = env.JOBS.get('a:j'); const due = (await job.storage.get('settings')).next_fire;
   vi.setSystemTime(due); await job.storage.deleteAlarm();
@@ -63,7 +63,7 @@ it('pauses an input-dependent schedule once, preserves it across deposits, and r
   await consume({ body: messages[1], ack() {} }, env, {});
   expect(env.OUTBOUND_FETCH.mock.calls[1][0].url).toBe('https://example.com/corrected');
   expect((await cold.dispatch({ op: 'runs' })).items.filter(run => run.status === 'success')).toHaveLength(2);
-  expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.kind === 'run').map(row => row.amount_microdollars)).toEqual([-PRICES.run, -PRICES.run]);
+  expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.kind === 'run').map(row => row.charged)).toEqual([PRICES.run, PRICES.run]);
 });
 
 it('rejects missing manual input without pausing a valid schedule or recording an unpaid run', async () => {

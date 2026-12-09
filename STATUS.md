@@ -3,7 +3,7 @@
 **This file is the single source of truth for project status.** If another document
 disagrees with it, this file wins and the other document is stale.
 
-- **Last audited:** 2026-12-06 (production release and deployment policy)
+- **Last audited:** 2026-12-09 (money moved to tally, the shared ledger; L3)
 - **Production:** https://cronly.org is live, prelaunch. Last verified release: `cee0340`
   (automatic deployment from a push to main, 2026-12-06). Public checks, Clerk sign-in
   and itemized live Stripe Checkout pass; the real $5 deposit is credited and paid
@@ -13,6 +13,11 @@ disagrees with it, this file wins and the other document is stale.
   deployments (`CRONLY_DEPLOY_ENABLED`) are enabled with owner approval and verified
   end to end (2026-12-06); customer JavaScript (`CRONLY_JS_LIVE_ACCEPTED`) is off;
   prose returns 503 because no Anthropic key is set.
+- **Money moved to tally (2026-12-09).** cronly no longer takes deposits or talks to Stripe.
+  Users' money and cronly allowances live in tally (`../tally`); cronly meters each charge
+  against a local lease and settles in batches (L3). Until tally is deployed and the `TALLY_KEY`
+  secret is set, every paid operation in production answers 503 `ledger_unavailable` (owner
+  accepted this outage; there were no real balances to move).
 - **Overall:** all launch code is implemented and tested on main. What remains is owner work:
   remaining live service acceptance, the prose eval and edge protection. The owner's
   Clerk sign-in, Stripe fulfillment and manual/scheduled HTTP execution were verified
@@ -58,8 +63,8 @@ Deployment and acceptance steps: [`docs/ops/launch.md`](docs/ops/launch.md).
 | D1 | Operating entity and provider accounts | legal/ops | ✅ | Same LLC and Cloudflare account as hashbin; separate Stripe product and Clerk application (2026-11-15). |
 | D2 | JavaScript sandbox | code/ops | ✅ | Dynamic Worker Loader; native CPU/subrequest limits verified on Cloudflare 2026-11-16. Master plan §3.4. |
 | D3 | Prose model: `claude-opus-5-5` or `claude-haiku-5-5` | owner | 🟨 | Opus is the approved default. Final choice per endpoint after the owner runs the 100-case eval on both (L9). One constant in `src/utils/llm-policy.js`. |
-| D4 | Minimum deposit | owner | ✅ | $5, card payment cost itemized on top (hashbin L20 wording). |
-| D5 | API reads billed, web UI reads free and rate-limited | owner | ✅ | Reads 21 µ$ + 2 µ$ per job scanned for aggregate history. Upward corrections needed to pass price floors are pre-approved. |
+| D4 | Minimum deposit | owner | ✅ | $5, card payment cost itemized on top (hashbin L20 wording). Superseded 2026-12-09: money is added in tally (L3). |
+| D5 | API reads billed, web UI reads free and rate-limited | owner | ✅ | Reads 23 µ$ + 2 µ$ per job scanned for aggregate history. Upward corrections needed to pass price floors are pre-approved. |
 | D6 | Starting prices | owner | ✅ | Approved 2026-11-15, adjusted upward to pass floors; current prices in `docs/business/pricing.md`. Recalibrate from real bills (S3). |
 | D7 | Shared source for operator identity across hashbin, cronly and future apps | code/owner | 🟨 | Offline snapshot, escaped legal-page rendering, drift tests and launch completeness check are in place; support@cronly.org works. Owner supplied legal name/address/privacy contact and approved Missouri law/local courts (2026-11-28); snapshot pins interim `docs/operator/operator.json` to `8c83ce4` here. Remaining: choose permanent shared repository and adopt in hashbin. [Plan](todo/shared_operator_profile.md), [procedure](docs/operator/README.md). |
 
@@ -69,7 +74,7 @@ Deployment and acceptance steps: [`docs/ops/launch.md`](docs/ops/launch.md).
 |----|------|-------|--------|-------------------|
 | L1 | Scaffold: wrangler (prod + local), Vitest, ESLint, `dev:local`, CI, `/health` | code | ✅ | Master plan §10. |
 | L2 | Accounts and auth: Clerk sessions, Clerk webhook → AccountDO, scoped API keys with daily caps, `API_ROUTES` access test | code | ✅ | Billed key creation/revocation replay their original responses. §4.1. |
-| L3 | Money: µ$ ledger, holds, Stripe deposits, history, `cost-policy.js`, `pricing.js`, price-floor tests, `/api/quote` | code | ✅ | Transactional ledger and holds, signed Stripe webhook, itemized Checkout, deposit caps and quotes are tested. Checkout returns wait for an account-scoped ledger receipt, then refresh balance/history; cancelled and delayed payments have explicit feedback. Live: owner approved opening payments and the deployed signed-in flow reached an unpaid itemized $5.46 Stripe Checkout (2026-11-29). Real $5 deposit credited once through signed fulfillment on 2026-11-29; paid manual HTTP execution settled at 79 µ$ with no remaining hold. [Acceptance](docs/acceptance/2026-11-29.md). §6. |
+| L3 | Money: µ$ metering against tally, holds, receipts, `cost-policy.js`, `pricing.js`, price-floor tests, `/api/quote` | code/ops | 🟨 | 2026-12-09: money lives in tally (tally PLAN §8 Phase 2). Each charge is metered inside the account's storage transaction with the vendored `@tally/client` `localMeter`; a short lease rolls back, renews from tally outside the transaction and retries. Settlement is batched by the account alarm. Refusals are 402 with `topup_url` (`deposit_url` alias) or 503 `ledger_unavailable`. Paying needs a DBA link (tally T10); local mode pays as the cronly id. Stripe checkout, webhook, deposits and the transactions API are removed; the statement is tally's. Prices rose to carry tally's settlement term (`ledgerTerm`) and two more row writes per run: run 84, read 23, DBA job 102, proof 22, decision 59, site event 53, account event 71 (`docs/business/pricing.md`). `balance.deposited` is no longer produced; `balance.low` re-arms when cronly next sees money. Tests use `test-utils/fake-tally.js`; browser tests and `test:local` can use `scripts/fake-tally-server.mjs`. Remaining (owner): deploy tally, register cronly (`POST /v1/admin/services`), store `TALLY_KEY` in GitHub's production environment, then switch `TALLY_ORIGIN` to a `[[services]]` binding; delete the old Stripe secrets, vars and webhook; Terms/Privacy (L13) still describe cronly deposits and refunds and need the owner's revision. Pre-tally history: real $5 deposit verified 2026-11-29 ([acceptance](docs/acceptance/2026-11-29.md)). |
 | L4 | Definitions: variables, AES-GCM write-only secrets, HTTP actions, templates, change billing, audit log, dry run, idempotency | code | ✅ | §2, §3.3, §4.2. |
 | L5 | Scheduler: jobs, croner, JobDO alarms, run queue, HTTP executor, redaction, settlement, pause on refusal, policies, budget windows | code | ✅ | Retries, missed/overlap policies, budgets, refusal pauses and crash/redelivery recovery (no repeated external call or charge) are tested; real local Worker/Queue path verified. Live manual and scheduled HTTP 200 runs each settled once at 79 µ$ on 2026-11-29; hourly job enabled. [Acceptance](docs/acceptance/2026-11-29.md). §3, §3.1, §2.3. |
 | L6 | Runs, costs, upcoming, projection APIs; retention pruning | code | ✅ | Stable run cursors, NDJSON export, permanent UTC cost aggregates, cron/DST projections. §4.3, §6, §7. |

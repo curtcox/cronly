@@ -38,7 +38,7 @@ it('replays the original import after a lost response, account edits and a cold 
   await account('mutate', { account: 'a', id: 'later', operations: [{ kind: 'variables', name: 'greeting', value: { value: 'edited' } }] });
   expect(await api(desired)).toEqual(committed);
   expect((await account('config')).variables.greeting).toBe('edited');
-  expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.kind === 'change')).toHaveLength(2);
+  expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.kind === 'change')).toHaveLength(2);
 });
 
 it('rejects reuse with a different import even when its diff is now empty', async () => {
@@ -91,7 +91,7 @@ it('serializes concurrent duplicate imports and rolls back failed imports with t
   expect((await account('account')).balance_microdollars).toBe(100000);
   const [first, replay] = await Promise.all([api(desired), api(desired)]);
   expect(first).toMatchObject({ status: 200, cost_microdollars: 100 }); expect(replay).toEqual(first);
-  expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.kind === 'change')).toHaveLength(1);
+  expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.kind === 'change')).toHaveLength(1);
 });
 
 it('keeps secret deletion scopes and daily key caps inside the import transaction', async () => {
@@ -111,7 +111,7 @@ it('separates import billing from named-definition idempotency keys', async () =
   await account('mutate', { account: 'a', id: 'import', operations: [{ kind: 'variables', name: 'greeting', value: { value: 'before' } }] });
   expect(await api({ variables: { greeting: 'after' } })).toMatchObject({ status: 200, cost_microdollars: 100 });
   expect((await account('account')).balance_microdollars).toBe(99800);
-  expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.kind === 'change')).toHaveLength(2);
+  expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.kind === 'change')).toHaveLength(2);
 });
 
 it('round-trips exported HTTP actions and keeps omitted collections unchanged', async () => {

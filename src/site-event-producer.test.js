@@ -5,8 +5,8 @@ import { DbaLinkDO } from './durable-objects/dba-link-do.js';
 import { namespace } from '../test-utils/storage.js';
 import { fakeDbaIssuer, dbaObjects } from '../test-utils/dba-issuer.js';
 import { rpc } from './utils/rpc.js';
-import { price, passesFloor } from './utils/pricing.js';
-import { COST_POLICY, worstCaseCost } from './utils/cost-policy.js';
+import { price, passesFloor, floorCost } from './utils/pricing.js';
+import { COST_POLICY } from './utils/cost-policy.js';
 import { deliverSiteEvent, SITE_EVENT_ATTEMPTS } from './services/site-event-producer.js';
 import { siteEventJwks } from './services/site-events.js';
 import { verifySiteEvent } from './vendor/devicebasedauth/site-events.js';
@@ -40,7 +40,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 describe('cronly site events (DBA B11 J7)', () => {
   it('prices an event at the lowest integer passing the floor', () => {
     expect(passesFloor('site_event')).toBe(true);
-    expect((price('site_event') - 1) * COST_POLICY.revenueKept).toBeLessThan(COST_POLICY.minimumMargin * Math.ceil(worstCaseCost('site_event')));
+    expect((price('site_event') - 1) * COST_POLICY.revenueKept).toBeLessThan(floorCost('site_event', {}, {}, price('site_event') - 1));
   });
 
   it('applies the newest signed consent for the linked account only', async () => {

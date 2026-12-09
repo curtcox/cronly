@@ -40,7 +40,7 @@ it('links, reports and unlinks a devicebasedauth.org account through OIDC with P
   expect(JSON.stringify(start.body)).not.toContain('verifier');
   // Charged as a change before devicebasedauth.org bills cronly.org for the sign-in.
   expect(start.body).toMatchObject({ cost_microdollars: price('dba_link'), balance_microdollars: 1000000 - price('dba_link') });
-  expect((await call('alice', 'GET', '/api/transactions')).body.items[0]).toMatchObject({ kind: 'change', amount_microdollars: -price('dba_link') });
+  expect((await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'receipt:dba-link:' })).items).toMatchObject([{ kind: 'change', charged: price('dba_link') }]);
 
   const finish = await call('alice', 'POST', '/api/dba/link/finish', dba.authorize(start.body.url, { acct: 'dba_alice' }));
   expect(finish).toMatchObject({ status: 200, body: { linked: true, dba_account: 'dba_alice', issuer: dba.issuer, credentials: [], cost_microdollars: 0 } });

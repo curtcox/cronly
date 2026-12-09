@@ -17,13 +17,17 @@ ENVIRONMENT = "production"
 APP_ORIGIN = "https://cronly.org"
 # devicebasedauth.org issuer for device credentials and account linking (S5).
 DBA_ISSUER = "https://devicebasedauth.org"
+# tally, the shared ledger that holds users' money and cronly allowances (../tally). cronly calls it
+# over HTTPS until tally's Worker is deployed; then add a [[services]] TALLY binding (STATUS L3).
+TALLY_ORIGIN = "https://tally.devicebasedauth.org"
 
 # Required secrets, uploaded by CI before deployment:
 # CLERK_SECRET_KEY, CLERK_PUBLISHABLE_KEY, CLERK_WEBHOOK_SECRET,
-# STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
 # TOKEN_SIGNING_KEY; ANTHROPIC_API_KEY is optional and enables prose.
 # SECRETS_MASTER_KEY or SECRETS_KEYRING (atomic JSON: {"active":"v2","keys":{...}}).
 # Keep previous keys until all accounts and in-flight snapshots have migrated; docs/ops/secret-rotation.md.
+# TALLY_KEY: cronly's tally service key (tly_cronly_…, from POST /v1/admin/services on tally).
+# Without it every paid operation fails closed with 503 ledger_unavailable.
 # Optional: CLOUDFLARE_ANALYTICS_TOKEN, CLOUDFLARE_ACCOUNT_ID, ALERT_WEBHOOK_URL
 # Optional: DBA_API_KEY (a cronly.org audience-owner key at devicebasedauth.org) enables online
 # decisions for gated, step-up, use-limited and require.online grants; without it they answer 403.
@@ -38,8 +42,6 @@ DBA_ISSUER = "https://devicebasedauth.org"
 # JS_ACCEPTANCE_ACCOUNT allows the owner to perform live acceptance; JS_LIVE_ACCEPTED=true unlocks JS after acceptance.
 # COST_SAFETY_HARD_STOP=true provides an immediate operator brake.
 # CI preserves dashboard variables; CRONLY_COST_SAFETY_HARD_STOP explicitly sets/clears this brake.
-# Required payment catalog vars: STRIPE_CREDIT_PRODUCT_ID, STRIPE_CARD_COST_PRODUCT_ID.
-# CI maps these from CRONLY_STRIPE_CREDIT_PRODUCT_ID and CRONLY_STRIPE_CARD_COST_PRODUCT_ID.
 
 [[durable_objects.bindings]]
 name = "ACCOUNTS"

@@ -41,7 +41,7 @@ it('replays queued and completed hooks at the token limit without another rate w
   expect(await api()).toMatchObject({ status: 200, duplicate: true });
   expect(await api('different')).toMatchObject({ status: 429, code: 'rate_limited' });
   expect(messages).toHaveLength(1); expect(env.OUTBOUND_FETCH).toHaveBeenCalledTimes(1);
-  expect((await account('list', { prefix: 'ledger:' })).items.filter(row => row.kind === 'run')).toHaveLength(1);
+  expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.kind === 'run')).toHaveLength(1);
   expect((await account('account')).held_microdollars).toBe(0);
 });
 
@@ -71,8 +71,8 @@ for (const failure of ['reservation-reply', 'pending-write', 'enqueue', 'rate-re
     await consume({ body: messages[0], ack() {} }, env, {});
     expect(env.OUTBOUND_FETCH.mock.calls[0][0].url).toBe('https://example.com/original');
     expect(await api()).toMatchObject({ status: 200, duplicate: true });
-    const runs = (await account('list', { prefix: 'ledger:' })).items.filter(row => row.kind === 'run');
-    expect(runs).toHaveLength(1); expect(runs[0].amount_microdollars).toBe(-price('hook'));
+    const runs = (await account('list', { prefix: 'receipt:' })).items.filter(row => row.kind === 'run');
+    expect(runs).toHaveLength(1); expect(runs[0].charged).toBe(price('hook'));
     expect((await account('account')).held_microdollars).toBe(0);
   });
 }

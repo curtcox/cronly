@@ -61,7 +61,7 @@ it('asks DBA for online-only scopes and charges the decision on top of the reque
   const device = await dba.device({ acct: 'dba_alice', grants: [{ actions: ['cronly:read'], limits: { uses: { count: 5, per: 'day' } } }] });
   expect(await send(device, 'GET', '/api/account')).toMatchObject({ status: 200, body: { cost_microdollars: DECISION + READ, balance_microdollars: START - DECISION - READ } });
   expect(dba.online.calls).toEqual([expect.objectContaining({ audience: 'cronly.org', action: 'cronly:read', authorization: 'ApiKey test-online-key' })]);
-  expect((await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'ledger:' })).items.map(e => e.kind)).toContain('dba_decision');
+  expect((await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'receipt:' })).items.map(e => e.kind)).toContain('dba_decision');
   // Scopes the credential has offline are never asked about.
   const offline = await dba.device({ acct: 'dba_alice', grants: grants('read') });
   expect((await send(offline, 'GET', '/api/account')).status).toBe(200);
