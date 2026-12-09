@@ -87,8 +87,9 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   Google; docs/ops/launch.md). Device sign-in needs the DBA account "already linked … from a
   regular sign-in" (docs/devicebasedauth.md). Export, close, API keys and DBA link are
   `ACCOUNT_SESSION` only, which never accepts a device session. Device reads cost 28 µ$ each,
-  while Clerk-session reads are free. Plan: allow DBA-only account creation and export; owner to
-  decide on the asymmetry in read pricing.
+  while Clerk-session reads are free. Plan (owner decision 2026-12-09: cronly works with DBA alone,
+  without Clerk): let a DBA identity create the account and reach every account route, export
+  included, and price reads the same whichever session makes them (§4.2.3a).
 - **§4.3.1** No loss budget is stated anywhere, and Cloudflare billing alerts are still an open owner
   step (STATUS.md L12), while production has taken a real deposit. Plan: state a loss budget and
   configure billing notifications.
