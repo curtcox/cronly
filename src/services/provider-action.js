@@ -3,7 +3,7 @@ import { references } from '../executor/templates.js';
 
 /**
  * The `github`, `microsoft` and `google` actions (devicebasedauth.org B17 VX11; GH6, MS5, GO5;
- * cronly STATUS B4): one framework. Each names an operation from its vendor's table (operation →
+ * cronly task B4): one framework. Each names an operation from its vendor's table (operation →
  * proxy method, path template, body mapping) or the raw `request` operation, and runs through
  * devicebasedauth.org's grant-enforcing proxy (`/api/v1/<vendor>/proxy/…`) signed with the job's
  * own DBA credential, whose audience is the vendor's (github.com, graph.microsoft.com,

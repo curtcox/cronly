@@ -18,7 +18,7 @@ rather than rewriting it.
 
 | Question | Answer lives in |
 |----------|-----------------|
-| What is done, what blocks launch, what's next? | [`STATUS.md`](STATUS.md) (the only source of truth for status) |
+| What is done, what blocks launch, what's next? | [`TASKS.md`](TASKS.md) (the only source of truth for status; see Work tracking) |
 | Design | [`todo/master_plan.md`](todo/master_plan.md) |
 | Prices, costs and why | [`docs/business/pricing.md`](docs/business/pricing.md) |
 | Why something finished was built the way it was | `done/<plan>.md` |
@@ -56,15 +56,39 @@ Cross-site response and discovery conventions: [DBA spec/conventions.md](../devi
 - **Errors** are JSON `{ error, code, ... }` with the right HTTP status; `402` for balance or
   budget refusals.
 
-## Plans and status
+## Work tracking
 
-- STATUS rows have stable IDs: `D…` decisions, `L…` launch blockers, `S…` soon after launch,
-  `B…` backlog. Reference them in commits.
-- A change that finishes, starts or discovers an item updates its STATUS row in the same commit.
-- `todo/<plan>.md` files are written to be picked up cold. When a plan is fully done, `git mv`
-  it to `done/`.
-- Items owned by `ops` or `legal` need the project owner. Prepare everything that can be
-  prepared in code, then say what's left for them.
+Work is tracked in [TASKS.md](TASKS.md), a
+[Tasklines](https://github.com/curtcox/todo/blob/v0.1.0/docs/formats/tasklines.md) list:
+the only record of what is done, in progress and left. Tasks keep the stable IDs STATUS.md
+gave them (`D…` decisions, `L…` launch blockers, `S…` soon after launch, `B…` backlog) as
+names: `^L3`. Run the command line as `npx tasklines` (below as `tl`). Use it instead of
+editing the list by hand when it can make the change: its edits are read back and refused if
+anything else would change.
+
+1. At the start, `tl next --who claude` lists what you can do (a hook prints it).
+   `tl show REF` explains a task.
+2. Before working on a listed task, claim it: `tl start REF --who claude`. Commit the claim
+   on its own.
+3. Add a note for the next session only when there is something it needs:
+   `tl note REF "…"`, one line. Notes say what is true now and what is left; history is in
+   git, and evidence goes in `docs/acceptance/`.
+4. Finish with evidence, in the commit with the work: `tl done REF --note "…"`. Or give it
+   back with a reason: `tl release REF --who claude --note "…"`. Name the task's ID in the
+   commit message (`L5: pause jobs on insufficient balance`).
+5. New work found along the way: `tl add "Title" [fields]`, with `after:` or `needs:` if it
+   waits on something. Don't start it unless asked.
+
+- Never tick a task assigned to someone else, or tagged `#external`; add a note instead.
+  Tasks needing dashboards, credentials or legal decisions are `who:curt`: prepare
+  everything that can be prepared in code, then say what's left for them.
+- Never use `--force` to get past a refusal without saying why in a note.
+- Steps within one session stay in the session's own todo list, not here.
+- Never put secrets in the list. Name what is needed: `needs:"npm token"`.
+- CI runs `tl check --strict`, so the list must stay free of warnings.
+- `todo/<plan>.md` files hold the design and are written to be picked up cold; their tasks
+  link to them. When a plan is fully done, `git mv` it to `done/` in the commit that ticks
+  its task.
 
 ## Ecosystem principles
 
@@ -91,7 +115,7 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   without Clerk): let a DBA identity create the account and reach every account route, export
   included, and price reads the same whichever session makes them (§4.2.3a).
 - **§4.3.1** No loss budget is stated anywhere, and Cloudflare billing alerts are still an open owner
-  step (STATUS.md L12), while production has taken a real deposit. Plan: state a loss budget and
+  step (task L12 in TASKS.md), while production has taken a real deposit. Plan: state a loss budget and
   configure billing notifications.
 - **§10.1** The privacy page says "Stripe handles card details and deposits" and never mentions
   tally, which handles money and payments since 2026-12-09. Plan: name tally and what it receives.
@@ -106,7 +130,7 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   the cost model. The CI floor test exists (src/utils/pricing.test.js), but there is no warning
   above the ceiling. Plan: generate the prices and add a ceiling warning.
 - **§4.1.7** Meters are reconciled daily against Cloudflare analytics only. Reconciling against
-  real bills has not started (STATUS.md S3). Plan: reconcile against invoices monthly, and treat
+  real bills has not started (task S3 in TASKS.md). Plan: reconcile against invoices monthly, and treat
   any gap as underpricing.
 - **§8.3.2** The SDK's only versioned path is the major-only `/sdk/v1/cronly.js`, and
   `npm run docs:generate` rewrites its SRI for whatever bytes are there. Plan: use exact-version

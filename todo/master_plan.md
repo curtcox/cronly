@@ -7,11 +7,11 @@ logs what happened, and charges the customer's prepaid balance a few micro-dolla
 
 It is a sibling of [hashbin.org](https://hashbin.org) and copies its shape: Cloudflare Workers
 and Durable Objects, Clerk for sign-in, Stripe for deposits into a prepaid balance (no
-subscription; since 2026-12-09 money lives in tally, the shared ledger, and cronly holds none: STATUS L3), integer money, and an API built for scripts and agents. Where hashbin decided
+subscription; since 2026-12-09 money lives in tally, the shared ledger, and cronly holds none: task L3), integer money, and an API built for scripts and agents. Where hashbin decided
 something already (deposits, card fee wording, local mode, route access table), cronly reuses
 the decision and the code rather than reopening it.
 
-Status of every item lives in [`STATUS.md`](../STATUS.md); this file holds
+Status of every item lives in [`TASKS.md`](../TASKS.md); this file holds
 the design. Pricing numbers and their derivation live in
 [`docs/business/pricing.md`](../docs/business/pricing.md).
 
@@ -239,7 +239,7 @@ Three endpoints, all metered and all reserved before the call (§6):
   frozen cached system prompt, and read-only tools for `ask`. Model id is one constant in
   `src/utils/llm-policy.js`. **Default `claude-opus-5-5` at low effort**; `claude-haiku-5-5`
   costs ~40× less per token and may be accurate enough for translation — the owner decides
-  (STATUS D3) after an eval of ~100 prose/cron pairs.
+  (task D3) after an eval of ~100 prose/cron pairs.
 - Bill actual `usage` tokens × model rate × markup, with a minimum (§6). Prompt text from the
   user is data; tools only read the caller's own account.
 
@@ -459,7 +459,7 @@ scripts/                deploy, verification, secret rotation, eval, doc and leg
 
 ## 10. Build order
 
-Each step has a STATUS row. Later steps depend on earlier ones unless noted.
+Each step has a task in `TASKS.md`. Later steps depend on earlier ones unless noted.
 
 1. **L1 Scaffold:** wrangler config (prod + local), Vitest, ESLint, `dev:local` with LocalDev
    auth and dev deposits, CI running lint and unit tests, `/health`.

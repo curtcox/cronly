@@ -1,6 +1,6 @@
 # devicebasedauth.org integration (S5)
 
-Written to be picked up cold. Status lives in [`STATUS.md`](../STATUS.md) row S5; the
+Written to be picked up cold. Status lives in [`TASKS.md`](../TASKS.md), task S5; the
 user-facing reference is [`docs/devicebasedauth.md`](../docs/devicebasedauth.md).
 
 ## Progress

@@ -2,7 +2,7 @@ import { assert } from '../utils/errors.js';
 import { references } from '../executor/templates.js';
 
 /**
- * The `ai` action (devicebasedauth.org B17 VX10; cronly STATUS B4): one model call through DBA's
+ * The `ai` action (devicebasedauth.org B17 VX10; cronly task B4): one model call through DBA's
  * model broker, paid by the job owner's own provider link and signed with the job's DBA
  * credential (audience devicebasedauth.org, action dba:models:invoke). Cronly holds no vendor key
  * and pays nothing to the vendor; DBA charges its broker fee to the owner's DBA balance, capped by

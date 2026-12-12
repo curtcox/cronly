@@ -43,7 +43,7 @@ npm run docs:generate   # after changing routes or releasing the SDK
 ```
 
 Deployment and live acceptance: [docs/ops/launch.md](docs/ops/launch.md).
-Status and remaining owner steps: [STATUS.md](STATUS.md).
+Status and remaining owner steps: [TASKS.md](TASKS.md).
 Design: [todo/master_plan.md](todo/master_plan.md).
 Prices and model: [docs/business/pricing.md](docs/business/pricing.md).
 
@@ -52,7 +52,7 @@ Besides Clerk sessions and `crk_` API keys, cronly accepts device-bound credenti
 short-lived DBA bearer token) once the account is linked on the Account page; the verifier
 is vendored unmodified in `src/vendor/devicebasedauth/`. Reference:
 [docs/devicebasedauth.md](docs/devicebasedauth.md); plan and owner steps:
-[todo/dba_integration.md](todo/dba_integration.md) (STATUS S5).
+[todo/dba_integration.md](todo/dba_integration.md) (task S5).
 
 Money is integer micro-dollars. Billable work reserves its maximum first against the local
 tally lease and settles in batches; proposals

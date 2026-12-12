@@ -4,7 +4,7 @@
 the private key is generated on the device and never leaves it, and the credential lists what
 that device may do, for which site, when and where. cronly accepts them instead of API keys,
 and as a device session. Design, owner steps and open items:
-[`todo/dba_integration.md`](../todo/dba_integration.md) (STATUS S5). Modeled on hashbin's
+[`todo/dba_integration.md`](../todo/dba_integration.md) (task S5). Modeled on hashbin's
 `docs/devicebasedauth.md`.
 
 ## Using one

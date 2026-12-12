@@ -1,0 +1,174 @@
+# cronly: work
+
+The work list for this repository, in [Tasklines](https://github.com/curtcox/todo/blob/v0.1.0/docs/formats/tasklines.md):
+the only record of what is done, in progress and left. Agents: see "Work tracking" in
+[AGENTS.md](AGENTS.md). Notes say what is true now and what is left; history is in git,
+and evidence goes in [`docs/acceptance/`](docs/acceptance/README.md).
+
+- **Last audited:** 2026-12-09 (money moved to tally, the shared ledger; L3)
+- **Production:** https://cronly.org is live, prelaunch. Last verified release: `cee0340`
+  (automatic deployment from a push to main, 2026-12-06). Public checks, Clerk sign-in
+  and itemized live Stripe Checkout pass; the real $5 deposit is credited and paid
+  manual and scheduled HTTP runs succeeded.
+  Six SQLite Durable Object namespaces and the `cronly-runs` queue are deployed. Payments
+  (`CRONLY_LAUNCH_APPROVED`) are enabled with the owner's explicit approval. Automatic
+  deployments (`CRONLY_DEPLOY_ENABLED`) are enabled with owner approval and verified
+  end to end (2026-12-06); customer JavaScript (`CRONLY_JS_LIVE_ACCEPTED`) is off;
+  prose returns 503 because no Anthropic key is set.
+- **Money moved to tally (2026-12-09).** cronly no longer takes deposits or talks to Stripe.
+  Users' money and cronly allowances live in tally (`../tally`); cronly meters each charge
+  against a local lease and settles in batches (L3). Until tally is deployed and the `TALLY_KEY`
+  secret is set, every paid operation in production answers 503 `ledger_unavailable` (owner
+  accepted this outage; there were no real balances to move).
+- **Overall:** all launch code is implemented and tested on main. What remains is owner work:
+  remaining live service acceptance, the prose eval and edge protection. The owner's
+  Clerk sign-in, Stripe fulfillment and manual/scheduled HTTP execution were verified
+  on 2026-11-29; L13 is approved. The `production-check` job remains enabled hourly.
+
+Design: [`todo/master_plan.md`](todo/master_plan.md). Prices: [`docs/business/pricing.md`](docs/business/pricing.md).
+Deployment and acceptance steps: [`docs/ops/launch.md`](docs/ops/launch.md).
+
+Tasks keep the IDs STATUS.md gave them: `D…` decisions, `L…` launch blockers, `S…` soon
+after launch, `B…` backlog. Work needing dashboards, credentials or legal decisions is
+`who:curt`; `#external` marks work with outside effects.
+
+- @curt Owner can:decide,review,release,secrets,ops,legal
+- @claude Coding agent can:js,tests,docs
+
+## Decisions
+
+- [x] Operating entity and provider accounts ^D1
+  Same LLC and Cloudflare account as hashbin; separate Stripe product and Clerk application (2026-11-15).
+- [x] JavaScript sandbox ^D2
+  Dynamic Worker Loader; native CPU/subrequest limits verified on Cloudflare 2026-11-16.
+  Master plan §3.4.
+- [/] Prose model: `claude-opus-5-5` or `claude-haiku-5-5` ^D3 needs:decide who:curt
+  Opus is the approved default.
+  Final choice per endpoint after the owner runs the 100-case eval on both (L9).
+  One constant in `src/utils/llm-policy.js`.
+- [x] Minimum deposit ^D4
+  $5, card payment cost itemized on top (hashbin L20 wording).
+  Superseded 2026-12-09: money is added in tally (L3).
+- [x] API reads billed, web UI reads free and rate-limited ^D5
+  Reads 23 µ$ + 2 µ$ per job scanned for aggregate history.
+  Upward corrections needed to pass price floors are pre-approved.
+- [x] Starting prices ^D6
+  Approved 2026-11-15, adjusted upward to pass floors; current prices in `docs/business/pricing.md`.
+  Recalibrate from real bills (S3).
+- [/] Shared source for operator identity across hashbin, cronly and future apps ^D7
+  Offline snapshot, escaped legal-page rendering, drift tests and launch completeness check are in place; support@cronly.org works.
+  Owner supplied legal name/address/privacy contact and approved Missouri law/local courts (2026-11-28); snapshot pins interim `docs/operator/operator.json` to `8c83ce4` here.
+  Remaining: choose permanent shared repository and adopt in hashbin.
+  [Plan](todo/shared_operator_profile.md), [procedure](docs/operator/README.md).
+  - [ ] Choose the permanent shared repository ^D7-repo needs:decide who:curt
+  - [ ] Adopt the shared profile in hashbin ^D7-hashbin after:D7-repo
+    The work is in ../hashbin.org.
+
+## Launch blockers
+
+- [x] Scaffold: wrangler (prod + local), Vitest, ESLint, `dev:local`, CI, `/health` ^L1
+  Master plan §10.
+- [x] Accounts and auth: Clerk sessions, Clerk webhook → AccountDO, scoped API keys with daily caps, `API_ROUTES` access test ^L2
+  Billed key creation/revocation replay their original responses. §4.1.
+- [/] Money: µ$ metering against tally, holds, receipts, `cost-policy.js`, `pricing.js`, price-floor tests, `/api/quote` ^L3 needs:ops,legal who:curt #external
+  2026-12-09: money lives in tally (tally PLAN §8 Phase 2).
+  Each charge is metered inside the account's storage transaction with the vendored `@tally/client` `localMeter`; a short lease rolls back, renews from tally outside the transaction and retries.
+  Settlement is batched by the account alarm.
+  Refusals are 402 with `topup_url` (`deposit_url` alias) or 503 `ledger_unavailable`.
+  Paying needs a DBA link (tally T10); local mode pays as the cronly id.
+  Stripe checkout, webhook, deposits and the transactions API are removed; the statement is tally's.
+  Prices rose to carry tally's settlement term (`ledgerTerm`) and two more row writes per run: run 84, read 23, DBA job 102, proof 22, decision 59, site event 53, account event 71 (`docs/business/pricing.md`).
+  `balance.deposited` is no longer produced; `balance.low` re-arms when cronly next sees money.
+  Tests use `test-utils/fake-tally.js`; browser tests and `test:local` can use `scripts/fake-tally-server.mjs`.
+  Remaining (owner): deploy tally, register cronly (`POST /v1/admin/services`), store `TALLY_KEY` in GitHub's production environment, then switch `TALLY_ORIGIN` to a `[[services]]` binding; delete the old Stripe secrets, vars and webhook; Terms/Privacy (L13) still describe cronly deposits and refunds and need the owner's revision.
+  Pre-tally history: real $5 deposit verified 2026-11-29 ([acceptance](docs/acceptance/2026-11-29.md)).
+- [x] Definitions: variables, AES-GCM write-only secrets, HTTP actions, templates, change billing, audit log, dry run, idempotency ^L4
+  §2, §3.3, §4.2.
+- [x] Scheduler: jobs, croner, JobDO alarms, run queue, HTTP executor, redaction, settlement, pause on refusal, policies, budget windows ^L5
+  Retries, missed/overlap policies, budgets, refusal pauses and crash/redelivery recovery (no repeated external call or charge) are tested; real local Worker/Queue path verified.
+  Live manual and scheduled HTTP 200 runs each settled once at 79 µ$ on 2026-11-29; hourly job enabled.
+  [Acceptance](docs/acceptance/2026-11-29.md). §3, §3.1, §2.3.
+- [x] Runs, costs, upcoming, projection APIs; retention pruning ^L6
+  Stable run cursors, NDJSON export, permanent UTC cost aggregates, cron/DST projections. §4.3, §6, §7.
+- [x] Triggers: run now, trigger tokens, `/hook/*`, per-token rate limits, CORS, `{{input.*}}` ^L7
+  Input validated before dispatch; webhook retries reuse one rate attempt; hook-only CORS. §4.1.
+- [x] Web UI with balance + runway header on every signed-in page; Playwright tests ^L8
+  Every §5 page, review/quote dialogs before every paid action, itemized Stripe card-payment review, run/cost/transaction paging, job budgets and pause reasons, mobile layout.
+  Specs in `tests/`; production deposit, action/job saves, run review, scheduled execution and ledger reconciliation verified 2026-11-29.
+- [/] Prose: free cron explain; Claude to-cron, ask, change proposals + apply; holds and billing; to-cron eval ^L9 needs:ops,decide who:curt #external
+  Implemented and tested with a fake provider, including stale-checked proposals with before/after diffs and recovery of lost acknowledgements.
+  Remaining (owner): Anthropic API key, run `npm run eval:prose` on both models, decide D3. §3.5.
+- [/] JavaScript actions: sandbox, outbound gateway, CPU/subrequest limits and pricing, editor ^L10 needs:ops who:curt #external
+  Worker Loader sandbox, counted gateway, daily activation billing and editor implemented; runtime limits verified live 2026-11-16 ([evidence](docs/ops/evidence/sandbox-runtime-2026-11-16.json)).
+  Remaining: deployed billing/Queue/gateway acceptance (`npm run test:sandbox:live`), then set `CRONLY_JS_LIVE_ACCEPTED`. §2.2, §3.4.
+- [x] Agent surface: OpenAPI + drift test, `llms.txt`, agent docs, MCP server, `/api/config`, browser snippet ^L11
+  §4.4, §4.5.
+- [/] Abuse and cost safety: limits, destination rules, rate limits, daily cost reconciliation and brake, invite-only sign-up ^L12 needs:ops who:curt #external
+  Caps, destination rules, native ingress limiter, daily analytics reconciliation with a fail-closed brake and CI-managed emergency stop implemented; Clerk is invite-only.
+  Healthy, fresh live report verified 2026-11-28 (266 µ$ observed infrastructure cost, brake off; no customer revenue).
+  Deployment preflight checks all namespace coverage; GitHub's stale three-ID variable corrected to six.
+  Remaining (owner): Cloudflare WAF/rate-limit rules and billing alerts; paid traffic acceptance is L14.
+  [Evidence](docs/ops/evidence/cost-safety-2026-11-28.json). §8.
+- [x] Terms of Service and Privacy Policy ^L13
+  Owner approved proceeding with the service-specific policies, supplied all operator facts and approved Missouri law/local courts.
+  Policies effective 2026-11-28, with pinned operator provenance, mandatory-rights wording and current device-sign-in disclosure.
+  [Acceptance](docs/acceptance/2026-11-28.md).
+- [/] Production: DNS and custom domain, live Clerk and Stripe, secrets, end-to-end test with a real deposit, `verify:production` ^L14 needs:ops who:curt #external
+  Done: domain, queue and namespaces deployed; production secrets in GitHub's `production` environment (keys backed up in the owner's Keychain); Clerk production instance invite-only with email and Google; Stripe catalog, restricted key and webhook; Deploy production runs `verify:production` and opens the live sign-in form ([2026-11-17 evidence](docs/ops/evidence/production-prelaunch-2026-11-17.json)); fresh healthy cost report verified 2026-11-28.
+  Deposits/HTTP launch can proceed without optional Anthropic configuration; unconfigured prose refuses before any hold.
+  Clerk sign-in and the zero-balance production dashboard/account page verified 2026-11-29; owner approved Checkout and deployment, release `289af72` passed all deployment checks and reached live itemized Stripe Checkout.
+  [Acceptance](docs/acceptance/2026-11-29.md).
+  Real $5 deposit, paid manual and scheduled HTTP 200 runs verified; ledger reconciles to $4.999542 with no holds, and `production-check` remains enabled hourly.
+  Automatic production deployment verified 2026-12-06: pushing documentation commit `cee0340` to main triggered successful Deploy production run `47687291797`; CI and independent public checks passed, and live `/health` matched the pushed SHA.
+  Owner enabled automatic deployments after diagnosing skipped push runs (`CRONLY_DEPLOY_ENABLED=false`).
+  [Deployment acceptance](docs/acceptance/2026-12-06.md).
+  Remaining (owner): publish the Google OAuth app (External / Testing today), Clerk webhook delivery evidence, live JS and the broader HTTP/L9/L12 acceptance checks.
+  [Procedure](docs/ops/launch.md#first-single-user-validation).
+
+## Soon after launch
+
+- [x] Secret master-key rotation (versioned keys, re-encrypt) ^S1
+  Versioned `SECRETS_KEYRING`, resumable held rotation, scoped CLI.
+  [Procedure](docs/ops/secret-rotation.md). §3.3.
+- [ ] Charge measured JS CPU instead of the configured limit ^S2
+  §3.4; needs per-invocation CPU data.
+- [ ] Recalibrate prices from a month of real Cloudflare and Anthropic bills ^S3
+  `docs/business/pricing.md`.
+  - [ ] Collect a month of real Cloudflare and Anthropic bills ^S3-bills needs:ops who:curt #external
+  - [ ] Update the cost model and prices from them ^S3-prices after:S3-bills
+- [/] Lower per-run row writes and pass the saving into the price ^S4
+  Worst-case HTTP run is now 33 row writes, 27 DO requests and five Worker invocations, checked by a 456-path audit; run price 79 µ$.
+  Further reductions remain.
+  [Cost model](docs/business/pricing.md#cost-assumptions).
+- [/] devicebasedauth.org integration: device-bound API keys, device sessions, online decisions, account linking over OIDC ^S5 needs:ops who:curt
+  Code done, tested against a fake issuer and deployed (migrations `v3`/`v4`, `DBA_RTT_SECRET` set; DBA's audience record names namespace `cronly` and the callback).
+  Operator funded; all six namespaces configured in the live cost monitor and production deployment variable; revocation webhook registered and signed test delivered HTTP 204 (2026-11-27).
+  Upstream DBA month-rollover correction raises decision/login costs to 15 µ$; decision price 58 µ$ preserves the required floor.
+  Direct sign-in alongside Clerk is the chosen rollout; Stage A optional.
+  Left: optional `DBA_API_KEY`, signed-in acceptance explicitly deferred by the owner.
+  [Reference](docs/devicebasedauth.md), [plan](todo/dba_integration.md).
+
+## Backlog
+
+- [ ] Anything in master plan §11 that customers ask for ^B1 who:curt
+  Add a task per request.
+- [/] One-shot, cancellable future runs for P2PMFA ^B5
+  Merged to main and deployed to production 2026-12-06 (31c2cd7): bounded UTC scheduling, prepaid cancellation, reviewed definitions/price ceilings, deterministic dispatch and recovery; [contract](docs/one-shot-runs.md), [plan](todo/one_shot_runs.md). 1,330 unit/integration and 51 browser tests pass, including real Worker/Queue/alarm and cancellation; P2PMFA's four-Worker joined check passes against merged main ([acceptance](docs/acceptance/2026-12-06.md)).
+  Remaining: signed completion/failure events (not built; P2PMFA uses status readback), P2PMFA pin bump.
+  - [ ] Signed completion and failure events ^B5-events
+  - [ ] Bump the cronly pin in P2PMFA ^B5-pin
+    The work is in ../P2PMFA.
+- [x] Work down the file size ratchet ^B2
+  Per-type limits enforced by the pre-push hook, unit tests and CI (`scripts/check-file-sizes.mjs`); baseline is empty.
+- [/] Vendor integrations with DBA (devicebasedauth.org B12 GH4 §8.2, B17) ^B4
+  Detail and progress moved from STATUS.md: todo/dba_vendor_integrations.md
+- [/] Joined accounts with DBA ^B3
+  J1: balance-only `account:read`, compact `/api/dba/summary` without job scans, and read-only service token opt-in (no credential/device row).
+  Normal read + DBA verification price.
+  J8 discovery explicitly advertises deployed service-token support; summary errors also avoid job scans.
+  Automatic production deployment is enabled (`CRONLY_DEPLOY_ENABLED=true`, 2026-12-06).
+  Shared plan: `../device-based-auth/todo/joined_accounts.md`; further composite phases remain.
+  J7 keys: independent optional `SITE_EVENT_KEYS` keyring, public `/.well-known/jwks.json` (empty when unset) and a fixed-issuer `run.*`/account event signer ([docs/ops/site-events.md](docs/ops/site-events.md)); no producer enabled yet.
+  J7 producer: signed `events.consent` from DBA, prepaid `site_event` (51 µ$) staged in the run settlement, queued delivery with a DBA publish token (one retry); needs `DBA_EVENTS_KEY`.
+  Account events `balance.deposited`, `balance.low` (below $1, re-armed at $1) and `account.link_removed` at `account_event` 69 µ$, each followed by a best-effort DBA event receipt (cache invalidation); no `account.frozen` (cronly never freezes).
+  Progress log moved from STATUS.md: todo/joined_accounts_progress.md

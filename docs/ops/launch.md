@@ -1,7 +1,7 @@
 # Production launch (L9–L14)
 
 How cronly.org is provisioned and deployed, and the owner's remaining acceptance steps.
-[`STATUS.md`](../../STATUS.md) says what is done; evidence goes in
+[`TASKS.md`](../../TASKS.md) says what is done; evidence goes in
 [`docs/acceptance/`](../acceptance/README.md). cronly shares hashbin's operating entity and
 Cloudflare account but has its own Clerk application and Stripe product (D1); no credentials
 are copied from hashbin.
@@ -13,7 +13,7 @@ are copied from hashbin.
 | Worker `cronly`, custom domain cronly.org, queue `cronly-runs`, Worker Loader | Cloudflare (Workers Paid) | [Cloudflare credentials](cloudflare-credentials.md) |
 | SQLite DO namespaces `AccountDO`, `JobDO`, `SafetyDO`, `DbaLinkDO`, `DbaRevocationsDO`, `DbaReplayCacheDO` | `wrangler.toml` migrations `v1`–`v4` | — |
 | Sign-in: invite-only, email code and Google | Clerk production instance | [Clerk](clerk.md) |
-| Money: users' balances and cronly allowances (cronly holds none since 2026-12-09) | tally, the shared ledger: cronly's service key `TALLY_KEY` | STATUS L3; `../tally/docs/PLAN.md` §6 |
+| Money: users' balances and cronly allowances (cronly holds none since 2026-12-09) | tally, the shared ledger: cronly's service key `TALLY_KEY` | task L3; `../tally/docs/PLAN.md` §6 |
 | support@cronly.org | Cloudflare Email Routing | [Support email](support-email.md) |
 | Device credentials | devicebasedauth.org | [DBA reference](../devicebasedauth.md#operating-it) |
 | Secrets (`TOKEN_SIGNING_KEY`, `SECRETS_MASTER_KEY`, Clerk, `TALLY_KEY`, Cloudflare, `DBA_RTT_SECRET`) | GitHub environment `production`; CI uploads them through stdin | [Secret rotation](secret-rotation.md) |
@@ -37,7 +37,7 @@ evaluation and acceptance remain required before offering prose.
 | `CRONLY_JS_LIVE_ACCEPTED` | `false` | Lets accounts other than `JS_ACCEPTANCE_ACCOUNT` run JavaScript |
 | `CRONLY_DO_NAMESPACES` | six IDs | Comma-separated cronly namespace IDs the cost monitor counts (deployed as `COST_SAFETY_DO_NAMESPACES`). Matches all six deployed bindings, including DBA; preflight rejects omitted or foreign namespaces |
 | `CRONLY_COST_SAFETY_HARD_STOP` | unset | Optional CI control of the emergency stop (below) |
-| `CRONLY_STRIPE_CREDIT_PRODUCT_ID`, `CRONLY_STRIPE_CARD_COST_PRODUCT_ID` | delete | No longer used: money is added in tally (STATUS L3) |
+| `CRONLY_STRIPE_CREDIT_PRODUCT_ID`, `CRONLY_STRIPE_CARD_COST_PRODUCT_ID` | delete | No longer used: money is added in tally (task L3) |
 
 ## Deploying
 
@@ -78,7 +78,7 @@ namespaces, provision them during a controlled prelaunch deployment and update
    `CRONLY_LAUNCH_APPROVED=true`, redeploy, add $5 and a cronly allowance in
    tally and check that a paid run settles there. Sign-up stays invite-only throughout.
 4. Use the same account for the live acceptance below, and a capped API key for the sandbox.
-   Record each result in `docs/acceptance/` and update its STATUS row.
+   Record each result in `docs/acceptance/` and update its task in `TASKS.md`.
 
 HTTP runs do not depend on Anthropic or JavaScript acceptance. Keep prose unconfigured and
 `CRONLY_JS_LIVE_ACCEPTED=false` until their separate acceptance steps are complete.
@@ -114,7 +114,7 @@ HTTP runs do not depend on Anthropic or JavaScript acceptance. Keep prose unconf
   `Authorization`, request bodies or secret values.
 - **devicebasedauth.org.** The owner steps in [the S5 plan](../../todo/dba_integration.md#owner-steps-ops).
 
-Then record the evidence and release SHA and update STATUS. Automatic deployments are enabled;
+Then record the evidence and release SHA and update `TASKS.md`. Automatic deployments are enabled;
 keep the separate launch and JavaScript acceptance gates until their owner checks pass.
 
 ### Sandbox runtime probe

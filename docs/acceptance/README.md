@@ -1,7 +1,7 @@
 # Acceptance records
 
-Dated evidence that STATUS rows were built and verified: what was tested, against what, and what
-was deliberately not claimed. [`STATUS.md`](../../STATUS.md) stays the source of truth for
+Dated evidence that tasks were built and verified: what was tested, against what, and what
+was deliberately not claimed. [`TASKS.md`](../../TASKS.md) stays the source of truth for
 status; these files hold the detail behind it.
 
 | File | Covers |

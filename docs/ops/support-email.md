@@ -26,7 +26,7 @@ separate mailbox. End-to-end delivery is unverified; send a message from another
 confirm it arrives.
 
 The address is in the offline operator snapshot and the generated Terms draft. The privacy
-contact is still unset (STATUS D7, L13).
+contact is still unset (tasks D7, L13).
 
 ## Google OAuth support identity
 

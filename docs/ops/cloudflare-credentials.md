@@ -34,7 +34,7 @@ adding each namespace's peak bytes, plus invocation and periodic datasets filter
 The namespaces come from GitHub variable `CRONLY_DO_NAMESPACES`, deployed as
 `COST_SAFETY_DO_NAMESPACES`. It must list all six cronly namespaces; today it holds the three
 original ones (`AccountDO`, `JobDO`, `SafetyDO`) and the three DBA namespaces still need adding
-(STATUS S5). A first monitor run on real usage is still pending (STATUS L12); see
+(task S5). A first monitor run on real usage is still pending (task L12); see
 [launch](launch.md#live-acceptance-before-opening-to-others).
 
 References: [Workers permissions](https://developers.cloudflare.com/workers/authorization/workers/),

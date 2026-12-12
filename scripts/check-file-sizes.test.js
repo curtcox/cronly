@@ -22,7 +22,7 @@ const CODE_LIMIT = 32 * KIB;
 describe('ruleFor', () => {
   it('picks limits by file type', () => {
     expect(ruleFor('src/index.js').limit).toBe(CODE_LIMIT);
-    expect(ruleFor('STATUS.md').label).toBe('prose');
+    expect(ruleFor('TASKS.md').label).toBe('prose');
     expect(ruleFor('frontend/LOGO.JPEG').label).toBe('raster image');
     expect(ruleFor('package-lock.json').label).toBe('lockfile');
     expect(ruleFor('workers/x/package-lock.json').label).toBe('lockfile');

@@ -86,7 +86,7 @@ against account availability, job UTC daily/monthly budgets, key UTC daily caps 
 devicebasedauth.org credentials' UTC monthly caps (a grant's `spend_usd_per_month`, in µ$).
 
 Since 2026-12-09 users' money is held in [tally](https://tally.devicebasedauth.org), the shared
-ledger, not in cronly (STATUS L3). A user adds money and a cronly allowance there; tally takes the
+ledger, not in cronly (task L3). A user adds money and a cronly allowance there; tally takes the
 card payment and its cost. cronly reserves and charges against a local lease of that allowance
 and settles with tally in batches, so cronly no longer pays card costs or handles refunds.
 
