@@ -130,8 +130,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   [Deployment acceptance](docs/acceptance/2026-12-06.md).
   Remaining (owner): publish the Google OAuth app (External / Testing today), Clerk webhook delivery evidence, live JS and the broader HTTP/L9/L12 acceptance checks.
   [Procedure](docs/ops/launch.md#first-single-user-validation).
-- [/] Unblock the first DBA account link after moving money to tally ^first-dba-link needs:js who:claude
+- [x] Unblock the first DBA account link after moving money to tally ^first-dba-link needs:js who:claude done:2026-12-13
   Owner approved the fix and production deployment on 2026-12-13. Existing start billing requires a payer identity that only link completion can establish.
+  First links identify the payer through OIDC and charge 100 µ$ atomically before activation; failed funding/outages cannot activate. Existing payer links stay prepaid. Owner-approved bootstrap exception documented; approval windows default to 15 minutes and support 96 hours. Validation: 1296 unit tests, 40 existing browser tests and the added billing/window browser regression; lint and strict task checks.
 
 ## Soon after launch
 
@@ -203,6 +204,7 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   - [ ] Keep a dated review log ^review-log who:curt after:reserve-model
 - [ ] Meter the unmetered operations, or document why a fixed charge is cheaper ^unmetered-ops
   §4.1.2. Web-session reads, cron explain, quotes, dry runs, and DBA link finish and unlink are unmetered ("Bounded fixed operating cost") with no documented cost comparison.
+  Owner approved a bounded first-link bootstrap exception on 2026-12-13: identify the payer through OIDC, then charge and activate atomically; failed or abandoned first links are free. Include these bounded authentication costs in the comparison.
 - [ ] Generate prices from the cost model, with a ceiling warning ^price-generator
   §4.2.3. Prices are hand-set "approved launch defaults, corrected upward". The CI floor test exists (src/utils/pricing.test.js); nothing warns above the ceiling.
 - [ ] Serve the SDK at exact-version paths and pin the released hash in a test ^sdk-versions

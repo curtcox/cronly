@@ -298,7 +298,7 @@ export class AccountDO {
         if (prior && (args.op === 'dba-unlink' || prior.dba_account !== args.dba_account)) await queueAccountEvent(tx, this.env, { type: 'account.link_removed', id: `${prior.dba_account}:${prior.linked_at}`, dbaAccount: prior.dba_account, alarmBy, data: {} });
         return dbaAccountOp(tx, args);
       }
-      case 'dba-link-begin': case 'dba-link-take': case 'dba-link-status': case 'dba-authenticate': case 'dba-key-status': case 'dba-key-revoked': return dbaAccountOp(tx, args);
+      case 'dba-link-begin': case 'dba-link-finish-quote': case 'dba-link-take': case 'dba-link-status': case 'dba-authenticate': case 'dba-key-status': case 'dba-key-revoked': return dbaAccountOp(tx, args);
       default: assert(false, 'unknown_operation', 'Unknown internal operation', 404);
     }
   }

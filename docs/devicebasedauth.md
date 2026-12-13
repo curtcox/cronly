@@ -10,8 +10,12 @@ and as a device session. Design, owner steps and open items:
 ## Using one
 
 1. Link your DBA account once, signed in to cronly: **Account → devicebasedauth.org → Link**.
-   Starting a link is charged as one change (the review dialog shows the price); finishing and
-   unlinking are free. One DBA account links to at most one cronly account; credentials from
+   Linking costs one change (the review dialog shows the price). A first link starts free;
+   after OIDC verifies its payer, the charge and link activation commit together against that
+   payer's cronly allowance. Fund that allowance in tally first. Failed or abandoned first links
+   are free. Later links are charged at start; their finish and unlinking are free.
+   Link approval windows default to 15 minutes; choose up to 96 hours on the Account page
+   (`approval_timeout_seconds` on the start API). One DBA account links to at most one cronly account; credentials from
    unlinked DBA accounts get `403 account_not_linked`.
 2. Create a credential for audience `cronly.org` at DBA, granting the cronly scopes it needs as
    actions named `cronly:<scope>`, e.g. `dba enroll --aud cronly.org --action cronly:run`.

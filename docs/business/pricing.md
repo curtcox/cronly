@@ -19,7 +19,7 @@ plan defer to this file.
 | Site event (DBA B11 J7, only with the owner's consent at devicebasedauth.org) | 53 µ$ per `run.finished`/`run.failed` event | 31 µ$ (two attempts, each a 10 µ$ DBA publish token, queue message and signing; charge and outbox rows); subetha charges its own message price |
 | Account event (DBA B11 J7, with consent) | 71 µ$ per `balance.low`/`account.link_removed` | 42 µ$ (a site event, the low-balance edge row and a 10 µ$ DBA receipt after publishing) |
 | Unattended DBA creator check (DBA B11 J5) | +11 µ$ on scheduled, webhook and retry runs attributed to a devicebasedauth.org credential | 6.4 µ$ (two status fetches bounded at 2 s of Durable Object time, two credential-row reads) |
-| devicebasedauth.org link start | 100 µ$ (a change); finish and unlink free | 35 µ$ (15 µ$ DBA sign-in charge + change) |
+| devicebasedauth.org linking | 100 µ$ (a change): first link pays on verified completion; later links pay at start; unlink free | 35 µ$ (15 µ$ DBA sign-in charge + change) |
 | Web session reads, cron explain, quotes, mutation dry runs | Free, rate-limited | Bounded fixed operating cost |
 | JavaScript run | 84 µ$ + ceil(0.05 × CPU-ms limit) + 5 µ$ × allowed subrequests | base + configured CPU + counted gateway |
 | JS daily activation | 3,300 µ$ on first invocation of each action version per UTC day | 2,000 µ$ provider activation |

@@ -100,6 +100,14 @@ it here once approved (PRINCIPLES.md §13).
 
 ### Deviations
 
+- **§4.1.3 (owner approved 2026-12-13)** First-time DBA linking has no payer until OIDC
+  verifies one. Its 100 µ$ charge commits with link activation against the verified payer's
+  cronly allowance. An unfunded payer gets 402 with no active link or charge; failed and
+  abandoned initial sign-ins are free. Requests remain account-session-only, limited to 10
+  link requests per minute and 10 pending states per account. Later links remain prepaid. Plan:
+  review recovery of this bounded authentication bootstrap cost with the unmetered-operation
+  comparison. Task: `^unmetered-ops`.
+
 From the first audit against the default branch on 2026-12-09. Each entry is backed by evidence in
 this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
 

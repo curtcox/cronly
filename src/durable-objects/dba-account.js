@@ -2,9 +2,17 @@ import { stopJobBroker } from './job-schedule.js';
 import { assert } from '../utils/errors.js';
 import { charge } from './ledger.js';
 import { price } from '../utils/pricing.js';
+import { tallyAccount } from './tally.js';
 
-/** OIDC link requests expire quickly; the user is waiting at devicebasedauth.org meanwhile. */
-export const DBA_STATE_TTL_MS = 10 * 60000;
+/** Link approvals default to 15 minutes; owners can choose up to 96 hours. */
+export const DBA_STATE_TTL_MS = 15 * 60000;
+export const DBA_MAX_APPROVAL_SECONDS = 96 * 3600;
+/** Validates the user's link approval window at both the HTTP and DO boundaries. */
+export function linkApprovalSeconds(value = DBA_STATE_TTL_MS / 1000) {
+  assert(Number.isSafeInteger(value) && value > 0 && value <= DBA_MAX_APPROVAL_SECONDS,
+    'invalid_approval_window', 'Choose an approval window up to 96 hours');
+  return value;
+}
 const MAX_PENDING_STATES = 10;
 const MAX_CREDENTIALS = 1000;
 
@@ -33,29 +41,40 @@ export async function dbaAccountOp(tx, args) {
       // The PKCE verifier and nonce stay server-side; only `state` travels in the URL.
       let pending = 0;
       for (const [key, row] of await tx.list({ prefix: 'dba-oidc:' })) { if (row.expires_at <= now) await tx.delete(key); else pending++; }
-      assert(pending < MAX_PENDING_STATES, 'rate_limited', 'Too many pending devicebasedauth.org link requests; finish one or wait 10 minutes', 429);
-      // DBA bills cronly.org for the sign-in this starts, so the link is charged as a change
-      // first; finishing (or abandoning) it costs nothing more.
-      const receipt = await charge(tx, { id: `dba-link:${args.oidc.state}`, amount: price('dba_link'), kind: 'change' });
-      const expires_at = now + DBA_STATE_TTL_MS;
-      await tx.put(`dba-oidc:${args.oidc.state}`, { oidc: args.oidc, expires_at });
-      return { expires_at, cost_microdollars: receipt.charged };
+      assert(pending < MAX_PENDING_STATES, 'rate_limited', 'Too many pending devicebasedauth.org link requests; finish one or wait for its approval window to expire', 429);
+      // A first link has no payer until OIDC verifies one. Keep that bootstrap bounded;
+      // its charge commits with the link, before the identity becomes usable.
+      const charge_on_completion = !await tallyAccount(tx);
+      const receipt = charge_on_completion ? null : await charge(tx, { id: `dba-link:${args.oidc.state}`, amount: price('dba_link'), kind: 'change' });
+      const expires_at = now + linkApprovalSeconds(args.approval_timeout_seconds) * 1000;
+      await tx.put(`dba-oidc:${args.oidc.state}`, { oidc: args.oidc, expires_at, charge_on_completion });
+      return { expires_at, cost_microdollars: receipt?.charged || 0, charge_on_completion };
+    }
+    case 'dba-link-finish-quote': {
+      const row = await tx.get(`dba-oidc:${args.state}`);
+      assert(row && row.expires_at > now, 'invalid_state', 'This link request expired or is unknown; start again', 400);
+      return { quote_microdollars: row.charge_on_completion ? price('dba_link') : 0, cost_microdollars: 0 };
     }
     case 'dba-link-take': {
       // Single use: a replayed callback cannot redeem the same state twice.
       const key = `dba-oidc:${args.state}`; const row = await tx.get(key);
       if (row) await tx.delete(key);
       assert(row && row.expires_at > now, 'invalid_state', 'This link request expired or is unknown; start again', 400);
-      return { oidc: row.oidc };
+      return { oidc: row.oidc, charge_on_completion: row.charge_on_completion === true };
     }
     case 'dba-link-set': {
       const prior = await tx.get('dba-link');
       await tx.put('dba-link', { dba_account: args.dba_account, subject: args.subject, issuer: args.issuer, linked_at: prior?.dba_account === args.dba_account ? prior.linked_at : now });
+      // This row and the charge share the transaction. A short lease rolls both back;
+      // AccountDO renews outside it using the OIDC-verified payer, then retries.
+      const receipt = args.deferred_charge_state ? await charge(tx, {
+        id: `dba-link:${args.deferred_charge_state}`, amount: price('dba_link'), kind: 'change'
+      }) : null;
       if (prior?.dba_account !== args.dba_account) {
         await deleteCredentials(tx);
         await tx.put(`audit:${now}:dba-link`, { kind: 'link_dba', dba_account: args.dba_account, previous: prior?.dba_account || null, created_at: now });
       }
-      return { previous: prior?.dba_account || null };
+      return { previous: prior?.dba_account || null, cost_microdollars: receipt?.charged || 0 };
     }
     case 'dba-unlink': {
       const prior = await tx.get('dba-link');

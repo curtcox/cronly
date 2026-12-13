@@ -29,7 +29,7 @@ export function dbaSection(link, { device = false } = {}) {
   // A device session cannot move the link it signed in through (ACCOUNT_SESSION routes).
   const status = link.linked
     ? `<p>Linked to devicebasedauth.org account <strong>${e(link.dba_account)}</strong> since ${e(date(link.linked_at))}. Device credentials it issues for <code>cronly.org</code> can use this account with the scopes their grants allow.</p>${device ? '' : '<button class="secondary" id="dba-unlink">Unlink devicebasedauth.org</button>'}`
-    : `<p>${link.superseded ? 'This devicebasedauth.org account is now linked to another cronly account. ' : ''}Not linked. Link once to let device-bound keys from your devicebasedauth.org account call this account. One devicebasedauth.org account links to one cronly account. Starting a link is charged like one change (shown before you continue); finishing and unlinking are free.</p>${device ? '' : '<button id="dba-link">Link devicebasedauth.org</button>'}`;
+    : `<p>${link.superseded ? 'This devicebasedauth.org account is now linked to another cronly account. ' : ''}Not linked. Link once to let device-bound keys from your devicebasedauth.org account call this account. One devicebasedauth.org account links to one cronly account. Linking costs one change (shown before you continue). The first link is charged from your cronly allowance after DBA confirms the payer, before the link activates; a failed or abandoned first link is free. Later links are charged at start. Unlinking is free.</p>${device ? '' : '<label>Link approval window <select id="dba-link-window"><option value="900">15 minutes</option><option value="3600">1 hour</option><option value="345600">96 hours</option></select></label><button id="dba-link">Link devicebasedauth.org</button>'}`;
   const credentials = link.credentials.length
     ? `<ul class="list">${link.credentials.map(c => `<li><div><strong>${e(c.device_name || c.device_id)}</strong><br><span class="small">${e(c.id)} · ${c.monthly_spend_microdollars === null ? 'no monthly cap' : `${e(usd(c.monthly_spend_microdollars))} per UTC month`} · expires ${e(date(c.expires_at))}</span></div></li>`).join('')}</ul><p class="note">Revoke a device at devicebasedauth.org; cronly refuses it within a minute, along with any retries it queued.</p>`
     : '<p class="note">No device credentials have been used with this account yet.</p>';
@@ -39,10 +39,11 @@ export function dbaSection(link, { device = false } = {}) {
 /** Handles the section's buttons; returns true when the click was one of them. */
 export async function dbaClick(button) {
   if (button.id === 'dba-link') {
-    const { quote_microdollars: quote } = await api('/api/dba/link/start?dry_run=1', 'POST', {});
+    const body = { approval_timeout_seconds: Number(document.getElementById('dba-link-window').value) };
+    const { quote_microdollars: quote } = await api('/api/dba/link/start?dry_run=1', 'POST', body);
     const idempotency = crypto.randomUUID();
-    review('Link devicebasedauth.org', quote, 'You will sign in at devicebasedauth.org and approve the link, then return here. DBA charges cronly.org for that sign-in, so starting a link is billed even if you do not finish it.', async () => {
-      const { url } = await api('/api/dba/link/start', 'POST', {}, idempotency);
+    review('Link devicebasedauth.org', quote, 'You will sign in at devicebasedauth.org and approve the link, then return here. Your first link is charged from the verified DBA account’s cronly allowance before activation. Have that allowance funded in tally first. A failed or abandoned first link is free; later links are charged at start even if abandoned.', async () => {
+      const { url } = await api('/api/dba/link/start', 'POST', body, idempotency);
       const target = new URL(url); if (!['https:', 'http:'].includes(target.protocol)) throw new Error('Unexpected devicebasedauth.org address');
       location.assign(target.href);
     }, 'Continue to devicebasedauth.org');
