@@ -126,8 +126,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.3.1** No loss budget is stated anywhere, and Cloudflare billing alerts are still an open owner
   step (task L12 in TASKS.md), while production has taken a real deposit. Plan: state a loss budget and
   configure billing notifications. Tasks: `^loss-budget`, `^billing-alerts`.
-- **§10.1** The privacy page says "Stripe handles card details and deposits" and never mentions
-  tally, which handles money and payments since 2026-12-09. Plan: name tally and what it receives. Task: `^privacy-tally`.
 - **§4.2.2a** Fixed costs are named but not quantified, and nothing says how they are recovered
   (docs/business/pricing.md). Plan: quantify them and recover them through tally's top-up fee. Task:
   `^fixed-costs`.

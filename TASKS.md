@@ -84,6 +84,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Pre-tally history: real $5 deposit verified 2026-11-29 ([acceptance](docs/acceptance/2026-11-29.md)).
   - [ ] Name tally and what it receives in the privacy page ^privacy-tally needs:decide who:curt
     §10.1. The privacy page says "Stripe handles card details and deposits" and never mentions tally, which handles money and payments since 2026-12-09.
+    Owner approved publishing the prepared Terms/Privacy revision on 2026-12-13. Privacy names tally, the linked account/lease/settlement data exchanged and Stripe as tally’s processor; Terms identify shared credit, allowances and refund handling and disclose the approved first-link exception. Removed the corrected §10.1 deviation. Owner-assigned checkbox remains unticked.
+  Tally migration follow-ups verified 2026-12-13: legacy Stripe destination disabled and unused Worker/GitHub copies removed; allowance funded by owner-approved reallocation; first DBA link and a normal live HTTP run each settled once. Books and exports reconcile. Evidence: https://github.com/curtcox/tally/blob/main/docs/SERVICE_ACCEPTANCE.md. External owner sign-off and Terms/Privacy revision remain.
+  Owner approved the factual Terms/Privacy update for tally on 2026-12-13; policy text is updated with the verified shared-ledger flow, prepaid credit/refunds and first-link exception. Runtime acceptance and retirement evidence are recorded above; external task remains for owner sign-off.
 - [x] Definitions: variables, AES-GCM write-only secrets, HTTP actions, templates, change billing, audit log, dry run, idempotency ^L4
   §2, §3.3, §4.2.
 - [x] Scheduler: jobs, croner, JobDO alarms, run queue, HTTP executor, redaction, settlement, pause on refusal, policies, budget windows ^L5
@@ -158,6 +161,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Direct sign-in alongside Clerk is the chosen rollout; Stage A optional.
   Left: optional `DBA_API_KEY`, signed-in acceptance explicitly deferred by the owner.
   [Reference](docs/devicebasedauth.md), [plan](todo/dba_integration.md).
+  First production DBA link completed on 2026-12-13 with the owner-approved 96-hour window; verified payer charged once before activation (ee2a1e1). HTTP 200 action acceptance and batch settlements passed. No scheduled job was adopted or enabled.
 
 ## Backlog
 
