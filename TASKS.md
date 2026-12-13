@@ -130,6 +130,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   [Deployment acceptance](docs/acceptance/2026-12-06.md).
   Remaining (owner): publish the Google OAuth app (External / Testing today), Clerk webhook delivery evidence, live JS and the broader HTTP/L9/L12 acceptance checks.
   [Procedure](docs/ops/launch.md#first-single-user-validation).
+- [/] Unblock the first DBA account link after moving money to tally ^first-dba-link needs:js who:claude
+  Owner approved the fix and production deployment on 2026-12-13. Existing start billing requires a payer identity that only link completion can establish.
 
 ## Soon after launch
 
