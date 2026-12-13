@@ -82,6 +82,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Tests use `test-utils/fake-tally.js`; browser tests and `test:local` can use `scripts/fake-tally-server.mjs`.
   Remaining (owner): deploy tally, register cronly (`POST /v1/admin/services`), store `TALLY_KEY` in GitHub's production environment, then switch `TALLY_ORIGIN` to a `[[services]]` binding; delete the old Stripe secrets, vars and webhook; Terms/Privacy (L13) still describe cronly deposits and refunds and need the owner's revision.
   Pre-tally history: real $5 deposit verified 2026-11-29 ([acceptance](docs/acceptance/2026-11-29.md)).
+  - [ ] Name tally and what it receives in the privacy page ^privacy-tally needs:decide who:curt
+    §10.1. The privacy page says "Stripe handles card details and deposits" and never mentions tally, which handles money and payments since 2026-12-09.
 - [x] Definitions: variables, AES-GCM write-only secrets, HTTP actions, templates, change billing, audit log, dry run, idempotency ^L4
   §2, §3.3, §4.2.
 - [x] Scheduler: jobs, croner, JobDO alarms, run queue, HTTP executor, redaction, settlement, pause on refusal, policies, budget windows ^L5
@@ -109,6 +111,10 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Deployment preflight checks all namespace coverage; GitHub's stale three-ID variable corrected to six.
   Remaining (owner): Cloudflare WAF/rate-limit rules and billing alerts; paid traffic acceptance is L14.
   [Evidence](docs/ops/evidence/cost-safety-2026-11-28.json). §8.
+  - [ ] State a loss budget ^loss-budget needs:decide who:curt
+    §4.3.1. No loss budget is stated anywhere, while production has taken a real deposit.
+  - [ ] Configure Cloudflare billing notifications ^billing-alerts needs:ops who:curt #external
+    §4.3.1. Still an open owner step in L12.
 - [x] Terms of Service and Privacy Policy ^L13
   Owner approved proceeding with the service-specific policies, supplied all operator facts and approved Missouri law/local courts.
   Policies effective 2026-11-28, with pinned operator provenance, mandatory-rights wording and current device-sign-in disclosure.
@@ -136,6 +142,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   `docs/business/pricing.md`.
   - [ ] Collect a month of real Cloudflare and Anthropic bills ^S3-bills needs:ops who:curt #external
   - [ ] Update the cost model and prices from them ^S3-prices after:S3-bills
+  - [ ] Reconcile meters against the invoices monthly, treating any gap as underpricing ^invoice-reconcile needs:ops who:curt #external
+    §4.1.7. Meters are reconciled daily against Cloudflare analytics only.
 - [/] Lower per-run row writes and pass the saving into the price ^S4
   Worst-case HTTP run is now 33 row writes, 27 DO requests and five Worker invocations, checked by a 456-path audit; run price 79 µ$.
   Further reductions remain.
@@ -172,3 +180,32 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   J7 producer: signed `events.consent` from DBA, prepaid `site_event` (51 µ$) staged in the run settlement, queued delivery with a DBA publish token (one retry); needs `DBA_EVENTS_KEY`.
   Account events `balance.deposited`, `balance.low` (below $1, re-armed at $1) and `account.link_removed` at `account_event` 69 µ$, each followed by a best-effort DBA event receipt (cache invalidation); no `account.frozen` (cronly never freezes).
   Progress log moved from STATUS.md: todo/joined_accounts_progress.md
+
+## Ecosystem principles
+
+One task per declared deviation's plan (AGENTS.md, "Deviations"). When a task is done, remove
+its deviation from AGENTS.md in the same commit. Plans that finish an existing task are its
+parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invoice-reconcile` (S3).
+
+- [ ] Bring the change and DBA link start prices under the ceiling, or list why not ^sku-ceiling needs:decide who:curt
+  §4.2.2. "Change" is 100 µ$ against 20 µ$ (about 78%), and DBA link start is 100 µ$ against 35 µ$ (about 62%), with no reason listed (docs/business/pricing.md).
+  Plan: lower "change" toward its floor or list it as an abuse deterrent, and price link start on its own.
+- [ ] Let a DBA identity create the account and reach every account route, with reads priced the same for every session ^dba-only-accounts
+  §9.2, §4.2.3a. Accounts are created only through Clerk; export, close, API keys and DBA link are ACCOUNT_SESSION only; device reads cost 28 µ$ while Clerk-session reads are free.
+  Owner decision 2026-12-09: cronly works with DBA alone, without Clerk.
+- [ ] Quantify fixed costs and recover them through tally's top-up fee (tally task topup-fee) ^fixed-costs needs:decide who:curt
+  §4.2.2a. Fixed costs are named but not quantified, and nothing says how they are recovered (docs/business/pricing.md).
+- [ ] Reserve model and a dated price review log ^reserves
+  §4.3.3, §4.3.4, §4.3.5. There is no reserve target, no published books and no record of a price review.
+  - [ ] Decide a reserve model, excluding user balances ^reserve-model needs:decide who:curt
+  - [ ] Keep a dated review log ^review-log who:curt after:reserve-model
+- [ ] Meter the unmetered operations, or document why a fixed charge is cheaper ^unmetered-ops
+  §4.1.2. Web-session reads, cron explain, quotes, dry runs, and DBA link finish and unlink are unmetered ("Bounded fixed operating cost") with no documented cost comparison.
+- [ ] Generate prices from the cost model, with a ceiling warning ^price-generator
+  §4.2.3. Prices are hand-set "approved launch defaults, corrected upward". The CI floor test exists (src/utils/pricing.test.js); nothing warns above the ceiling.
+- [ ] Serve the SDK at exact-version paths and pin the released hash in a test ^sdk-versions
+  §8.3.2. The only versioned path is the major-only /sdk/v1/cronly.js, and npm run docs:generate rewrites its SRI for whatever bytes are there. Plan: /sdk/v1.0.0/.
+- [ ] Protocol spec with conformance vectors, and a fork and self-host guide ^protocol-spec
+  §3.3.1, §3.3.3. There is only the generated frontend/openapi.json; docs/ops/launch.md is the owner's runbook, not a self-hosting guide.
+  - [ ] Add spec/ with vectors for actions, triggers, quotes and holds ^spec-vectors
+  - [ ] Write a fork and self-host guide ^self-host-guide

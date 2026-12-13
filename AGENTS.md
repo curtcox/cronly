@@ -106,39 +106,42 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.2.2** Two SKUs are above the ceiling with no reason listed (docs/business/pricing.md).
   "Change" is 100 µ$ against 20 µ$ (about 78%), and DBA link start is 100 µ$ against 35 µ$ (about
   62%). Plan: lower "change" toward its floor or list it as an abuse deterrent, and price link start
-  on its own.
+  on its own. Task: `^sku-ceiling`.
 - **§9.2** You can only create an account by signing in through Clerk (invite, email code or
   Google; docs/ops/launch.md). Device sign-in needs the DBA account "already linked … from a
   regular sign-in" (docs/devicebasedauth.md). Export, close, API keys and DBA link are
   `ACCOUNT_SESSION` only, which never accepts a device session. Device reads cost 28 µ$ each,
   while Clerk-session reads are free. Plan (owner decision 2026-12-09: cronly works with DBA alone,
   without Clerk): let a DBA identity create the account and reach every account route, export
-  included, and price reads the same whichever session makes them (§4.2.3a).
+  included, and price reads the same whichever session makes them (§4.2.3a). Task:
+  `^dba-only-accounts`.
 - **§4.3.1** No loss budget is stated anywhere, and Cloudflare billing alerts are still an open owner
   step (task L12 in TASKS.md), while production has taken a real deposit. Plan: state a loss budget and
-  configure billing notifications.
+  configure billing notifications. Tasks: `^loss-budget`, `^billing-alerts`.
 - **§10.1** The privacy page says "Stripe handles card details and deposits" and never mentions
-  tally, which handles money and payments since 2026-12-09. Plan: name tally and what it receives.
+  tally, which handles money and payments since 2026-12-09. Plan: name tally and what it receives. Task: `^privacy-tally`.
 - **§4.2.2a** Fixed costs are named but not quantified, and nothing says how they are recovered
-  (docs/business/pricing.md). Plan: quantify them and recover them through tally's top-up fee.
+  (docs/business/pricing.md). Plan: quantify them and recover them through tally's top-up fee. Task:
+  `^fixed-costs`.
 - **§4.3.3, §4.3.4, §4.3.5** There is no reserve target, no published books and no record of a
-  price review. Plan: add a reserve model (without user balances) and a dated review log.
+  price review. Plan: add a reserve model (without user balances) and a dated review log. Task: `^reserves`.
 - **§4.1.2** Some operations are unmetered with no documented cost comparison: web-session reads,
   cron explain, quotes, dry runs, and DBA link finish and unlink ("Bounded fixed operating cost").
-  Plan: document the metering-versus-fixed-charge comparison, or meter them.
+  Plan: document the metering-versus-fixed-charge comparison, or meter them. Task:
+  `^unmetered-ops`.
 - **§4.2.3** Prices are hand-set "approved launch defaults, corrected upward", not generated from
   the cost model. The CI floor test exists (src/utils/pricing.test.js), but there is no warning
-  above the ceiling. Plan: generate the prices and add a ceiling warning.
+  above the ceiling. Plan: generate the prices and add a ceiling warning. Task: `^price-generator`.
 - **§4.1.7** Meters are reconciled daily against Cloudflare analytics only. Reconciling against
   real bills has not started (task S3 in TASKS.md). Plan: reconcile against invoices monthly, and treat
-  any gap as underpricing.
+  any gap as underpricing. Task: `^invoice-reconcile`.
 - **§8.3.2** The SDK's only versioned path is the major-only `/sdk/v1/cronly.js`, and
   `npm run docs:generate` rewrites its SRI for whatever bytes are there. Plan: use exact-version
-  paths (`/sdk/v1.0.0/`) and pin the released hash in a test.
+  paths (`/sdk/v1.0.0/`) and pin the released hash in a test. Task: `^sdk-versions`.
 - **§3.3.1, §3.3.3** There is no written protocol spec or conformance vectors, only the generated
   frontend/openapi.json. There is also no self-hosting guide: docs/ops/launch.md is the owner's
   runbook. Plan: add spec/ with vectors (actions, triggers, quotes, holds) and a fork and
-  self-host guide.
+  self-host guide. Task: `^protocol-spec`.
 - **§13 and AGENTS.md "When in doubt … do what hashbin does"** This line would carry over
   hashbin's whole-cent money and Clerk-required sign-in. Read it as applying after
   PRINCIPLES.md.
