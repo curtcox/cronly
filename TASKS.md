@@ -187,6 +187,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   J7 producer: signed `events.consent` from DBA, prepaid `site_event` (51 µ$) staged in the run settlement, queued delivery with a DBA publish token (one retry); needs `DBA_EVENTS_KEY`.
   Account events `balance.deposited`, `balance.low` (below $1, re-armed at $1) and `account.link_removed` at `account_event` 69 µ$, each followed by a best-effort DBA event receipt (cache invalidation); no `account.frozen` (cronly never freezes).
   Progress log moved from STATUS.md: todo/joined_accounts_progress.md
+  - [ ] Turn on cronly's site events in production (joined accounts J7) ^B3-events-live who:curt needs:secrets,ops #external
+    node scripts/generate-site-event-keys.mjs | gh secret set SITE_EVENT_KEYS --env production --repo curtcox/cronly; set DBA_EVENTS_KEY (DBA key, scope events:issue, cronly.org audience); redeploy; check https://cronly.org/.well-known/jwks.json has a key, then one consented run.finished reaches subetha. docs/ops/site-events.md
 - [x] Update vendored tally client to client-v0.1.1 ^tally-client-0-1-1 needs:js who:claude done:2026-12-13
   Synced the five exact client-v0.1.1 files and pinned their hashes in a test. 1297 unit tests, 41 browser checks, 24 portable vectors, lint and size checks pass. Deployment tracked by tally client-0-1-1-rollout.
 

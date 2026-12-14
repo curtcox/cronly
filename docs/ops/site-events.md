@@ -16,7 +16,16 @@ issuer, time or extra claims.
 
 The optional Worker secret `SITE_EVENT_KEYS` is a JSON array of at most four entries:
 `{ "kid": "cronly-events-1", "jwk": <P-256 private JWK> }`. Generate independent keys in
-operator-controlled secret tooling. Never reuse DBA's issuer key, `TOKEN_SIGNING_KEY`, a job's
+operator-controlled secret tooling, for example straight into the GitHub secret, so the private
+key never reaches disk or a terminal:
+
+```bash
+node scripts/generate-site-event-keys.mjs | gh secret set SITE_EVENT_KEYS --env production --repo curtcox/cronly
+```
+
+That makes a new keyring with one key. GitHub secrets can't be read back, so a rotation that keeps
+the old key as retired needs a copy saved elsewhere; running the command again instead replaces
+the key, and events signed with the old one stop verifying. Never reuse DBA's issuer key, `TOKEN_SIGNING_KEY`, a job's
 broker key, or another site's key. Never put the private JWK in this repository or log it.
 `scripts/push-worker-secrets.mjs` uploads the GitHub secret of the same name when present and
 `scripts/check-deployment-secrets.mjs` refuses a malformed one. Omitting the GitHub secret leaves
