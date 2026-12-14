@@ -57,6 +57,8 @@ export interface LocalMeter {
   reserve(account: string, maxMicrodollars: number, options?: { id?: string }): Promise<Reservation | Refusal>;
   commit(reservation: Pick<Reservation, 'id' | 'account'>, actualMicrodollars: number): Promise<Charged | Refusal>;
   release(reservation: Pick<Reservation, 'id' | 'account'>): Promise<Charged | Refusal>;
+  /** Gives back up to `amount` of unsettled consumption; what was already settled is the remainder. */
+  refund(account: string, amountMicrodollars: number): Promise<{ ok: true; refunded_microdollars: number; remainder_microdollars: number }>;
   state(account: string): Promise<MeterState>;
 }
 

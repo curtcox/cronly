@@ -81,6 +81,7 @@ export function localMeter({ storage, now = () => Date.now(), policy = {} }) {
       checkAmount(price, 'price');
       const s = await rules.load(storage, acct);
       if (!fresh(s) || rules.available(s) < price) return short(s, price);
+      if (price === 0) return { ok: true, settle_due: rules.due(s), flush_at: rules.flushAt(s) };
       const next = { ...s, consumed: s.consumed + price, count: s.count + 1, since: s.since || now() };
       await rules.save(storage, acct, next);
       return { ok: true, settle_due: rules.due(next), flush_at: rules.flushAt(next) };
@@ -116,6 +117,23 @@ export function localMeter({ storage, now = () => Date.now(), policy = {} }) {
 
     /** Frees a reservation without charging anything. */
     release(reservation) { return local.commit(reservation, 0); },
+
+    /**
+     * Gives back up to `amount` µ$ of what this service consumed for `acct` and has not settled
+     * yet (an action undone after it was charged). It never touches tally: what was already
+     * settled is in the service's revenue, so `remainder_microdollars` is the part the caller
+     * must return another way (tally's service credit).
+     */
+    async refund(acct, amount) {
+      checkAmount(amount, 'amount');
+      const s = await rules.load(storage, acct);
+      const refunded = Math.min(amount, s.consumed);
+      if (refunded > 0) {
+        const consumed = s.consumed - refunded;
+        await rules.save(storage, acct, { ...s, consumed, ...(consumed === 0 ? { count: 0, since: 0 } : {}) });
+      }
+      return { ok: true, refunded_microdollars: refunded, remainder_microdollars: amount - refunded };
+    },
 
     /** Local view: what is leased, consumed, reserved and settling, and what remains. */
     async state(acct) {
