@@ -30,9 +30,15 @@
   ],
   "status": "beta",
   "varies": [
-    "topup_url",
     "balance_microdollars",
+    "held_microdollars",
+    "holds",
+    "job_runtime",
+    "spend_by_job",
+    "spend_today_by_job",
+    "spendable_microdollars",
+    "spent_month_microdollars",
     "spent_today_microdollars",
-    "spent_month_microdollars"
+    "topup_url"
   ]
 }

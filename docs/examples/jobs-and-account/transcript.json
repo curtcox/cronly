@@ -58,22 +58,16 @@
      "id": "acct_EXAMPLE0001",
      "created_at": 1800000000000,
      "platform_registered": true,
-     "held_microdollars": 0,
-     "spendable_microdollars": 49840,
+     "held_microdollars": "<varies>",
+     "spendable_microdollars": "<varies>",
      "tally_account": "acct_EXAMPLE0001",
      "topup_url": "<varies>",
-     "job_runtime": {},
-     "spend_by_job": {
-      "change": 100,
-      "read": 60
-     },
-     "spend_today_by_job": {
-      "change": 100,
-      "read": 60
-     },
+     "job_runtime": "<varies>",
+     "spend_by_job": "<varies>",
+     "spend_today_by_job": "<varies>",
      "spent_today_microdollars": "<varies>",
      "spent_month_microdollars": "<varies>",
-     "holds": [],
+     "holds": "<varies>",
      "cost_microdollars": 30
     }
    }
