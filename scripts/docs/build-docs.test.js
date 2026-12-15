@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, cpSync } from 'node:fs';
 import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { buildDocs, driftProblems, ROOT } from './build-docs.mjs';
-import { collectErrorCodes } from './docs-site.mjs';
+import { collectErrorCodes, buildDocsSite } from './docs-site.mjs';
 import { manifestProblems } from '../../frontend/docs-kit/manifest.js';
 
 describe('docs manifest and search index (DBA B18 DX6)', () => {
@@ -42,5 +43,45 @@ describe('docs manifest and search index (DBA B18 DX6)', () => {
     const headers = readFileSync(join(ROOT, 'frontend/_headers'), 'utf8');
     expect(headers).toMatch(/\/docs\/manifest\*\n {2}Access-Control-Allow-Origin: \*/);
     expect(headers).toMatch(/\/docs\/search-index\*\n {2}Access-Control-Allow-Origin: \*/);
+  });
+});
+
+describe('docs second pass: Markdown pages, cross-site links and llms docs (^docs-second)', () => {
+  it('renders the Markdown pages at their old URLs, with their sections searchable', async () => {
+    const { files } = await buildDocs();
+    for (const name of ['index', 'agents']) expect(files.get(`frontend/docs/${name}.html`), name).toMatch(/<main class="legal">/);
+    expect(files.get('frontend/docs/index.html')).toContain('<div data-docs-search></div>');
+    const head = JSON.parse(files.get('frontend/docs/search-index.json'));
+    const records = (head.shards || []).flatMap(path => JSON.parse(files.get(`frontend${path}`)).records);
+    expect(records.some(record => record.id.startsWith('cronly:guide/agents#') && record.kind === 'section')).toBe(true);
+  });
+  it('links routes into the generated reference and other sites\' ids to absolute URLs', async () => {
+    const { files } = await buildDocs();
+    const agents = files.get('frontend/docs/agents.html');
+    expect(agents).toMatch(/href="\/docs\/api\/operations(-\d+)?\.html#post__api_keys" data-ref="cronly:op\/post__api_keys"/);
+    expect(agents).toContain('href="https://devicebasedauth.org/docs/concepts/broker.html" data-ref="dba:concept/broker"');
+    expect(files.get('frontend/docs/concepts/trigger.html')).toContain('href="https://subetha.us/docs/cronly-webhooks.html"');
+  });
+  it('lists every MCP tool on the agents page', async () => {
+    const page = readFileSync(join(ROOT, 'docs/pages/agents.md'), 'utf8');
+    for (const tool of JSON.parse(readFileSync(join(ROOT, 'frontend/mcp/tools.json'), 'utf8')).tools) expect(page, tool.name).toContain(`(cronly:tool/${tool.name})`);
+  });
+  it('fails the build on a link to an id no manifest has', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'cronly-docs-'));
+    mkdirSync(join(root, 'pages'));
+    writeFileSync(join(root, 'pages/bad.md'), '---\nid: cronly:guide/bad\ntitle: Bad\nsummary: A page with bad links.\n---\nSee [sign-in](dba:concept/sign-in) and [nothing](hashbin:concept/no-such-thing).\n');
+    cpSync(join(ROOT, 'docs/site-manifests'), join(root, 'manifests'), { recursive: true });
+    const { problems, files } = await buildDocsSite({ root, site: 'cronly', origin: 'https://cronly.org', siblings: [], entries: [], pagesDir: 'pages', siblingManifestsDir: 'manifests', layout: ({ body }) => `<main>${body}</main>` });
+    expect(problems).toEqual(['cronly:guide/bad body: link to hashbin:concept/no-such-thing does not resolve']);
+    expect(files.get('frontend/docs/bad.html')).toContain('href="https://devicebasedauth.org/docs/concepts/sign-in.html"');
+  });
+  it('writes the llms docs and links them from llms.txt', async () => {
+    const { files } = await buildDocs();
+    expect(files.get('frontend/llms-docs.txt')).toMatch(/^# cronly\.org docs for agents/);
+    expect(files.get('frontend/llms-docs.txt')).toContain('### Trigger (cronly:concept/trigger)');
+    expect(files.get('frontend/llms-docs-index.txt')).toContain('- cronly:tool/docs_search: Search the docs https://cronly.org/docs/api/tools.html#docs_search');
+    const llms = readFileSync(join(ROOT, 'frontend/llms.txt'), 'utf8');
+    expect(llms).toContain('https://cronly.org/llms-docs.txt');
+    expect(llms).toContain('https://cronly.org/llms-docs-index.txt');
   });
 });

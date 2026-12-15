@@ -3,8 +3,10 @@
  * todo/interactive_docs.md DX6, spec/docs-manifest.md): the dba-docs/1 manifest, the search index,
  * generated reference pages (operations, errors, prices, MCP tools) and concept pages. The formats
  * come from the vendored docs kit (frontend/docs-kit/, `node ../device-based-auth/scripts/sync-docs-kit.mjs`),
- * so this file only gathers sources and renders pages. It is the same file in hashbin and cronly;
- * the site's sources are in build-docs.mjs. Nothing is written here: the caller writes or compares.
+ * so this file only gathers sources and renders pages. It began as the same file in hashbin and
+ * cronly; cronly's adds Markdown pages, links to the other sites' ids through copies of their
+ * manifests, and the llms docs (all optional, so hashbin can take it back unchanged). The site's
+ * sources are in build-docs.mjs. Nothing is written here: the caller writes or compares.
  */
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -55,6 +57,34 @@ function loadGuides(kit, dir, site, urlFor) {
   return { entries, pages };
 }
 
+/**
+ * Guide entries from Markdown pages (docs/pages/*.md, plan Q5): front matter `id` (this site's
+ * guide id), `title`, `summary`, optional `lead`, `search` (true puts the search box on the page),
+ * `status` and `links`. `name.md` becomes /docs/name.html; the body is rendered after the
+ * reference pages are packed, so its id links point at their final anchors.
+ */
+function loadMarkdownPages(kit, dir, site) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter(name => name.endsWith('.md') && name !== 'README.md').sort().map(name => {
+    const { data, body } = kit.splitFrontMatter(readFileSync(join(dir, name), 'utf8'), name);
+    const slug = name.replace(/\.md$/, '');
+    const parsed = kit.parseId(data.id);
+    if (!parsed || parsed.site !== site || parsed.kind !== 'guide') throw new Error(`${name}: id ${data.id} is not a ${site} guide id`);
+    const links = {};
+    for (const type of kit.LINK_TYPES) if (Array.isArray(data.links?.[type]) && data.links[type].length) links[type] = [...data.links[type]];
+    return { id: data.id, kind: 'guide', site, title: String(data.title || slug), summary: String(data.summary || ''), url: `/docs/${slug}.html`, status: data.status || 'stable', links, _render: { body, file: name, lead: data.lead ? String(data.lead) : '', search: data.search === true, markdown: true } };
+  });
+}
+
+/** The other sites' manifests copied into the repo (sync-docs-manifests.mjs --site), one per file or shard. */
+function loadSiblingManifests(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter(name => name.endsWith('.json')).sort().map(name => JSON.parse(readFileSync(join(dir, name), 'utf8')));
+}
+
+/** Ids written as Markdown link targets in a body. */
+const bodyIds = body => [...body.matchAll(/\]\(((?:dba|hashbin|cronly|subetha|x):[a-z]+\/[^)\s]+)\)/g)].map(match => match[1]);
+
 /** One entry's section on a generated reference page. */
 function section(kit, entry, link) {
   const { escapeHtml: esc } = kit;
@@ -87,6 +117,11 @@ function section(kit, entry, link) {
  * @param {string} [config.conceptsDir] relative to root
  * @param {string} [config.guidesDir] relative to root
  * @param {(file: string) => string} [config.guideUrl]
+ * @param {string} [config.pagesDir] Markdown pages, relative to root (rendered to /docs/<name>.html)
+ * @param {string} [config.siblingManifestsDir] copies of the other sites' manifests, relative to root;
+ *   links to their ids resolve to absolute URLs, and unknown ids fail the build
+ * @param {{ path: string, name: string, intro?: string, index?: { path: string, url: string } }} [config.llmsDocs]
+ *   the docs as one plain-text file for agents (the kit's node/llms.mjs)
  * @returns {Promise<{ files: Map<string, string>, entries: object[], problems: string[] }>} files keyed by path relative to root
  */
 export async function buildDocsSite(config) {
@@ -95,11 +130,15 @@ export async function buildDocsSite(config) {
   const files = new Map(); const problems = [];
   const concepts = config.conceptsDir ? loadConcepts(kit, join(config.root, config.conceptsDir), config.site) : [];
   const { entries: guides, pages } = config.guidesDir ? loadGuides(kit, join(config.root, config.guidesDir), config.site, config.guideUrl) : { entries: [], pages: [] };
-  const entries = [...config.entries, ...concepts, ...guides];
+  const markdownPages = config.pagesDir ? loadMarkdownPages(kit, join(config.root, config.pagesDir), config.site) : [];
+  const entries = [...config.entries, ...concepts, ...guides, ...markdownPages];
   kit.addReverseLinks(entries);
   const byId = new Map(entries.map(entry => [entry.id, entry]));
+  const siblings = kit.createResolver(config.siblingManifestsDir ? loadSiblingManifests(join(config.root, config.siblingManifestsDir)) : []);
+  const resolve = id => byId.get(id) || siblings.get(id);
+  const urlOf = id => byId.get(id)?.url || siblings.url(id, config.origin);
   const { escapeHtml: esc, safeHref } = kit;
-  const link = id => `<a href="${esc(safeHref(byId.get(id)?.url || '#'))}" data-ref="${esc(id)}">${esc(byId.get(id)?.title || id)}</a>`;
+  const link = id => `<a href="${esc(safeHref(urlOf(id) || '#'))}" data-ref="${esc(id)}">${esc(resolve(id)?.title || id)}</a>`;
   const page = (path, title, description, body) => files.set(`${out}${path.slice('/docs'.length)}`, config.layout({ title, description, body, path }));
 
   // Reference pages: one per kind, split into numbered parts under the size limit; each entry's
@@ -130,13 +169,23 @@ export async function buildDocsSite(config) {
   // Concept pages.
   const conceptHeadings = new Map();
   for (const entry of concepts) {
-    const rendered = kit.renderMarkdown(entry._render.body, { resolve: id => byId.get(id)?.url || null, headingOffset: 1 });
+    const rendered = kit.renderMarkdown(entry._render.body, { resolve: id => urlOf(id) || null, headingOffset: 1 });
     conceptHeadings.set(entry.id, rendered.headings.map(heading => heading.text));
     const related = [...(entry.links.uses || []), ...(entry.links.see_also || [])];
     const used = entry.links.used_by || [];
     page(entry.url, entry.title, entry.summary, `<h1>${esc(entry.title)}</h1>\n<p class="lead">${esc(entry.summary)}</p>\n${rendered.html}\n${related.length ? `<h2>Related</h2><ul>${related.map(id => `<li>${link(id)}</li>`).join('')}</ul>` : ''}${used.length ? `<h2>Used by</h2><ul>${used.map(id => `<li>${link(id)}</li>`).join('')}</ul>` : ''}`);
   }
   if (concepts.length) page('/docs/concepts/index.html', 'Concepts', 'Each idea, explained once.', `<h1>Concepts</h1>\n<p class="lead">Each idea, explained once, with its rules and the operations that use it.</p>\n<ul class="docs-cards">${[...concepts].sort((a, b) => a.title.localeCompare(b.title)).map(entry => `<li><a href="${esc(entry.url.split('/').pop())}">${esc(entry.title)}</a><br>${esc(entry.summary)}</li>`).join('')}</ul>`);
+
+  // Markdown pages: rendered into the site's layout, then read back like a hand-written page so
+  // search gets one record per section.
+  for (const entry of markdownPages) {
+    const { body, lead, search } = entry._render;
+    const rendered = kit.renderMarkdown(body, { resolve: id => urlOf(id) || null });
+    const html = config.layout({ title: entry.title, description: entry.summary, path: entry.url, body: `<h1>${esc(entry.title)}</h1>\n${search ? '<div data-docs-search></div>\n' : ''}${lead ? `<p class="lead">${esc(lead)}</p>\n` : ''}${rendered.html}` });
+    entry._render.page = kit.readHtmlPage(html, entry._render.file);
+    files.set(`${out}${entry.url.slice('/docs'.length)}`, html);
+  }
 
   // Manifest and search index, from the kit.
   const manifest = kit.manifestFiles({ site: config.site, origin: config.origin, generatedBy: `docs-kit ${kit.version}` }, entries);
@@ -145,11 +194,19 @@ export async function buildDocsSite(config) {
   const records = entries.flatMap(entry => kit.entryRecords(entry, entry._render?.page ? { page: entry._render.page } : entry.kind === 'concept' ? { headings: conceptHeadings.get(entry.id), body: entry._render.body.replace(/[#`*_>|-]+/g, ' ').replace(/\s+/g, ' ') } : {}));
   for (const [name, content] of kit.searchIndexFiles({ site: config.site, origin: config.origin, siblings: config.siblings, synonyms: config.synonyms || {} }, records)) files.set(`${out}/${name}`, content);
 
-  // Links: every typed link and page reference must resolve. Links to the other sites wait for
-  // copies of their manifests (docs/sibling-manifests/), so only this site's ids are accepted.
-  const check = (id, where) => { if (!kit.parseId(id)) problems.push(`${where}: malformed id ${id}`); else if (!byId.has(id)) problems.push(`${where}: link to ${id} does not resolve`); };
+  // The docs as one plain-text file for agents (DBA DX10); `index` moves the entry index out.
+  if (config.llmsDocs) {
+    const { llmsDocs, llmsDocsIndex } = await import('../../frontend/docs-kit/node/llms.mjs');
+    const { path, name, intro, index } = config.llmsDocs;
+    files.set(path, llmsDocs({ name, origin: config.origin, entries, intro, indexUrl: index?.url }));
+    if (index) files.set(index.path, llmsDocsIndex({ name, origin: config.origin, entries }));
+  }
+
+  // Links: every typed link, page reference and id link in a Markdown body must resolve, here or
+  // in a copy of another site's manifest (config.siblingManifestsDir).
+  const check = (id, where) => { if (!kit.parseId(id)) problems.push(`${where}: malformed id ${id}`); else if (!resolve(id)) problems.push(`${where}: link to ${id} does not resolve`); };
   for (const entry of entries) for (const [type, ids] of Object.entries(entry.links || {})) if (type !== 'used_by') for (const id of ids) check(id, `${entry.id} links.${type}`);
-  for (const entry of concepts) for (const match of entry._render.body.matchAll(/\]\(((?:dba|hashbin|cronly|subetha|x):[a-z]+\/[^)\s]+)\)/g)) check(match[1], `${entry.id} body`);
+  for (const entry of [...concepts, ...markdownPages]) for (const id of bodyIds(entry._render.body)) check(id, `${entry.id} body`);
   for (const item of pages) for (const id of item.refs) check(id, `${config.guidesDir}/${item.file}`);
   return { files, entries, problems };
 }

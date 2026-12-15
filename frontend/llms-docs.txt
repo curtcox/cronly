@@ -1,0 +1,152 @@
+# cronly.org docs for agents
+
+> Every concept in full, every runnable example with its steps, and an index of every docs entry (id, title, URL) at https://cronly.org/llms-docs-index.txt. Generated from https://cronly.org/docs/manifest.json (dba-docs/1); search the same entries with https://cronly.org/docs/search-index.json or the docs_search MCP tool.
+
+Entry ids are `<site>:<kind>/<slug>`; a link written as an id inside a concept points at that entry in the index (https://cronly.org/llms-docs-index.txt).
+
+## Concepts
+
+### Action (cronly:concept/action)
+
+https://cronly.org/docs/concepts/action.html
+
+An action is what a job does when it runs, an HTTP request or a bundled JavaScript module, saved by name and filled in from templates.
+
+Save an HTTP action with a method, URL, headers and an optional body, or a bundled JavaScript
+ES module. Names use lowercase letters, numbers and hyphens, up to 64 characters.
+
+Templates fill in values when the action runs: `{{var.base-url}}`, `{{secret.api-token}}`,
+`{{run.id}}`, `{{run.scheduled_at}}`, `{{run.trigger}}`, `{{job.name}}`, `{{account.id}}` and
+`{{input.message}}`. Unknown [variables and secrets](cronly:concept/variable) are refused on save.
+
+A JavaScript action exports `run(ctx)`; `ctx` holds vars, secrets, run, input, job, account and
+`fetch`, a counted gateway that follows no redirects. Native networking is off and there is no npm
+resolution. Configure 10–30,000 ms of CPU and 0–50 subrequests; both are priced per run.
+
+see also: cronly:concept/job, cronly:concept/variable
+used by: cronly:guide/getting-started, cronly:op/delete__api_actions__name, cronly:op/get__api_actions__name, cronly:op/post__api_actions__name_test, cronly:op/put__api_actions__name
+
+### API key and scopes (cronly:concept/api-key)
+
+https://cronly.org/docs/concepts/api-key.html
+
+An API key carries scopes (account:read, read, run, change, prose, secrets:write), an optional daily spend cap and an expiry within a year.
+
+Create a key on Account (or with [POST /api/keys](cronly:op/post__api_keys)) and send `Authorization: ApiKey crk_…`. Scopes are `account:read`,
+`read`, `run`, `change`, `prose` and `secrets:write`. Keys may have UTC daily spend caps and expire
+within one year; sessions manage keys, delegated keys cannot.
+
+Instead of a copyable key, a device can hold a [devicebasedauth.org credential](dba:concept/credential) whose private key
+never leaves it: actions `cronly:read`, `cronly:run`, `cronly:change`, `cronly:prose` and
+`cronly:secrets:write` become the same scopes, and a grant's monthly spend cap becomes the
+credential's cap. AI clients can connect to `/mcp` over OAuth the same way, with a
+[connector token](dba:concept/sign-in) from devicebasedauth.org.
+
+see also: cronly:concept/prose, dba:concept/credential, dba:concept/dpop-proof
+used by: cronly:guide/agents, cronly:op/delete__api_keys__id, cronly:op/get__api_keys, cronly:op/post__api_keys
+
+### Job (cronly:concept/job)
+
+https://cronly.org/docs/concepts/job.html
+
+A job runs one action on a cron schedule, on demand or from a trigger, within its daily and monthly budgets.
+
+A job references an [action](cronly:concept/action) and says when it runs: a five-field
+[cron schedule](cronly:concept/schedule) with an IANA time zone, or no cron at all for on-demand and
+[trigger](cronly:concept/trigger) use. Review the quote before saving or running, and set a daily
+and monthly budget. Insufficient money or an exhausted budget pauses a schedule; new money in the
+cronly allowance at tally resumes balance-paused schedules, and budget windows reset at UTC day and
+month boundaries. Each execution is a [run](cronly:concept/run).
+
+see also: cronly:concept/action, cronly:concept/schedule, cronly:concept/run, cronly:concept/trigger
+used by: cronly:guide/getting-started, cronly:op/delete__api_jobs__name, cronly:op/delete__api_jobs__name_dba, cronly:op/delete__api_jobs__name_once__id, cronly:op/delete__api_jobs__name_triggers__id, cronly:op/get__api_jobs, cronly:op/get__api_jobs__name, cronly:op/get__api_jobs__name_dba, cronly:op/get__api_jobs__name_once, cronly:op/get__api_jobs__name_once__id, cronly:op/get__api_jobs__name_triggers, cronly:op/post__api_jobs__name_adopt, cronly:op/post__api_jobs__name_dba, cronly:op/post__api_jobs__name_dba_finish, cronly:op/post__api_jobs__name_dba_renew, cronly:op/post__api_jobs__name_dba_rotate, cronly:op/post__api_jobs__name_once, cronly:op/post__api_jobs__name_pause, cronly:op/post__api_jobs__name_resume, cronly:op/post__api_jobs__name_run, cronly:op/post__api_jobs__name_triggers, cronly:op/put__api_jobs__name
+
+### Prose (cronly:concept/prose)
+
+https://cronly.org/docs/concepts/prose.html
+
+Prose turns plain language into cron, answers questions about the account, and proposes changes that are applied only by a separate, billed request.
+
+[`POST /api/prose/{mode}`](cronly:op/post__api_prose__mode) (`to-cron`, `ask` or `change`) takes `{"text":"…","timezone":"UTC"}`.
+Quote the maximum first. Questions use read-only tools scoped to the account. A change returns a
+proposal: concrete operations, before and after diffs, an explanation, an expiry and an
+application quote. Applying it is a separate [`POST /api/changes/{id}/apply`](cronly:op/post__api_changes__id_apply); any configuration
+change in between makes it stale. Model text never authorizes anything by itself. The model runs
+through devicebasedauth.org's [model broker](dba:concept/broker) and is paid by the user's
+[provider link](dba:concept/provider-link) or DBA balance; set up access first with
+[`POST /api/prose/access`](cronly:op/post__api_prose_access).
+
+uses: cronly:price/proseBase
+see also: cronly:concept/schedule, cronly:concept/api-key, dba:concept/broker, dba:concept/provider-link
+used by: cronly:guide/agents, cronly:op/delete__api_prose_access, cronly:op/get__api_prose_access, cronly:op/post__api_changes__id_apply, cronly:op/post__api_prose__mode, cronly:op/post__api_prose_access, cronly:op/post__api_prose_access_finish, cronly:op/post__api_prose_access_renew
+
+### Run (cronly:concept/run)
+
+https://cronly.org/docs/concepts/run.html
+
+A run is one execution of a job's action, with its outcome, charge, bounded logs and up to three separately billed retries.
+
+Inspect Runs for each outcome and its charge. Up to three immediate retries are reserved and
+billed separately; a revoked or expired API key, an exhausted budget or missing required input
+ends the retries. Delivery is deduplicated before the external call, and an uncertain result
+expires at the held maximum, so a redelivery never repeats a claimed call. Downstream services
+should also use the run ID as an idempotency key.
+
+Run logs keep at most 30 days or the latest 1,000 runs per job, at most 16 KB each including
+metadata. The ledger and audit history are permanent. Runs export as paged NDJSON.
+
+see also: cronly:concept/job, cronly:concept/trigger
+used by: cronly:guide/getting-started, cronly:op/get__api_runs, cronly:op/get__api_runs__id
+
+### Schedule (cronly:concept/schedule)
+
+https://cronly.org/docs/concepts/schedule.html
+
+A schedule is a five-field cron expression in an IANA time zone; runs start within seconds of the scheduled minute.
+
+Runs normally start within a few seconds of the scheduled minute. Time zones and daylight saving
+follow the pinned croner engine; preview the next five fires before saving. Seconds cron is
+refused. A job chooses whether overlapping runs are skipped or allowed, and whether missed runs
+are skipped or run once. `GET /api/cron/explain` describes an expression for free.
+
+see also: cronly:concept/job, cronly:concept/run
+used by: cronly:guide/getting-started, cronly:op/post__api_cron_explain
+
+### Trigger (cronly:concept/trigger)
+
+https://cronly.org/docs/concepts/trigger.html
+
+A trigger token runs one job from outside, from a browser page or a GitHub webhook, rate-limited and revocable.
+
+Create a trigger in a job editor or with [`POST /api/jobs/{name}/triggers`](cronly:op/post__api_jobs__name_triggers). It can run only that
+job, has a per-minute rate limit, and can be revoked; the job keeps its one-run-per-minute limit
+and its budgets. Never put an API key in a public page: use a trigger.
+
+Webhook input is a small JSON object with string values; missing required fields refuse the run
+before it executes. A trigger made with `{"verify":{"github":true}}` runs the job only when
+GitHub's `X-Hub-Signature-256` matches, once per delivery, and passes a summary of the event by
+id (repository, ref, sender, number, title, state), never the payload. One made with
+`{"verify":{"subetha":true}}` runs it from a signed Subetha message
+([Cronly job triggers on subetha.us](subetha:guide/cronly-webhooks)).
+
+see also: cronly:concept/job, cronly:concept/run, subetha:guide/cronly-webhooks
+used by: cronly:guide/getting-started, cronly:op/delete__api_jobs__name_triggers__id, cronly:op/get__api_jobs__name_triggers, cronly:op/get__hook__token, cronly:op/post__api_jobs__name_triggers, cronly:op/post__hook__token
+
+### Variables and secrets (cronly:concept/variable)
+
+https://cronly.org/docs/concepts/variable.html
+
+Variables and secrets are named values actions read through templates; secret values are write-only, encrypted at rest and never exported.
+
+Actions read `{{var.<name>}}` and `{{secret.<name>}}`. Variables are ordinary configuration and
+export with `GET /api/config`. Secret values are set through the write-only secret endpoint (scope
+`secrets:write`), encrypted at rest, decrypted only in the executor, redacted from logs and never
+exported; only their metadata appears in the configuration export. Total account definitions are
+bounded to 1 MB.
+
+see also: cronly:concept/action
+used by: cronly:op/delete__api_secrets__name, cronly:op/delete__api_variables__name, cronly:op/get__api_secrets__name, cronly:op/get__api_variables__name, cronly:op/post__api_secrets__name_rotate, cronly:op/put__api_secrets__name, cronly:op/put__api_variables__name
+
+## Runnable examples
+
+Each runs in CI before it is published. To run one with your own account, open its page and press Run on production: the runner prices every billable call first and waits for your confirmation. Preview replays the recorded run for free.

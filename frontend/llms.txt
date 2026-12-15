@@ -2,6 +2,8 @@
 Prepaid scheduling of named HTTP or JavaScript actions. Standard 5-field cron, IANA zones, manual and job-only webhook triggers. No workflow chaining.
 
 - Human and agent guide: https://cronly.org/docs/agents.html
+- The docs for agents in one file (every concept in full): https://cronly.org/llms-docs.txt, with an index of every docs entry (operations, errors, prices, tools, guides) at https://cronly.org/llms-docs-index.txt
+- API reference generated from the source: https://cronly.org/docs/api/ (search it with the free docs_search MCP tool)
 - OpenAPI 3.1: https://cronly.org/openapi.json
 - MCP Streamable HTTP (stateless, JSON responses): https://cronly.org/mcp
 - MCP OAuth (RFC 9728): https://cronly.org/.well-known/oauth-protected-resource/mcp (authorization server: https://devicebasedauth.org)

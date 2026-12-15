@@ -225,4 +225,5 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   §3.3.1, §3.3.3. There is only the generated frontend/openapi.json; docs/ops/launch.md is the owner's runbook, not a self-hosting guide.
   - [ ] Add spec/ with vectors for actions, triggers, quotes and holds ^spec-vectors
   - [ ] Write a fork and self-host guide ^self-host-guide
-- [/] Docs second pass: kit v1.0.8, docs_search, llms docs, Markdown pages, reference links, cross-site links (DBA ^sibling-docs-second) ^docs-second who:claude
+- [x] Docs second pass: kit v1.0.8, docs_search, llms docs, Markdown pages, reference links, cross-site links (DBA ^sibling-docs-second) ^docs-second who:claude done:2026-12-15
+  kit v1.0.8 vendored; docs_search on /mcp (free, src/services/docs-mcp.js); docs/pages/{index,agents}.md render to the same /docs/*.html; route mentions link into /docs/api/operations.html; docs/site-manifests/ resolves dba:/hashbin:/subetha: ids (unknown ones fail the build); frontend/llms-docs.txt + llms-docs-index.txt linked from llms.txt; 1318 tests

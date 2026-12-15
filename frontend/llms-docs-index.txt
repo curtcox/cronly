@@ -1,0 +1,335 @@
+# cronly.org docs index for agents
+
+> Every docs entry (id, title, URL), by kind. The concepts and runnable examples in full are in https://cronly.org/llms-docs.txt; search the same entries with https://cronly.org/docs/search-index.json or the docs_search MCP tool.
+
+### Concepts
+
+- cronly:concept/action: Action https://cronly.org/docs/concepts/action.html
+- cronly:concept/api-key: API key and scopes https://cronly.org/docs/concepts/api-key.html
+- cronly:concept/job: Job https://cronly.org/docs/concepts/job.html
+- cronly:concept/prose: Prose https://cronly.org/docs/concepts/prose.html
+- cronly:concept/run: Run https://cronly.org/docs/concepts/run.html
+- cronly:concept/schedule: Schedule https://cronly.org/docs/concepts/schedule.html
+- cronly:concept/trigger: Trigger https://cronly.org/docs/concepts/trigger.html
+- cronly:concept/variable: Variables and secrets https://cronly.org/docs/concepts/variable.html
+
+### Guides
+
+- cronly:guide/agents: Scripts, agents & web pages https://cronly.org/docs/agents.html
+- cronly:guide/getting-started: Documentation https://cronly.org/docs/index.html
+
+### API operations
+
+- cronly:op/delete__api_account: DELETE /api/account https://cronly.org/docs/api/operations.html#delete__api_account
+- cronly:op/delete__api_actions__name: DELETE /api/actions/{name} https://cronly.org/docs/api/operations.html#delete__api_actions__name
+- cronly:op/delete__api_dba_link: DELETE /api/dba/link https://cronly.org/docs/api/operations.html#delete__api_dba_link
+- cronly:op/delete__api_jobs__name: DELETE /api/jobs/{name} https://cronly.org/docs/api/operations.html#delete__api_jobs__name
+- cronly:op/delete__api_jobs__name_dba: DELETE /api/jobs/{name}/dba https://cronly.org/docs/api/operations.html#delete__api_jobs__name_dba
+- cronly:op/delete__api_jobs__name_once__id: DELETE /api/jobs/{name}/once/{id} https://cronly.org/docs/api/operations.html#delete__api_jobs__name_once__id
+- cronly:op/delete__api_jobs__name_triggers__id: DELETE /api/jobs/{name}/triggers/{id} https://cronly.org/docs/api/operations.html#delete__api_jobs__name_triggers__id
+- cronly:op/delete__api_keys__id: DELETE /api/keys/{id} https://cronly.org/docs/api/operations.html#delete__api_keys__id
+- cronly:op/delete__api_prose_access: DELETE /api/prose/access https://cronly.org/docs/api/operations.html#delete__api_prose_access
+- cronly:op/delete__api_secrets__name: DELETE /api/secrets/{name} https://cronly.org/docs/api/operations.html#delete__api_secrets__name
+- cronly:op/delete__api_variables__name: DELETE /api/variables/{name} https://cronly.org/docs/api/operations.html#delete__api_variables__name
+- cronly:op/get___well_known_dba_site_json: GET /.well-known/dba-site.json https://cronly.org/docs/api/operations.html#get___well_known_dba_site_json
+- cronly:op/get___well_known_jwks_json: GET /.well-known/jwks.json https://cronly.org/docs/api/operations.html#get___well_known_jwks_json
+- cronly:op/get___well_known_oauth_protected_resource: GET /.well-known/oauth-protected-resource https://cronly.org/docs/api/operations.html#get___well_known_oauth_protected_resource
+- cronly:op/get___well_known_oauth_protected_resource_mcp: GET /.well-known/oauth-protected-resource/mcp https://cronly.org/docs/api/operations.html#get___well_known_oauth_protected_resource_mcp
+- cronly:op/get__api_account: GET /api/account https://cronly.org/docs/api/operations.html#get__api_account
+- cronly:op/get__api_account_export: GET /api/account/export https://cronly.org/docs/api/operations.html#get__api_account_export
+- cronly:op/get__api_actions__name: GET /api/actions/{name} https://cronly.org/docs/api/operations.html#get__api_actions__name
+- cronly:op/get__api_audit: GET /api/audit https://cronly.org/docs/api/operations.html#get__api_audit
+- cronly:op/get__api_config: GET /api/config https://cronly.org/docs/api/operations.html#get__api_config
+- cronly:op/get__api_costs: GET /api/costs https://cronly.org/docs/api/operations.html#get__api_costs
+- cronly:op/get__api_dba_link: GET /api/dba/link https://cronly.org/docs/api/operations.html#get__api_dba_link
+- cronly:op/get__api_dba_summary: GET /api/dba/summary https://cronly.org/docs/api/operations.html#get__api_dba_summary
+- cronly:op/get__api_job_keys: GET /api/job-keys https://cronly.org/docs/api/operations.html#get__api_job_keys
+- cronly:op/get__api_jobs: GET /api/jobs https://cronly.org/docs/api/operations.html#get__api_jobs
+- cronly:op/get__api_jobs__name: GET /api/jobs/{name} https://cronly.org/docs/api/operations.html#get__api_jobs__name
+- cronly:op/get__api_jobs__name_dba: GET /api/jobs/{name}/dba https://cronly.org/docs/api/operations.html#get__api_jobs__name_dba
+- cronly:op/get__api_jobs__name_once: GET /api/jobs/{name}/once https://cronly.org/docs/api/operations.html#get__api_jobs__name_once
+- cronly:op/get__api_jobs__name_once__id: GET /api/jobs/{name}/once/{id} https://cronly.org/docs/api/operations.html#get__api_jobs__name_once__id
+- cronly:op/get__api_jobs__name_triggers: GET /api/jobs/{name}/triggers https://cronly.org/docs/api/operations.html#get__api_jobs__name_triggers
+- cronly:op/get__api_keys: GET /api/keys https://cronly.org/docs/api/operations.html#get__api_keys
+- cronly:op/get__api_projection: GET /api/projection https://cronly.org/docs/api/operations.html#get__api_projection
+- cronly:op/get__api_prose_access: GET /api/prose/access https://cronly.org/docs/api/operations.html#get__api_prose_access
+- cronly:op/get__api_public_config: GET /api/public/config https://cronly.org/docs/api/operations.html#get__api_public_config
+- cronly:op/get__api_quote: GET /api/quote https://cronly.org/docs/api/operations.html#get__api_quote
+- cronly:op/get__api_runs: GET /api/runs https://cronly.org/docs/api/operations.html#get__api_runs
+- cronly:op/get__api_runs__id: GET /api/runs/{id} https://cronly.org/docs/api/operations.html#get__api_runs__id
+- cronly:op/get__api_secrets__name: GET /api/secrets/{name} https://cronly.org/docs/api/operations.html#get__api_secrets__name
+- cronly:op/get__api_upcoming: GET /api/upcoming https://cronly.org/docs/api/operations.html#get__api_upcoming
+- cronly:op/get__api_variables__name: GET /api/variables/{name} https://cronly.org/docs/api/operations.html#get__api_variables__name
+- cronly:op/get__health: GET /health https://cronly.org/docs/api/operations.html#get__health
+- cronly:op/get__hook__token: GET /hook/{token} https://cronly.org/docs/api/operations.html#get__hook__token
+- cronly:op/get__openapi_json: GET /openapi.json https://cronly.org/docs/api/operations.html#get__openapi_json
+- cronly:op/post__api_actions__name_test: POST /api/actions/{name}/test https://cronly.org/docs/api/operations.html#post__api_actions__name_test
+- cronly:op/post__api_changes__id_apply: POST /api/changes/{id}/apply https://cronly.org/docs/api/operations.html#post__api_changes__id_apply
+- cronly:op/post__api_cron_explain: POST /api/cron/explain https://cronly.org/docs/api/operations.html#post__api_cron_explain
+- cronly:op/post__api_dba_events: POST /api/dba/events https://cronly.org/docs/api/operations.html#post__api_dba_events
+- cronly:op/post__api_dba_leaked_keys: POST /api/dba/leaked-keys https://cronly.org/docs/api/operations.html#post__api_dba_leaked_keys
+- cronly:op/post__api_dba_link_finish: POST /api/dba/link/finish https://cronly.org/docs/api/operations.html#post__api_dba_link_finish
+- cronly:op/post__api_dba_link_start: POST /api/dba/link/start https://cronly.org/docs/api/operations.html#post__api_dba_link_start
+- cronly:op/post__api_dev_deposit: POST /api/dev/deposit https://cronly.org/docs/api/operations.html#post__api_dev_deposit
+- cronly:op/post__api_jobs__name_adopt: POST /api/jobs/{name}/adopt https://cronly.org/docs/api/operations.html#post__api_jobs__name_adopt
+- cronly:op/post__api_jobs__name_dba: POST /api/jobs/{name}/dba https://cronly.org/docs/api/operations.html#post__api_jobs__name_dba
+- cronly:op/post__api_jobs__name_dba_finish: POST /api/jobs/{name}/dba/finish https://cronly.org/docs/api/operations.html#post__api_jobs__name_dba_finish
+- cronly:op/post__api_jobs__name_dba_renew: POST /api/jobs/{name}/dba/renew https://cronly.org/docs/api/operations.html#post__api_jobs__name_dba_renew
+- cronly:op/post__api_jobs__name_dba_rotate: POST /api/jobs/{name}/dba/rotate https://cronly.org/docs/api/operations.html#post__api_jobs__name_dba_rotate
+- cronly:op/post__api_jobs__name_once: POST /api/jobs/{name}/once https://cronly.org/docs/api/operations.html#post__api_jobs__name_once
+- cronly:op/post__api_jobs__name_pause: POST /api/jobs/{name}/pause https://cronly.org/docs/api/operations.html#post__api_jobs__name_pause
+- cronly:op/post__api_jobs__name_resume: POST /api/jobs/{name}/resume https://cronly.org/docs/api/operations.html#post__api_jobs__name_resume
+- cronly:op/post__api_jobs__name_run: POST /api/jobs/{name}/run https://cronly.org/docs/api/operations.html#post__api_jobs__name_run
+- cronly:op/post__api_jobs__name_triggers: POST /api/jobs/{name}/triggers https://cronly.org/docs/api/operations.html#post__api_jobs__name_triggers
+- cronly:op/post__api_keys: POST /api/keys https://cronly.org/docs/api/operations.html#post__api_keys
+- cronly:op/post__api_prose__mode: POST /api/prose/{mode} https://cronly.org/docs/api/operations.html#post__api_prose__mode
+- cronly:op/post__api_prose_access: POST /api/prose/access https://cronly.org/docs/api/operations.html#post__api_prose_access
+- cronly:op/post__api_prose_access_finish: POST /api/prose/access/finish https://cronly.org/docs/api/operations.html#post__api_prose_access_finish
+- cronly:op/post__api_prose_access_renew: POST /api/prose/access/renew https://cronly.org/docs/api/operations.html#post__api_prose_access_renew
+- cronly:op/post__api_secrets__name_rotate: POST /api/secrets/{name}/rotate https://cronly.org/docs/api/operations.html#post__api_secrets__name_rotate
+- cronly:op/post__hook__token: POST /hook/{token} https://cronly.org/docs/api/operations.html#post__hook__token
+- cronly:op/post__webhooks_clerk: POST /webhooks/clerk https://cronly.org/docs/api/operations.html#post__webhooks_clerk
+- cronly:op/put__api_actions__name: PUT /api/actions/{name} https://cronly.org/docs/api/operations.html#put__api_actions__name
+- cronly:op/put__api_config: PUT /api/config https://cronly.org/docs/api/operations.html#put__api_config
+- cronly:op/put__api_jobs__name: PUT /api/jobs/{name} https://cronly.org/docs/api/operations.html#put__api_jobs__name
+- cronly:op/put__api_secrets__name: PUT /api/secrets/{name} https://cronly.org/docs/api/operations.html#put__api_secrets__name
+- cronly:op/put__api_variables__name: PUT /api/variables/{name} https://cronly.org/docs/api/operations.html#put__api_variables__name
+
+### Error codes
+
+- cronly:error/account_closed: account_closed https://cronly.org/docs/api/errors.html#account_closed
+- cronly:error/account_not_linked: account_not_linked https://cronly.org/docs/api/errors.html#account_not_linked
+- cronly:error/agent_not_allowed: agent_not_allowed https://cronly.org/docs/api/errors.html#agent_not_allowed
+- cronly:error/already_dispatched: already_dispatched https://cronly.org/docs/api/errors.html#already_dispatched
+- cronly:error/analytics_incomplete: analytics_incomplete https://cronly.org/docs/api/errors.html#analytics_incomplete
+- cronly:error/analytics_unavailable: analytics_unavailable https://cronly.org/docs/api/errors.html#analytics_unavailable
+- cronly:error/analytics_unconfigured: analytics_unconfigured https://cronly.org/docs/api/errors.html#analytics_unconfigured
+- cronly:error/api_key_required: api_key_required https://cronly.org/docs/api/errors.html#api_key_required
+- cronly:error/auth_required: auth_required https://cronly.org/docs/api/errors.html#auth_required
+- cronly:error/blocked_destination: blocked_destination https://cronly.org/docs/api/errors.html#blocked_destination
+- cronly:error/body_too_large: body_too_large https://cronly.org/docs/api/errors.html#body_too_large
+- cronly:error/concurrency_limit: concurrency_limit https://cronly.org/docs/api/errors.html#concurrency_limit
+- cronly:error/config_conflict: config_conflict https://cronly.org/docs/api/errors.html#config_conflict
+- cronly:error/config_size_limit: config_size_limit https://cronly.org/docs/api/errors.html#config_size_limit
+- cronly:error/confirmation_required: confirmation_required https://cronly.org/docs/api/errors.html#confirmation_required
+- cronly:error/connector_token_mcp_only: connector_token_mcp_only https://cronly.org/docs/api/errors.html#connector_token_mcp_only
+- cronly:error/cost_brake: cost_brake https://cronly.org/docs/api/errors.html#cost_brake
+- cronly:error/dba_account_linked: dba_account_linked https://cronly.org/docs/api/errors.html#dba_account_linked
+- cronly:error/dba_credential_limit: dba_credential_limit https://cronly.org/docs/api/errors.html#dba_credential_limit
+- cronly:error/dba_denied: dba_denied https://cronly.org/docs/api/errors.html#dba_denied
+- cronly:error/dba_link_failed: dba_link_failed https://cronly.org/docs/api/errors.html#dba_link_failed
+- cronly:error/dba_link_required: dba_link_required https://cronly.org/docs/api/errors.html#dba_link_required
+- cronly:error/dba_unavailable: dba_unavailable https://cronly.org/docs/api/errors.html#dba_unavailable
+- cronly:error/definition_changed: definition_changed https://cronly.org/docs/api/errors.html#definition_changed
+- cronly:error/definition_limit: definition_limit https://cronly.org/docs/api/errors.html#definition_limit
+- cronly:error/delivery_failed: delivery_failed https://cronly.org/docs/api/errors.html#delivery_failed
+- cronly:error/destination_rate_limit: destination_rate_limit https://cronly.org/docs/api/errors.html#destination_rate_limit
+- cronly:error/events_unavailable: events_unavailable https://cronly.org/docs/api/errors.html#events_unavailable
+- cronly:error/expired_run: expired_run https://cronly.org/docs/api/errors.html#expired_run
+- cronly:error/gate_pending: gate_pending https://cronly.org/docs/api/errors.html#gate_pending
+- cronly:error/hold_size_limit: hold_size_limit https://cronly.org/docs/api/errors.html#hold_size_limit
+- cronly:error/idempotency_conflict: idempotency_conflict https://cronly.org/docs/api/errors.html#idempotency_conflict
+- cronly:error/idempotency_required: idempotency_required https://cronly.org/docs/api/errors.html#idempotency_required
+- cronly:error/incomplete_prose: incomplete_prose https://cronly.org/docs/api/errors.html#incomplete_prose
+- cronly:error/insufficient_balance: insufficient_balance https://cronly.org/docs/api/errors.html#insufficient_balance
+- cronly:error/insufficient_scope: insufficient_scope https://cronly.org/docs/api/errors.html#insufficient_scope
+- cronly:error/invalid_agent: invalid_agent https://cronly.org/docs/api/errors.html#invalid_agent
+- cronly:error/invalid_approval_window: invalid_approval_window https://cronly.org/docs/api/errors.html#invalid_approval_window
+- cronly:error/invalid_arguments: invalid_arguments https://cronly.org/docs/api/errors.html#invalid_arguments
+- cronly:error/invalid_auth: invalid_auth https://cronly.org/docs/api/errors.html#invalid_auth
+- cronly:error/invalid_body: invalid_body https://cronly.org/docs/api/errors.html#invalid_body
+- cronly:error/invalid_budget: invalid_budget https://cronly.org/docs/api/errors.html#invalid_budget
+- cronly:error/invalid_capability: invalid_capability https://cronly.org/docs/api/errors.html#invalid_capability
+- cronly:error/invalid_changes: invalid_changes https://cronly.org/docs/api/errors.html#invalid_changes
+- cronly:error/invalid_charge: invalid_charge https://cronly.org/docs/api/errors.html#invalid_charge
+- cronly:error/invalid_citation: invalid_citation https://cronly.org/docs/api/errors.html#invalid_citation
+- cronly:error/invalid_code: invalid_code https://cronly.org/docs/api/errors.html#invalid_code
+- cronly:error/invalid_config: invalid_config https://cronly.org/docs/api/errors.html#invalid_config
+- cronly:error/invalid_credentials: invalid_credentials https://cronly.org/docs/api/errors.html#invalid_credentials
+- cronly:error/invalid_cron: invalid_cron https://cronly.org/docs/api/errors.html#invalid_cron
+- cronly:error/invalid_cursor: invalid_cursor https://cronly.org/docs/api/errors.html#invalid_cursor
+- cronly:error/invalid_definition: invalid_definition https://cronly.org/docs/api/errors.html#invalid_definition
+- cronly:error/invalid_destination: invalid_destination https://cronly.org/docs/api/errors.html#invalid_destination
+- cronly:error/invalid_enabled: invalid_enabled https://cronly.org/docs/api/errors.html#invalid_enabled
+- cronly:error/invalid_environment: invalid_environment https://cronly.org/docs/api/errors.html#invalid_environment
+- cronly:error/invalid_expiry: invalid_expiry https://cronly.org/docs/api/errors.html#invalid_expiry
+- cronly:error/invalid_group: invalid_group https://cronly.org/docs/api/errors.html#invalid_group
+- cronly:error/invalid_headers: invalid_headers https://cronly.org/docs/api/errors.html#invalid_headers
+- cronly:error/invalid_idempotency_key: invalid_idempotency_key https://cronly.org/docs/api/errors.html#invalid_idempotency_key
+- cronly:error/invalid_input: invalid_input https://cronly.org/docs/api/errors.html#invalid_input
+- cronly:error/invalid_job_access: invalid_job_access https://cronly.org/docs/api/errors.html#invalid_job_access
+- cronly:error/invalid_job_account: invalid_job_account https://cronly.org/docs/api/errors.html#invalid_job_account
+- cronly:error/invalid_job_credential: invalid_job_credential https://cronly.org/docs/api/errors.html#invalid_job_credential
+- cronly:error/invalid_job_destination: invalid_job_destination https://cronly.org/docs/api/errors.html#invalid_job_destination
+- cronly:error/invalid_job_enrollment: invalid_job_enrollment https://cronly.org/docs/api/errors.html#invalid_job_enrollment
+- cronly:error/invalid_job_identity: invalid_job_identity https://cronly.org/docs/api/errors.html#invalid_job_identity
+- cronly:error/invalid_job_issuer_url: invalid_job_issuer_url https://cronly.org/docs/api/errors.html#invalid_job_issuer_url
+- cronly:error/invalid_job_nonce: invalid_job_nonce https://cronly.org/docs/api/errors.html#invalid_job_nonce
+- cronly:error/invalid_job_renewal: invalid_job_renewal https://cronly.org/docs/api/errors.html#invalid_job_renewal
+- cronly:error/invalid_job_request: invalid_job_request https://cronly.org/docs/api/errors.html#invalid_job_request
+- cronly:error/invalid_job_retirement: invalid_job_retirement https://cronly.org/docs/api/errors.html#invalid_job_retirement
+- cronly:error/invalid_job_template: invalid_job_template https://cronly.org/docs/api/errors.html#invalid_job_template
+- cronly:error/invalid_json: invalid_json https://cronly.org/docs/api/errors.html#invalid_json
+- cronly:error/invalid_kind: invalid_kind https://cronly.org/docs/api/errors.html#invalid_kind
+- cronly:error/invalid_limits: invalid_limits https://cronly.org/docs/api/errors.html#invalid_limits
+- cronly:error/invalid_link: invalid_link https://cronly.org/docs/api/errors.html#invalid_link
+- cronly:error/invalid_local_transport: invalid_local_transport https://cronly.org/docs/api/errors.html#invalid_local_transport
+- cronly:error/invalid_max_tokens: invalid_max_tokens https://cronly.org/docs/api/errors.html#invalid_max_tokens
+- cronly:error/invalid_method: invalid_method https://cronly.org/docs/api/errors.html#invalid_method
+- cronly:error/invalid_mode: invalid_mode https://cronly.org/docs/api/errors.html#invalid_mode
+- cronly:error/invalid_model: invalid_model https://cronly.org/docs/api/errors.html#invalid_model
+- cronly:error/invalid_money: invalid_money https://cronly.org/docs/api/errors.html#invalid_money
+- cronly:error/invalid_name: invalid_name https://cronly.org/docs/api/errors.html#invalid_name
+- cronly:error/invalid_notice: invalid_notice https://cronly.org/docs/api/errors.html#invalid_notice
+- cronly:error/invalid_once: invalid_once https://cronly.org/docs/api/errors.html#invalid_once
+- cronly:error/invalid_once_id: invalid_once_id https://cronly.org/docs/api/errors.html#invalid_once_id
+- cronly:error/invalid_once_time: invalid_once_time https://cronly.org/docs/api/errors.html#invalid_once_time
+- cronly:error/invalid_operation: invalid_operation https://cronly.org/docs/api/errors.html#invalid_operation
+- cronly:error/invalid_origin: invalid_origin https://cronly.org/docs/api/errors.html#invalid_origin
+- cronly:error/invalid_output_schema: invalid_output_schema https://cronly.org/docs/api/errors.html#invalid_output_schema
+- cronly:error/invalid_params: invalid_params https://cronly.org/docs/api/errors.html#invalid_params
+- cronly:error/invalid_path: invalid_path https://cronly.org/docs/api/errors.html#invalid_path
+- cronly:error/invalid_policy: invalid_policy https://cronly.org/docs/api/errors.html#invalid_policy
+- cronly:error/invalid_prefix: invalid_prefix https://cronly.org/docs/api/errors.html#invalid_prefix
+- cronly:error/invalid_prompt: invalid_prompt https://cronly.org/docs/api/errors.html#invalid_prompt
+- cronly:error/invalid_proposal: invalid_proposal https://cronly.org/docs/api/errors.html#invalid_proposal
+- cronly:error/invalid_prose_access: invalid_prose_access https://cronly.org/docs/api/errors.html#invalid_prose_access
+- cronly:error/invalid_prose_response: invalid_prose_response https://cronly.org/docs/api/errors.html#invalid_prose_response
+- cronly:error/invalid_prose_tool: invalid_prose_tool https://cronly.org/docs/api/errors.html#invalid_prose_tool
+- cronly:error/invalid_provider: invalid_provider https://cronly.org/docs/api/errors.html#invalid_provider
+- cronly:error/invalid_rate: invalid_rate https://cronly.org/docs/api/errors.html#invalid_rate
+- cronly:error/invalid_request: invalid_request https://cronly.org/docs/api/errors.html#invalid_request
+- cronly:error/invalid_rpc: invalid_rpc https://cronly.org/docs/api/errors.html#invalid_rpc
+- cronly:error/invalid_runtime: invalid_runtime https://cronly.org/docs/api/errors.html#invalid_runtime
+- cronly:error/invalid_sandbox_result: invalid_sandbox_result https://cronly.org/docs/api/errors.html#invalid_sandbox_result
+- cronly:error/invalid_scopes: invalid_scopes https://cronly.org/docs/api/errors.html#invalid_scopes
+- cronly:error/invalid_secret_keyring: invalid_secret_keyring https://cronly.org/docs/api/errors.html#invalid_secret_keyring
+- cronly:error/invalid_secret_record: invalid_secret_record https://cronly.org/docs/api/errors.html#invalid_secret_record
+- cronly:error/invalid_service: invalid_service https://cronly.org/docs/api/errors.html#invalid_service
+- cronly:error/invalid_signature: invalid_signature https://cronly.org/docs/api/errors.html#invalid_signature
+- cronly:error/invalid_source: invalid_source https://cronly.org/docs/api/errors.html#invalid_source
+- cronly:error/invalid_state: invalid_state https://cronly.org/docs/api/errors.html#invalid_state
+- cronly:error/invalid_success_rule: invalid_success_rule https://cronly.org/docs/api/errors.html#invalid_success_rule
+- cronly:error/invalid_template: invalid_template https://cronly.org/docs/api/errors.html#invalid_template
+- cronly:error/invalid_text: invalid_text https://cronly.org/docs/api/errors.html#invalid_text
+- cronly:error/invalid_timeout: invalid_timeout https://cronly.org/docs/api/errors.html#invalid_timeout
+- cronly:error/invalid_trigger: invalid_trigger https://cronly.org/docs/api/errors.html#invalid_trigger
+- cronly:error/invalid_type: invalid_type https://cronly.org/docs/api/errors.html#invalid_type
+- cronly:error/invalid_url: invalid_url https://cronly.org/docs/api/errors.html#invalid_url
+- cronly:error/invalid_value: invalid_value https://cronly.org/docs/api/errors.html#invalid_value
+- cronly:error/invalid_verify: invalid_verify https://cronly.org/docs/api/errors.html#invalid_verify
+- cronly:error/invalid_wait: invalid_wait https://cronly.org/docs/api/errors.html#invalid_wait
+- cronly:error/invalid_watch: invalid_watch https://cronly.org/docs/api/errors.html#invalid_watch
+- cronly:error/invalid_window: invalid_window https://cronly.org/docs/api/errors-2.html#invalid_window
+- cronly:error/job_access_exists: job_access_exists https://cronly.org/docs/api/errors-2.html#job_access_exists
+- cronly:error/job_access_missing: job_access_missing https://cronly.org/docs/api/errors-2.html#job_access_missing
+- cronly:error/job_access_retained: job_access_retained https://cronly.org/docs/api/errors-2.html#job_access_retained
+- cronly:error/job_access_size: job_access_size https://cronly.org/docs/api/errors-2.html#job_access_size
+- cronly:error/job_access_unavailable: job_access_unavailable https://cronly.org/docs/api/errors-2.html#job_access_unavailable
+- cronly:error/job_attempt_limit: job_attempt_limit https://cronly.org/docs/api/errors-2.html#job_attempt_limit
+- cronly:error/job_creator_unknown: job_creator_unknown https://cronly.org/docs/api/errors-2.html#job_creator_unknown
+- cronly:error/job_credential_refused: job_credential_refused https://cronly.org/docs/api/errors-2.html#job_credential_refused
+- cronly:error/job_disabled: job_disabled https://cronly.org/docs/api/errors-2.html#job_disabled
+- cronly:error/job_issuer_changed: job_issuer_changed https://cronly.org/docs/api/errors-2.html#job_issuer_changed
+- cronly:error/job_issuer_redirect: job_issuer_redirect https://cronly.org/docs/api/errors-2.html#job_issuer_redirect
+- cronly:error/job_issuer_response: job_issuer_response https://cronly.org/docs/api/errors-2.html#job_issuer_response
+- cronly:error/job_issuer_unavailable: job_issuer_unavailable https://cronly.org/docs/api/errors-2.html#job_issuer_unavailable
+- cronly:error/job_limit: job_limit https://cronly.org/docs/api/errors-2.html#job_limit
+- cronly:error/job_link_changed: job_link_changed https://cronly.org/docs/api/errors-2.html#job_link_changed
+- cronly:error/job_not_pending: job_not_pending https://cronly.org/docs/api/errors-2.html#job_not_pending
+- cronly:error/job_not_retiring: job_not_retiring https://cronly.org/docs/api/errors-2.html#job_not_retiring
+- cronly:error/job_operation_changed: job_operation_changed https://cronly.org/docs/api/errors-2.html#job_operation_changed
+- cronly:error/job_operation_expired: job_operation_expired https://cronly.org/docs/api/errors-2.html#job_operation_expired
+- cronly:error/job_renewal_pending: job_renewal_pending https://cronly.org/docs/api/errors-2.html#job_renewal_pending
+- cronly:error/job_retirement_unconfirmed: job_retirement_unconfirmed https://cronly.org/docs/api/errors-2.html#job_retirement_unconfirmed
+- cronly:error/key_limit: key_limit https://cronly.org/docs/api/errors-2.html#key_limit
+- cronly:error/ledger_invariant: ledger_invariant https://cronly.org/docs/api/errors-2.html#ledger_invariant
+- cronly:error/ledger_refused: ledger_refused https://cronly.org/docs/api/errors-2.html#ledger_refused
+- cronly:error/ledger_unavailable: ledger_unavailable https://cronly.org/docs/api/errors-2.html#ledger_unavailable
+- cronly:error/missing_input: missing_input https://cronly.org/docs/api/errors-2.html#missing_input
+- cronly:error/missing_result: missing_result https://cronly.org/docs/api/errors-2.html#missing_result
+- cronly:error/not_configured: not_configured https://cronly.org/docs/api/errors-2.html#not_configured
+- cronly:error/not_found: not_found https://cronly.org/docs/api/errors-2.html#not_found
+- cronly:error/once_limit: once_limit https://cronly.org/docs/api/errors-2.html#once_limit
+- cronly:error/online_decision_required: online_decision_required https://cronly.org/docs/api/errors-2.html#online_decision_required
+- cronly:error/online_required: online_required https://cronly.org/docs/api/errors-2.html#online_required
+- cronly:error/overlap: overlap https://cronly.org/docs/api/errors-2.html#overlap
+- cronly:error/price_changed: price_changed https://cronly.org/docs/api/errors-2.html#price_changed
+- cronly:error/projection_limit: projection_limit https://cronly.org/docs/api/errors-2.html#projection_limit
+- cronly:error/proposal_expired: proposal_expired https://cronly.org/docs/api/errors-2.html#proposal_expired
+- cronly:error/prose_access_changed: prose_access_changed https://cronly.org/docs/api/errors-2.html#prose_access_changed
+- cronly:error/prose_access_exists: prose_access_exists https://cronly.org/docs/api/errors-2.html#prose_access_exists
+- cronly:error/prose_access_expired: prose_access_expired https://cronly.org/docs/api/errors-2.html#prose_access_expired
+- cronly:error/prose_access_missing: prose_access_missing https://cronly.org/docs/api/errors-2.html#prose_access_missing
+- cronly:error/prose_access_needed: prose_access_needed https://cronly.org/docs/api/errors-2.html#prose_access_needed
+- cronly:error/prose_access_refused: prose_access_refused https://cronly.org/docs/api/errors-2.html#prose_access_refused
+- cronly:error/prose_access_size: prose_access_size https://cronly.org/docs/api/errors-2.html#prose_access_size
+- cronly:error/prose_context_limit: prose_context_limit https://cronly.org/docs/api/errors-2.html#prose_context_limit
+- cronly:error/prose_link_changed: prose_link_changed https://cronly.org/docs/api/errors-2.html#prose_link_changed
+- cronly:error/prose_provider_error: prose_provider_error https://cronly.org/docs/api/errors-2.html#prose_provider_error
+- cronly:error/prose_renewal_failed: prose_renewal_failed https://cronly.org/docs/api/errors-2.html#prose_renewal_failed
+- cronly:error/prose_turn_limit: prose_turn_limit https://cronly.org/docs/api/errors-2.html#prose_turn_limit
+- cronly:error/quote_changed: quote_changed https://cronly.org/docs/api/errors-2.html#quote_changed
+- cronly:error/rate_limited: rate_limited https://cronly.org/docs/api/errors-2.html#rate_limited
+- cronly:error/request_in_progress: request_in_progress https://cronly.org/docs/api/errors-2.html#request_in_progress
+- cronly:error/resource_scoped_action: resource_scoped_action https://cronly.org/docs/api/errors-2.html#resource_scoped_action
+- cronly:error/revoked: revoked https://cronly.org/docs/api/errors-2.html#revoked
+- cronly:error/rotation_expired: rotation_expired https://cronly.org/docs/api/errors-2.html#rotation_expired
+- cronly:error/run_rate_limit: run_rate_limit https://cronly.org/docs/api/errors-2.html#run_rate_limit
+- cronly:error/runs_in_progress: runs_in_progress https://cronly.org/docs/api/errors-2.html#runs_in_progress
+- cronly:error/sandbox_acceptance_required: sandbox_acceptance_required https://cronly.org/docs/api/errors-2.html#sandbox_acceptance_required
+- cronly:error/sandbox_unavailable: sandbox_unavailable https://cronly.org/docs/api/errors-2.html#sandbox_unavailable
+- cronly:error/secret_conflict: secret_conflict https://cronly.org/docs/api/errors-2.html#secret_conflict
+- cronly:error/secret_key_unavailable: secret_key_unavailable https://cronly.org/docs/api/errors-2.html#secret_key_unavailable
+- cronly:error/secret_rotation_failed: secret_rotation_failed https://cronly.org/docs/api/errors-2.html#secret_rotation_failed
+- cronly:error/stale_proposal: stale_proposal https://cronly.org/docs/api/errors-2.html#stale_proposal
+- cronly:error/subrequest_limit: subrequest_limit https://cronly.org/docs/api/errors-2.html#subrequest_limit
+- cronly:error/too_large: too_large https://cronly.org/docs/api/errors-2.html#too_large
+- cronly:error/trigger_limit: trigger_limit https://cronly.org/docs/api/errors-2.html#trigger_limit
+- cronly:error/unavailable: unavailable https://cronly.org/docs/api/errors-2.html#unavailable
+- cronly:error/unknown_action: unknown_action https://cronly.org/docs/api/errors-2.html#unknown_action
+- cronly:error/unknown_hold: unknown_hold https://cronly.org/docs/api/errors-2.html#unknown_hold
+- cronly:error/unknown_job_credential_operation: unknown_job_credential_operation https://cronly.org/docs/api/errors-2.html#unknown_job_credential_operation
+- cronly:error/unknown_operation: unknown_operation https://cronly.org/docs/api/errors-2.html#unknown_operation
+- cronly:error/unknown_template: unknown_template https://cronly.org/docs/api/errors-2.html#unknown_template
+- cronly:error/unsupported_protocol: unsupported_protocol https://cronly.org/docs/api/errors-2.html#unsupported_protocol
+- cronly:error/use_dpop_nonce: use_dpop_nonce https://cronly.org/docs/api/errors-2.html#use_dpop_nonce
+- cronly:error/watch_conflict: watch_conflict https://cronly.org/docs/api/errors-2.html#watch_conflict
+- cronly:error/write_only_secret: write_only_secret https://cronly.org/docs/api/errors-2.html#write_only_secret
+
+### Prices
+
+- cronly:price/accountEvent: Account event https://cronly.org/docs/api/prices.html#accountEvent
+- cronly:price/change: Change https://cronly.org/docs/api/prices.html#change
+- cronly:price/dbaDecision: Online decision https://cronly.org/docs/api/prices.html#dbaDecision
+- cronly:price/dbaJob: Job access step https://cronly.org/docs/api/prices.html#dbaJob
+- cronly:price/dbaJobProof: Job proof https://cronly.org/docs/api/prices.html#dbaJobProof
+- cronly:price/dbaRequest: devicebasedauth.org verification https://cronly.org/docs/api/prices.html#dbaRequest
+- cronly:price/dbaUnattendedCheck: Unattended creator check https://cronly.org/docs/api/prices.html#dbaUnattendedCheck
+- cronly:price/hook: Webhook surcharge https://cronly.org/docs/api/prices.html#hook
+- cronly:price/jsActivation: JavaScript daily activation https://cronly.org/docs/api/prices.html#jsActivation
+- cronly:price/jsCpuMs: JavaScript CPU https://cronly.org/docs/api/prices.html#jsCpuMs
+- cronly:price/jsSubrequest: JavaScript subrequest https://cronly.org/docs/api/prices.html#jsSubrequest
+- cronly:price/proseBase: Prose request https://cronly.org/docs/api/prices.html#proseBase
+- cronly:price/read: API-key read https://cronly.org/docs/api/prices.html#read
+- cronly:price/readJob: Job scanned https://cronly.org/docs/api/prices.html#readJob
+- cronly:price/run: HTTP run https://cronly.org/docs/api/prices.html#run
+- cronly:price/siteEvent: Site event https://cronly.org/docs/api/prices.html#siteEvent
+
+### MCP tools
+
+- cronly:tool/apply_change: Apply a change https://cronly.org/docs/api/tools.html#apply_change
+- cronly:tool/balance: Balance https://cronly.org/docs/api/tools.html#balance
+- cronly:tool/cancel_one_shot: Cancel one-shot https://cronly.org/docs/api/tools.html#cancel_one_shot
+- cronly:tool/docs_search: Search the docs https://cronly.org/docs/api/tools.html#docs_search
+- cronly:tool/explain_cron: Explain cron https://cronly.org/docs/api/tools.html#explain_cron
+- cronly:tool/get_run: Get run https://cronly.org/docs/api/tools.html#get_run
+- cronly:tool/list_jobs: List jobs https://cronly.org/docs/api/tools.html#list_jobs
+- cronly:tool/list_one_shots: List one-shots https://cronly.org/docs/api/tools.html#list_one_shots
+- cronly:tool/prose_to_cron: Prose to cron https://cronly.org/docs/api/tools.html#prose_to_cron
+- cronly:tool/quote: Quote a price https://cronly.org/docs/api/tools.html#quote
+- cronly:tool/quote_one_shot: Quote one-shot https://cronly.org/docs/api/tools.html#quote_one_shot
+- cronly:tool/recent_runs: Recent runs https://cronly.org/docs/api/tools.html#recent_runs
+- cronly:tool/run_job: Run job https://cronly.org/docs/api/tools.html#run_job
+- cronly:tool/schedule_one_shot: Schedule one-shot https://cronly.org/docs/api/tools.html#schedule_one_shot
+- cronly:tool/upcoming: Upcoming runs https://cronly.org/docs/api/tools.html#upcoming
