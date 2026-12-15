@@ -2,7 +2,7 @@
  * cronly's docs manifest, search index and generated reference (devicebasedauth.org
  * todo/interactive_docs.md DX6; task ^docs-manifest). Sources: frontend/openapi.json (from
  * API_ROUTES), PRICES in src/utils/pricing.js, the MCP catalog frontend/mcp/tools.json, error codes
- * collected from src/ and workers/, docs/concepts/*.md, and frontend/docs/*.html pages that carry
+ * collected from src/, docs/concepts/*.md, and frontend/docs/*.html pages that carry
  * a dba-docs block. Run `node scripts/docs/build-docs.mjs` after changing any of them; `--check`
  * only reports drift (scripts/docs/build-docs.test.js fails on it).
  */
@@ -79,12 +79,12 @@ function toolEntries() {
 
 const sourceFiles = dir => readdirSync(dir).flatMap(name => {
   const path = join(dir, name);
-  if (statSync(path).isDirectory()) return name === 'vendor' ? [] : sourceFiles(path);
+  if (statSync(path).isDirectory()) return name === 'vendor' || name === 'node_modules' ? [] : sourceFiles(path);
   return /\.js$/.test(name) && !/\.test\.js$/.test(name) ? [path] : [];
 });
 
 function errorEntries() {
-  const codes = collectErrorCodes([...sourceFiles(join(ROOT, 'src')), ...sourceFiles(join(ROOT, 'workers'))]);
+  const codes = collectErrorCodes(sourceFiles(join(ROOT, 'src')));
   return [...codes.values()].map(({ code, status, message }) => ({
     id: `${SITE}:error/${code}`, kind: 'error', site: SITE, title: code, summary: message ? firstSentence(`For example: ${message}`) : `HTTP ${status} with code ${code}.`,
     url: `/docs/api/errors.html#${code}`, status: 'stable', http_status: status, links: {}
