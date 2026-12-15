@@ -63,6 +63,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [ ] Choose the permanent shared repository ^D7-repo needs:decide who:curt
   - [ ] Adopt the shared profile in hashbin ^D7-hashbin after:D7-repo
     The work is in ../hashbin.org.
+- [/] Prose through DBA's Claude broker: account prose access (approved dba:models:invoke credential), flat 500 µ$ fee, no operator key (DBA B13 AN8) ^prose-broker who:claude
 
 ## Launch blockers
 
