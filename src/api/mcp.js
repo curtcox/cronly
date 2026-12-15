@@ -1,6 +1,7 @@
 import { assert, readJson } from '../utils/errors.js';
 import { USER_SCOPES } from '../auth/scopes.js';
 import { dbaIssuer } from '../auth/dba.js';
+import { DOCS_SEARCH_TOOL, docsSearch } from '../services/docs-mcp.js';
 const object = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const string = { type: 'string' };
 // Annotation hints, all four explicit (devicebasedauth.org STATUS B17 VX8): AI clients ask the user
@@ -27,6 +28,8 @@ export const MCP_TOOLS = [
   { name: 'quote', title: 'Quote a price', annotations: read, thirdParty: [], scope: null, description: 'Get a maximum operation price before spending.', inputSchema: object({ op: string, job: string }, ['op']), path: '/api/quote' },
   { name: 'apply_change', title: 'Apply a change', annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }, thirdParty: [], scope: 'change', description: 'Quote a stored proposal, verify the supplied quote, then apply it.', inputSchema: object({ id: string, quote_microdollars: { type: 'integer' } }, ['id', 'quote_microdollars']), path: '/api/changes/:id/apply', method: 'POST', quoteFirst: true },
   { name: 'run_job', title: 'Run job', annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }, thirdParty: ['output.text'], scope: 'run', description: 'Start a job with prepaid credit and its budgets.', inputSchema: object({ name: string }, ['name']), path: '/api/jobs/:name/run', method: 'POST', dryRun: true },
+  // Free and answered from the published docs files, never the account (task ^docs-second, DBA DX10).
+  { name: 'docs_search', title: DOCS_SEARCH_TOOL.title, annotations: read, thirdParty: [], scope: null, description: DOCS_SEARCH_TOOL.description, inputSchema: DOCS_SEARCH_TOOL.inputSchema, local: 'docs' },
   { name: 'balance', title: 'Balance', annotations: read, thirdParty: [], scope: 'account:read', description: 'Read prepaid balance and holds without jobs or runs.', inputSchema: object(), path: '/api/dba/summary' }
 ];
 /** Where /mcp's RFC 9728 metadata lives; a 401 on /mcp points AI clients here. */
@@ -62,6 +65,7 @@ export async function mcp(request, env, auth, invoke) {
     const args = message.params.arguments || {};
     const body = tool.bodyFields ? Object.fromEntries(tool.bodyFields.filter(key => args[key] !== undefined).map(key => [key, args[key]])) : args;
     for (const field of tool.inputSchema.required) assert(args[field] !== undefined, 'invalid_arguments', `Missing ${field}`);
+    if (tool.local === 'docs') return reply(message.params?._meta?.[DRY_RUN_META] === true ? await dryRun(tool) : { content: [{ type: 'text', text: JSON.stringify(await docsSearch(env, args)) }], isError: false });
     let path = tool.path.replace(/:([a-z_]+)/g, (_, key) => encodeURIComponent(args[key]));
     if (!tool.method) { const query = new URLSearchParams(args); if (query.size) path += `?${query}`; }
     if (message.params?._meta?.[DRY_RUN_META] === true) return reply(await dryRun(tool, path, args, invoke));

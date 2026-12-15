@@ -5,7 +5,7 @@ it('initializes stateless MCP, lists tools and denies foreign origins', async ()
   const env = { APP_ORIGIN: 'https://cronly.org' }; const auth = { account: 'a', session: false, scopes: ['run'] };
   const response = await mcp(request({ jsonrpc: '2.0', id: 1, method: 'initialize' }), env, auth);
   expect(await response.json()).toMatchObject({ result: { protocolVersion: '2025-11-25', capabilities: { tools: {} } } });
-  const tools = await mcp(request({ jsonrpc: '2.0', id: 2, method: 'tools/list' }), env, auth); expect((await tools.json()).result.tools).toHaveLength(14);
+  const tools = await mcp(request({ jsonrpc: '2.0', id: 2, method: 'tools/list' }), env, auth); expect((await tools.json()).result.tools).toHaveLength(15);
   await expect(mcp(request({ jsonrpc: '2.0', id: 3, method: 'ping' }, 'https://evil.example'), env, auth)).rejects.toMatchObject({ status: 403 });
   expect((await mcp(request({ jsonrpc: '2.0', method: 'notifications/initialized' }), env, auth)).status).toBe(202);
 });
