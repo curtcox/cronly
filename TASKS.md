@@ -225,3 +225,4 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   §3.3.1, §3.3.3. There is only the generated frontend/openapi.json; docs/ops/launch.md is the owner's runbook, not a self-hosting guide.
   - [ ] Add spec/ with vectors for actions, triggers, quotes and holds ^spec-vectors
   - [ ] Write a fork and self-host guide ^self-host-guide
+- [/] Docs second pass: kit v1.0.8, docs_search, llms docs, Markdown pages, reference links, cross-site links (DBA ^sibling-docs-second) ^docs-second who:claude
