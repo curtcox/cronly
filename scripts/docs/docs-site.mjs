@@ -120,6 +120,8 @@ function section(kit, entry, link) {
  * @param {string} [config.pagesDir] Markdown pages, relative to root (rendered to /docs/<name>.html)
  * @param {string} [config.siblingManifestsDir] copies of the other sites' manifests, relative to root;
  *   links to their ids resolve to absolute URLs, and unknown ids fail the build
+ * @param {string} [config.examplesDir] runnable examples (docs/examples/<slug>/, the kit's node/examples.mjs),
+ *   relative to root: manifest entries, /docs/examples/<slug>.html and .json, and an index page
  * @param {{ path: string, name: string, intro?: string, index?: { path: string, url: string } }} [config.llmsDocs]
  *   the docs as one plain-text file for agents (the kit's node/llms.mjs)
  * @returns {Promise<{ files: Map<string, string>, entries: object[], problems: string[] }>} files keyed by path relative to root
@@ -131,7 +133,9 @@ export async function buildDocsSite(config) {
   const concepts = config.conceptsDir ? loadConcepts(kit, join(config.root, config.conceptsDir), config.site) : [];
   const { entries: guides, pages } = config.guidesDir ? loadGuides(kit, join(config.root, config.guidesDir), config.site, config.guideUrl) : { entries: [], pages: [] };
   const markdownPages = config.pagesDir ? loadMarkdownPages(kit, join(config.root, config.pagesDir), config.site) : [];
-  const entries = [...config.entries, ...concepts, ...guides, ...markdownPages];
+  const examplesKit = config.examplesDir ? await import('../../frontend/docs-kit/node/examples.mjs') : null;
+  const examples = examplesKit ? examplesKit.exampleEntries(join(config.root, config.examplesDir), config) : [];
+  const entries = [...config.entries, ...concepts, ...guides, ...markdownPages, ...examples];
   kit.addReverseLinks(entries);
   const byId = new Map(entries.map(entry => [entry.id, entry]));
   const siblings = kit.createResolver(config.siblingManifestsDir ? loadSiblingManifests(join(config.root, config.siblingManifestsDir)) : []);
@@ -186,6 +190,15 @@ export async function buildDocsSite(config) {
     entry._render.page = kit.readHtmlPage(html, entry._render.file);
     files.set(`${out}${entry.url.slice('/docs'.length)}`, html);
   }
+
+  // Example pages and the JSON bundles the runner loads. The runner is not enabled for this site,
+  // so the pages are static: the cells and what CI saw, without Run or Preview.
+  for (const entry of examples) {
+    const slug = kit.slugOf(entry.id);
+    files.set(`${out}/examples/${slug}.html`, config.layout({ title: entry.title, description: entry.summary, path: entry.url, body: examplesKit.examplePage(entry, { resolve, url: urlOf }) }));
+    files.set(`${out}/examples/${slug}.json`, `${JSON.stringify(examplesKit.exampleBundle(entry))}\n`);
+  }
+  if (examples.length) page('/docs/examples/index.html', 'Examples', 'Examples, each run in CI before it is published.', `<h1>Examples</h1>\n<p class="lead">Every example runs in CI on the local stack before it is published. Each page shows its steps and what the recorded run saw; each billable call is priced before it runs.</p>\n<ul class="docs-cards">${examples.map(entry => `<li><a href="${esc(entry.url.split('/').pop())}">${esc(entry.title)}</a>${entry.status === 'not_live' ? ' <span class="muted">(not live)</span>' : ''}<br>${esc(entry.summary)}</li>`).join('')}</ul>`);
 
   // Manifest and search index, from the kit.
   const manifest = kit.manifestFiles({ site: config.site, origin: config.origin, generatedBy: `docs-kit ${kit.version}` }, entries);

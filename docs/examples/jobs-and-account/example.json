@@ -1,0 +1,38 @@
+{
+  "id": "cronly:example/jobs-and-account",
+  "title": "Your cronly account and jobs",
+  "summary": "Read your cronly account and list your jobs with a devicebasedauth.org device credential that may only read. Each read is billed at cronly's read price, quoted first.",
+  "sites": [
+    "cronly"
+  ],
+  "uses": [
+    "cronly:op/get__api_account",
+    "cronly:op/get__api_jobs"
+  ],
+  "vendors": [],
+  "requires": [
+    "account:dba",
+    "account:cronly",
+    "balance:cronly"
+  ],
+  "grants": [
+    {
+      "actions": [
+        "cronly:read"
+      ]
+    }
+  ],
+  "cost": 2000,
+  "creates": [],
+  "languages": [
+    "http",
+    "javascript"
+  ],
+  "status": "beta",
+  "varies": [
+    "topup_url",
+    "balance_microdollars",
+    "spent_today_microdollars",
+    "spent_month_microdollars"
+  ]
+}

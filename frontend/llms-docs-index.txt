@@ -18,6 +18,10 @@
 - cronly:guide/agents: Scripts, agents & web pages https://cronly.org/docs/agents.html
 - cronly:guide/getting-started: Documentation https://cronly.org/docs/index.html
 
+### Examples
+
+- cronly:example/jobs-and-account: Your cronly account and jobs https://cronly.org/docs/examples/jobs-and-account.html
+
 ### API operations
 
 - cronly:op/delete__api_account: DELETE /api/account https://cronly.org/docs/api/operations.html#delete__api_account

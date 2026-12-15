@@ -1,0 +1,107 @@
+{
+ "format": "dba-docs-transcript/1",
+ "example": "cronly:example/jobs-and-account",
+ "recorded_on": "local stack",
+ "dba": {
+  "thumbprint": "<secret>",
+  "credential": "<signed-jwt>",
+  "payload": {
+   "iss": "https://devicebasedauth.org",
+   "sub": "dev_EXAMPLE0001",
+   "acct": "acct_EXAMPLE0001",
+   "aud": [
+    "devicebasedauth.org",
+    "cronly.org"
+   ],
+   "cid": "crd_EXAMPLE0001",
+   "jti": "crd_EXAMPLE0001.1",
+   "iat": 1800000000,
+   "nbf": 1800000000,
+   "exp": 1800000000,
+   "cnf": {
+    "jkt": "<secret>"
+   },
+   "device": {
+    "name": "cronly.org docs runner",
+    "kind": "server",
+    "key_protection": "webcrypto-nonextractable"
+   },
+   "grants": [
+    {
+     "actions": [
+      "cronly:read"
+     ]
+    }
+   ],
+   "status": {
+    "status_list": {
+     "idx": 0,
+     "uri": "https://devicebasedauth.org/status/v1/lists/0"
+    }
+   },
+   "ver": 1
+  }
+ },
+ "calls": [
+  {
+   "step": "01-account.http",
+   "method": "GET",
+   "url": "https://cronly.org/api/account",
+   "operation": "cronly:op/get__api_account",
+   "status": 200,
+   "quoted": 30,
+   "charged": 30,
+   "response": {
+    "status": 200,
+    "body": {
+     "balance_microdollars": "<varies>",
+     "id": "acct_EXAMPLE0001",
+     "created_at": 1800000000000,
+     "platform_registered": true,
+     "held_microdollars": 0,
+     "spendable_microdollars": 49840,
+     "tally_account": "acct_EXAMPLE0001",
+     "topup_url": "<varies>",
+     "job_runtime": {},
+     "spend_by_job": {
+      "change": 100,
+      "read": 60
+     },
+     "spend_today_by_job": {
+      "change": 100,
+      "read": 60
+     },
+     "spent_today_microdollars": "<varies>",
+     "spent_month_microdollars": "<varies>",
+     "holds": [],
+     "cost_microdollars": 30
+    }
+   }
+  },
+  {
+   "step": "02-jobs.http",
+   "method": "GET",
+   "url": "https://cronly.org/api/jobs",
+   "operation": "cronly:op/get__api_jobs",
+   "status": 200,
+   "quoted": 30,
+   "charged": 30,
+   "response": {
+    "status": 200,
+    "body": {
+     "balance_microdollars": "<varies>",
+     "items": [],
+     "prefix": null,
+     "cost_microdollars": 30
+    }
+   }
+  }
+ ],
+ "output": [
+  "01-account.http: 200",
+  "02-jobs.http: 200",
+  "[table] []",
+  "0 job(s)."
+ ],
+ "spent_microdollars": 60
+}

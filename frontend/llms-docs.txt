@@ -146,3 +146,40 @@ bounded to 1 MB.
 
 see also: cronly:concept/action
 used by: cronly:op/delete__api_secrets__name, cronly:op/delete__api_variables__name, cronly:op/get__api_secrets__name, cronly:op/get__api_variables__name, cronly:op/post__api_secrets__name_rotate, cronly:op/put__api_secrets__name, cronly:op/put__api_variables__name
+
+## Runnable examples
+
+Each runs in CI before it is published. To run one with your own account, open its page and press Run on production: the runner prices every billable call first and waits for your confirmation. Preview replays the recorded run for free.
+
+### Your cronly account and jobs (cronly:example/jobs-and-account)
+
+https://cronly.org/docs/examples/jobs-and-account.html
+
+Read your cronly account and list your jobs with a devicebasedauth.org device credential that may only read. Each read is billed at cronly's read price, quoted first.
+
+Uses: cronly:op/get__api_account, cronly:op/get__api_jobs. Spends at most 2000 µ$.
+
+Step 1: account (http)
+
+```http
+# why: The account this credential acts for, and what it may spend.
+GET {{sites.cronly}}/api/account
+```
+
+Step 2: jobs (http)
+
+```http
+# why: Every job on the account; a read-only credential can list them but not run or change them.
+GET {{sites.cronly}}/api/jobs
+```
+
+Step 3: table (javascript)
+
+```javascript
+// why: A job pairs a schedule with an action; this lists each one's name and schedule.
+export async function run(ctx) {
+  const jobs = ctx.state.jobs.jobs || ctx.state.jobs.items || [];
+  ctx.show('table', jobs.map(job => ({ job: job.name || job.id, schedule: job.cron || job.schedule || '', paused: Boolean(job.paused) })));
+  ctx.log(`${jobs.length} job(s).`);
+}
+```

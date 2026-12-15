@@ -1,0 +1,2 @@
+# why: The account this credential acts for, and what it may spend.
+GET {{sites.cronly}}/api/account

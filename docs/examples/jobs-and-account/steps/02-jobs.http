@@ -1,0 +1,2 @@
+# why: Every job on the account; a read-only credential can list them but not run or change them.
+GET {{sites.cronly}}/api/jobs

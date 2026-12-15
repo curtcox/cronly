@@ -2,7 +2,7 @@
  * cronly's docs manifest, search index and generated reference (devicebasedauth.org
  * todo/interactive_docs.md DX6; task ^docs-manifest). Sources: frontend/openapi.json (from
  * API_ROUTES), PRICES in src/utils/pricing.js, the MCP catalog frontend/mcp/tools.json, error codes
- * collected from src/, docs/concepts/*.md and the Markdown pages in docs/pages/ (rendered to
+ * collected from src/, docs/concepts/*.md, the runnable examples in docs/examples/ and the Markdown pages in docs/pages/ (rendered to
  * frontend/docs/<name>.html). Links to the other sites' ids resolve through the copies of their
  * manifests in docs/site-manifests/ (refresh with
  * `node ../device-based-auth/scripts/sync-docs-manifests.mjs --site cronly --out docs/site-manifests --root ..`).
@@ -110,13 +110,13 @@ export function buildDocs() {
     siblings: ['https://devicebasedauth.org', 'https://hashbin.org', 'https://subetha.us'],
     synonyms: { cron: ['schedule', 'job'], schedule: ['cron', 'job'], 'api key': ['token', 'scope'], webhook: ['hook', 'trigger'], money: ['balance', 'price', 'microdollars'], cost: ['price', 'microdollars'] },
     entries: [...operationEntries(), ...priceEntries(), ...toolEntries(), ...errorEntries()],
-    conceptsDir: 'docs/concepts', pagesDir: 'docs/pages', siblingManifestsDir: 'docs/site-manifests', layout,
+    conceptsDir: 'docs/concepts', pagesDir: 'docs/pages', examplesDir: 'docs/examples', siblingManifestsDir: 'docs/site-manifests', layout,
     llmsDocs: { path: 'frontend/llms-docs.txt', name: 'cronly.org', index: { path: 'frontend/llms-docs-index.txt', url: '/llms-docs-index.txt' } }
   });
 }
 
 /** Directories the build owns: a file in them it no longer makes is stale. */
-const OWNED = ['frontend/docs/api', 'frontend/docs/concepts'];
+const OWNED = ['frontend/docs/api', 'frontend/docs/concepts', 'frontend/docs/examples'];
 const OWNED_FILES = /^frontend\/docs\/(manifest(-[a-z0-9-]+)?|search-index(-\d+)?)\.json$/;
 
 /** Differences between a build and the files on disk. */

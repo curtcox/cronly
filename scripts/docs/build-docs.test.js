@@ -85,3 +85,20 @@ describe('docs second pass: Markdown pages, cross-site links and llms docs (^doc
     expect(llms).toContain('https://cronly.org/llms-docs-index.txt');
   });
 });
+
+describe('runnable examples (docs/examples/, the kit\'s node/examples.mjs)', () => {
+  it('publishes each example as an entry, a page, a bundle, an index card, a search record and in llms-docs.txt', async () => {
+    const { files, entries } = await buildDocs();
+    const entry = entries.find(item => item.id === 'cronly:example/jobs-and-account');
+    expect(entry).toMatchObject({ kind: 'example', url: '/docs/examples/jobs-and-account.html' });
+    expect(JSON.parse(files.get('frontend/docs/manifest-example.json')).entries.map(item => item.id)).toContain(entry.id);
+    expect(files.get('frontend/docs/examples/jobs-and-account.html')).toContain('<h2>What you should see</h2>');
+    const bundle = JSON.parse(files.get('frontend/docs/examples/jobs-and-account.json'));
+    expect(bundle).toMatchObject({ format: 'dba-docs-example/1', id: entry.id, cost: 2000 });
+    expect(bundle.transcript.calls.length).toBeGreaterThan(0);
+    expect(files.get('frontend/docs/examples/index.html')).toContain('href="jobs-and-account.html"');
+    const head = JSON.parse(files.get('frontend/docs/search-index.json'));
+    expect((head.shards || []).flatMap(path => JSON.parse(files.get(`frontend${path}`)).records).some(record => record.id === entry.id)).toBe(true);
+    expect(files.get('frontend/llms-docs.txt')).toContain('### Your cronly account and jobs (cronly:example/jobs-and-account)');
+  });
+});
