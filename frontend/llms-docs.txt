@@ -149,7 +149,7 @@ used by: cronly:op/delete__api_secrets__name, cronly:op/delete__api_variables__n
 
 ## Runnable examples
 
-Each runs in CI before it is published. To run one with your own account, open its page and press Run on production: the runner prices every billable call first and waits for your confirmation. Preview replays the recorded run for free.
+Each runs in CI before it is published. The in-page runner is not live yet: each page shows the steps and what the last CI run returned. To try one now, send the same requests yourself with a credential holding the grants it lists (for example with `dba curl`), and quote each billable call with `?dry_run=1` first.
 
 ### Your cronly account and jobs (cronly:example/jobs-and-account)
 
