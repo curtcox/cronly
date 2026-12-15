@@ -249,3 +249,31 @@ test('discards a translation quote when its prose changes and lets a failed quot
   await expect(page.locator('#review-detail')).toContainText('Every hour');
   expect(attempts).toBe(3);
 });
+
+test('sets up prose access from the Ask page: reviews the quote, sends the budget and payers, then offers the approval check (DBA B13)', async ({ page }) => {
+  await login(page);
+  const issuer = await page.evaluate(async () => (await (await fetch('/api/public/config')).json()).dba_issuer);
+  const calls = [];
+  let view = { status: 'off' };
+  await page.route('**/api/prose/access*', async route => {
+    const request = route.request(); const url = new URL(request.url());
+    calls.push({ method: request.method(), path: url.pathname, dry: url.searchParams.has('dry_run'), body: request.postDataJSON(), key: request.headers()['idempotency-key'] });
+    if (request.method() === 'GET') return route.fulfill({ json: view });
+    if (url.searchParams.has('dry_run')) return route.fulfill({ json: { quote_microdollars: 102, cost_microdollars: 0 } });
+    view = { status: 'pending', approval_url: `${issuer}/approve.html#enr_ticket`, request_expires_at: Date.now() + 900000, cost_microdollars: 102 };
+    return route.fulfill({ json: view });
+  });
+  await page.getByRole('link', { name: 'Ask', exact: true }).click();
+  const panel = page.locator('#prose-access');
+  await expect(panel).toContainText('Status: off');
+  await panel.getByLabel('Monthly budget on devicebasedauth.org / USD').fill('2.5');
+  await panel.getByLabel('Who pays the model').selectOption('link,balance');
+  await panel.getByRole('button', { name: 'Review prose setup' }).click();
+  await expect(page.locator('#review-price')).toContainText('102 µ$');
+  await apply(page);
+  await expect(panel).toContainText('Status: pending');
+  await expect(panel.getByRole('link', { name: 'Open devicebasedauth.org approval' })).toHaveAttribute('href', `${issuer}/approve.html#enr_ticket`);
+  await expect(panel.getByRole('button', { name: 'Review approval check' })).toBeVisible();
+  const paid = calls.filter(call => call.method === 'POST' && !call.dry);
+  expect(paid).toEqual([{ method: 'POST', path: '/api/prose/access', dry: false, body: { budget_usd_per_month: 2.5, payers: ['link', 'balance'] }, key: expect.any(String) }]);
+});

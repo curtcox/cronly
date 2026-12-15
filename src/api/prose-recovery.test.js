@@ -4,6 +4,8 @@ import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { rpc } from '../utils/rpc.js';
+import { withProseAccess } from '../../test-utils/prose-access.js';
+import { PRICES } from '../utils/pricing.js';
 import { proseQuote } from '../services/llm.js';
 
 afterEach(() => vi.useRealTimers());
@@ -15,12 +17,13 @@ async function setup(mode, failed = false) {
     ask: { answer: 'No jobs are configured.', citations: [] },
     change: { explanation: 'Set greeting', operations: [{ kind: 'variables', name: 'greeting', delete: false, value_json: '{"value":"hello"}' }] }
   }[mode];
-  const env = { ENVIRONMENT: 'local', ANTHROPIC_API_KEY: 'test-not-a-real-key', LLM_FETCH: vi.fn(async () => Response.json({
-    usage: { input_tokens: 100, output_tokens: 100 }, content: [{ type: 'text', text: failed ? 'invalid json' : JSON.stringify(output) }], stop_reason: 'end_turn'
+  const env = { ENVIRONMENT: 'local', SECRETS_MASTER_KEY: 'prose-test-master-key-of-32-bytes!', LLM_FETCH: vi.fn(async () => Response.json({
+    content: [{ type: 'text', text: failed ? 'invalid json' : JSON.stringify(output) }], stop_reason: 'end_turn'
   })) };
   env.ACCOUNTS = namespace(AccountDO, env); env.JOBS = namespace(JobDO, env);
   const account = (op, args) => rpc(env.ACCOUNTS, 'a', op, args);
   await account('init', { account: 'a' }); await account('deposit', { id: 'fund', amount: 5000000 });
+  await withProseAccess(env, 'a');
   const id = 'prose:session:recover';
   const api = async () => {
     const response = await worker.fetch(new Request(`https://cronly.org/api/prose/${mode}`, {
@@ -49,7 +52,7 @@ for (const mode of ['to-cron', 'ask', 'change']) for (const failed of [false, tr
     const balance = await account('account');
     finish.mockRestore(); cold();
     const recovered = await api();
-    expect(recovered).toMatchObject({ status: failed ? 502 : 200, cost_microdollars: 4436 });
+    expect(recovered).toMatchObject({ status: failed ? 502 : 200, cost_microdollars: PRICES.proseBase });
     expect(env.LLM_FETCH).toHaveBeenCalledTimes(1);
     expect(await account('account')).toMatchObject({ balance_microdollars: balance.balance_microdollars, held_microdollars: 0 });
     expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.id === id)).toHaveLength(1);
@@ -83,7 +86,7 @@ it('rolls back settlement and response together if the final response cannot per
     return put(key, value);
   });
   expect((await api()).status).toBe(500); fault.mockRestore();
-  expect(await account('account')).toMatchObject({ balance_microdollars: 5000000, held_microdollars: proseQuote('to-cron') });
+  expect(await account('account')).toMatchObject({ balance_microdollars: 5000000 - 2 * PRICES.dbaJob, held_microdollars: proseQuote('to-cron') });
   expect(await storage.get(`receipt:${id}`)).toBeUndefined();
   expect((await api()).status).toBe(409);
   expect(env.LLM_FETCH).toHaveBeenCalledTimes(1);
@@ -98,7 +101,7 @@ for (const mode of ['ask', 'change']) {
       return list(options);
     });
     expect((await api()).status).toBe(500); fault.mockRestore();
-    expect(await account('account')).toMatchObject({ balance_microdollars: 5000000, held_microdollars: 0 });
+    expect(await account('account')).toMatchObject({ balance_microdollars: 5000000 - 2 * PRICES.dbaJob, held_microdollars: 0 });
     expect(await storage.get(`prose:${id}`)).toBeUndefined();
     expect(env.LLM_FETCH).not.toHaveBeenCalled();
     cold(); expect((await api()).status).toBe(200);
@@ -136,12 +139,12 @@ it('keeps a change proposal tied to the account snapshot taken with its reservat
 it('replays a validation failure with its original HTTP status and one charge', async () => {
   const { env, account, api, cold } = await setup('change');
   env.LLM_FETCH.mockImplementation(async () => Response.json({
-    usage: { input_tokens: 100, output_tokens: 100 }, stop_reason: 'end_turn',
+    stop_reason: 'end_turn',
     content: [{ type: 'text', text: JSON.stringify({ explanation: 'Invalid proposal', operations: [{ kind: 'jobs', name: 'bad', delete: false, value_json: JSON.stringify({ action: 'missing', cron: null }) }] }) }]
   }));
-  expect(await api()).toMatchObject({ status: 400, code: 'unknown_action', cost_microdollars: 4436 });
+  expect(await api()).toMatchObject({ status: 400, code: 'unknown_action', cost_microdollars: PRICES.proseBase });
   const balance = await account('account'); cold();
-  expect(await api()).toMatchObject({ status: 400, code: 'unknown_action', cost_microdollars: 4436 });
+  expect(await api()).toMatchObject({ status: 400, code: 'unknown_action', cost_microdollars: PRICES.proseBase });
   expect(await account('account')).toMatchObject({ balance_microdollars: balance.balance_microdollars, held_microdollars: 0 });
   expect(env.LLM_FETCH).toHaveBeenCalledTimes(1);
 });

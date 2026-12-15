@@ -2,7 +2,7 @@
 
 Named HTTP/JavaScript actions, variables and encrypted secrets, cron/manual/webhook
 triggers, and prepaid micro-dollar metering on Cloudflare Workers, SQLite Durable
-Objects and Queues. Vanilla frontend; Clerk auth, Anthropic prose. Money lives in
+Objects and Queues. Vanilla frontend; Clerk auth, prose through devicebasedauth.org's Claude broker. Money lives in
 [tally](https://tally.devicebasedauth.org), the shared ledger: cronly spends a user's cronly
 allowance there through the vendored meter in `src/vendor/tally/`.
 

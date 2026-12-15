@@ -5,7 +5,7 @@ const configuration = {
   CLOUDFLARE_API_TOKEN: 'fake-cloudflare-token', CLOUDFLARE_ACCOUNT_ID: 'fake-account', CLOUDFLARE_ANALYTICS_TOKEN: 'fake-analytics-token',
   CLERK_SECRET_KEY: 'fake-clerk-key', CLERK_PUBLISHABLE_KEY: 'fake-clerk-public', CLERK_WEBHOOK_SECRET: 'fake-clerk-webhook',
   TALLY_KEY: 'tly_cronly_fakekey',
-  TOKEN_SIGNING_KEY: 'test-signing-key-with-at-least-32-bytes', SECRETS_MASTER_KEY: 'test-master-key-with-at-least-32-bytes', ANTHROPIC_API_KEY: 'fake-anthropic-key'
+  TOKEN_SIGNING_KEY: 'test-signing-key-with-at-least-32-bytes', SECRETS_MASTER_KEY: 'test-master-key-with-at-least-32-bytes'
 };
 const check = overrides => spawnSync(process.execPath, ['scripts/check-deployment-secrets.mjs'], { encoding: 'utf8', env: { ...configuration, ...overrides } });
 
@@ -14,9 +14,9 @@ it('accepts a complete deployment, with or without the tally key', () => {
   expect(check({ TALLY_KEY: '' }).status).toBe(0);
 });
 
-it('allows launch without optional prose configuration', () => {
+it('allows launch without any model key (prose runs through devicebasedauth.org)', () => {
   for (const LAUNCH_APPROVED of [undefined, '', 'false', 'true']) {
-    expect(check({ ANTHROPIC_API_KEY: '', LAUNCH_APPROVED }).status).toBe(0);
+    expect(check({ LAUNCH_APPROVED }).status).toBe(0);
   }
   expect(check({ LAUNCH_APPROVED: 'true' }).status).toBe(0);
 });

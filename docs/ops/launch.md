@@ -24,9 +24,11 @@ service `cronly.org.production` (accounts `TOKEN_SIGNING_KEY`, `SECRETS_MASTER_K
 print them into a chat, terminal log or repository, and never overwrite a master key still in
 use: rotate through `SECRETS_KEYRING`.
 
-`ANTHROPIC_API_KEY` is optional for deposits and deterministic HTTP scheduling: prose answers
-`503 prose_unavailable` before any hold or provider call until it is configured. L9's model
-evaluation and acceptance remain required before offering prose.
+Prose needs no model key on cronly: it runs through devicebasedauth.org's Claude broker with each
+account's own prose access (`POST /api/prose/access`, approved on devicebasedauth.org), and answers
+`409 prose_access_needed` before any hold until that is set up. The model is paid by the user's
+provider link or DBA balance. L9's model evaluation (`npm run eval:prose`, which uses an evaluator's
+own `ANTHROPIC_API_KEY`) remains required before offering prose.
 
 ## Repository variables
 

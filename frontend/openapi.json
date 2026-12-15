@@ -1160,6 +1160,480 @@
         }
       }
     },
+    "/api/prose/access": {
+      "get": {
+        "operationId": "get__api_prose_access",
+        "summary": "prose-access-status",
+        "x-access": "read",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "description": "Prose runs through devicebasedauth.org's Claude broker with one credential you approve there for dba:models:invoke on the prose model, its read-only tools and a monthly budget; cronly holds no model key and charges a flat prose fee. Setup, finish and renew each prepay a broker operation and require Idempotency-Key; setup returns approval_url. DELETE forgets the credential and revokes it (free). Private keys, credentials and poll tokens are never returned."
+      },
+      "post": {
+        "operationId": "post__api_prose_access",
+        "summary": "prose-access-start",
+        "x-access": "change",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProseAccess"
+              }
+            }
+          }
+        },
+        "description": "Prose runs through devicebasedauth.org's Claude broker with one credential you approve there for dba:models:invoke on the prose model, its read-only tools and a monthly budget; cronly holds no model key and charges a flat prose fee. Setup, finish and renew each prepay a broker operation and require Idempotency-Key; setup returns approval_url. DELETE forgets the credential and revokes it (free). Private keys, credentials and poll tokens are never returned."
+      },
+      "delete": {
+        "operationId": "delete__api_prose_access",
+        "summary": "prose-access-remove",
+        "x-access": "change",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "description": "Prose runs through devicebasedauth.org's Claude broker with one credential you approve there for dba:models:invoke on the prose model, its read-only tools and a monthly budget; cronly holds no model key and charges a flat prose fee. Setup, finish and renew each prepay a broker operation and require Idempotency-Key; setup returns approval_url. DELETE forgets the credential and revokes it (free). Private keys, credentials and poll tokens are never returned."
+      }
+    },
+    "/api/prose/access/finish": {
+      "post": {
+        "operationId": "post__api_prose_access_finish",
+        "summary": "prose-access-finish",
+        "x-access": "change",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "description": "Prose runs through devicebasedauth.org's Claude broker with one credential you approve there for dba:models:invoke on the prose model, its read-only tools and a monthly budget; cronly holds no model key and charges a flat prose fee. Setup, finish and renew each prepay a broker operation and require Idempotency-Key; setup returns approval_url. DELETE forgets the credential and revokes it (free). Private keys, credentials and poll tokens are never returned."
+      }
+    },
+    "/api/prose/access/renew": {
+      "post": {
+        "operationId": "post__api_prose_access_renew",
+        "summary": "prose-access-renew",
+        "x-access": "change",
+        "security": [
+          {
+            "ApiKey": []
+          },
+          {
+            "DeviceCredential": []
+          },
+          {
+            "ClerkSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "description": "Prose runs through devicebasedauth.org's Claude broker with one credential you approve there for dba:models:invoke on the prose model, its read-only tools and a monthly budget; cronly holds no model key and charges a flat prose fee. Setup, finish and renew each prepay a broker operation and require Idempotency-Key; setup returns approval_url. DELETE forgets the credential and revokes it (free). Private keys, credentials and poll tokens are never returned."
+      }
+    },
     "/api/prose/{mode}": {
       "post": {
         "operationId": "post__api_prose__mode",
@@ -1267,7 +1741,8 @@
               }
             }
           }
-        }
+        },
+        "description": "A flat prose fee (proseBase). Needs active prose access (POST /api/prose/access): without it, 409 prose_access_needed before any hold. The model and devicebasedauth.org's broker fee are paid by your provider link or DBA balance (dba_cost_microdollars reports DBA's charge); a refusal by devicebasedauth.org is free."
       }
     },
     "/api/changes/{id}/apply": {
@@ -6838,6 +7313,41 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/Job"
             }
+          }
+        }
+      },
+      "ProseAccess": {
+        "type": "object",
+        "required": [
+          "budget_usd_per_month"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "budget_usd_per_month": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "description": "What prose may spend through devicebasedauth.org each month (its broker fee, and tokens when the balance pays)."
+          },
+          "payers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "link",
+                "linked",
+                "balance"
+              ]
+            },
+            "description": "Who pays the model, in order of preference; default: your own provider link."
+          },
+          "lifetime_seconds": {
+            "type": "integer",
+            "minimum": 3600,
+            "maximum": 2592000,
+            "default": 2592000
           }
         }
       },

@@ -4,20 +4,23 @@ import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { rpc } from '../utils/rpc.js';
+import { withProseAccess } from '../../test-utils/prose-access.js';
+import { PRICES } from '../utils/pricing.js';
 import { price } from '../utils/pricing.js';
 
 afterEach(() => vi.useRealTimers());
 
 const tool = (name, id = name) => ({ type: 'tool_use', name, id, input: {} });
-const reply = content => Response.json({ usage: { input_tokens: 100, output_tokens: 100 }, content, stop_reason: content[0].type === 'tool_use' ? 'tool_use' : 'end_turn' });
+const reply = content => Response.json({ content, stop_reason: content[0].type === 'tool_use' ? 'tool_use' : 'end_turn' });
 const answer = citations => reply([{ type: 'text', text: JSON.stringify({ answer: 'Here is your account activity.', citations }) }]);
 
 async function setup() {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-16T12:00:00Z'));
-  const env = { ENVIRONMENT: 'local', ANTHROPIC_API_KEY: 'test-not-a-real-key', LLM_FETCH: vi.fn() };
+  const env = { ENVIRONMENT: 'local', SECRETS_MASTER_KEY: 'prose-test-master-key-of-32-bytes!', LLM_FETCH: vi.fn() };
   env.ACCOUNTS = namespace(AccountDO, env); env.JOBS = namespace(JobDO, env);
   const account = (op, args) => rpc(env.ACCOUNTS, 'a', op, args);
   await account('init', { account: 'a' }); await account('deposit', { id: 'fund', amount: 5000000 });
+  await withProseAccess(env, 'a');
   await account('mutate', { id: 'defs', account: 'a', operations: [
     { kind: 'actions', name: 'ping', value: { url: 'https://example.com' } },
     ...['older', 'newer'].map(name => ({ kind: 'jobs', name, value: { action: 'ping', cron: null } }))
@@ -57,7 +60,7 @@ it('returns the newest ten runs across jobs and reuses that history through rete
     expect(items).toEqual(first);
     return answer([items[0].id]);
   });
-  expect(await request()).toMatchObject({ status: 200, citations: ['newer-00'], cost_microdollars: 12308 });
+  expect(await request()).toMatchObject({ status: 200, citations: ['newer-00'], cost_microdollars: PRICES.proseBase });
   for (const read of reads) expect(read).toHaveBeenCalledTimes(1);
   expect((await account('account')).held_microdollars).toBe(0);
 });
@@ -97,7 +100,7 @@ it('rejects unknown citations even when the model did not request history', asyn
   const { env, account, request } = await setup();
   const dispatch = vi.spyOn(env.ACCOUNTS.get('a'), 'dispatch');
   env.LLM_FETCH.mockImplementation(async () => answer(['missing-run']));
-  expect(await request()).toMatchObject({ status: 502, code: 'invalid_citation', cost_microdollars: 4436 });
+  expect(await request()).toMatchObject({ status: 502, code: 'invalid_citation', cost_microdollars: PRICES.proseBase });
   expect(dispatch.mock.calls.filter(([, args]) => args.op === 'read-plan')).toHaveLength(1);
   expect((await account('account')).held_microdollars).toBe(0);
 });

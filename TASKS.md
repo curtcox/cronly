@@ -63,7 +63,6 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [ ] Choose the permanent shared repository ^D7-repo needs:decide who:curt
   - [ ] Adopt the shared profile in hashbin ^D7-hashbin after:D7-repo
     The work is in ../hashbin.org.
-- [/] Prose through DBA's Claude broker: account prose access (approved dba:models:invoke credential), flat 500 µ$ fee, no operator key (DBA B13 AN8) ^prose-broker who:claude
 
 ## Launch blockers
 
@@ -163,6 +162,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Left: optional `DBA_API_KEY`, signed-in acceptance explicitly deferred by the owner.
   [Reference](docs/devicebasedauth.md), [plan](todo/dba_integration.md).
   First production DBA link completed on 2026-12-13 with the owner-approved 96-hour window; verified payer charged once before activation (ee2a1e1). HTTP 200 action acceptance and batch settlements passed. No scheduled job was adopted or enabled.
+- [x] Prose through DBA's Claude broker: account prose access (approved dba:models:invoke credential), flat 500 µ$ fee, no operator key (DBA B13 AN8) ^prose-broker who:claude done:2026-12-14
+  Prose calls DBA's Claude broker with each account's approved prose credential (POST /api/prose/access, finish, renew, DELETE); flat 500 µ$ fee; ANTHROPIC_API_KEY removed; vitest 1305/1305, Playwright prose 8/8 (2026-12-14)
 
 ## Backlog
 

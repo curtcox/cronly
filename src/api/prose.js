@@ -2,7 +2,7 @@ import { ApiError, assert, readJson } from '../utils/errors.js';
 import { rpc } from '../utils/rpc.js';
 import { callProse, proseQuote } from '../services/llm.js';
 import { cron, explainCron } from '../services/cron.js';
-import { PRICES } from '../utils/pricing.js';
+import { proseBroker, proseCredential } from './prose-access.js';
 import { digest } from '../auth/crypto.js';
 import { retainedRuns } from './reporting.js';
 import { projection } from '../services/reporting.js';
@@ -31,7 +31,9 @@ export async function prose(route, request, env, auth) {
   if (mode === 'to-cron') cron('* * * * *', input.timezone);
   const quote = proseQuote(mode);
   if (new URL(request.url).searchParams.get('dry_run') === '1') return { quote_microdollars: quote, cost_microdollars: 0 };
-  assert(env.ANTHROPIC_API_KEY, 'prose_unavailable', 'Prose is not configured', 503);
+  // Prose runs through DBA's broker with the account's approved prose access; without it, refuse
+  // before any hold.
+  const access = await proseCredential(env, auth.account);
   const id = `prose:${auth.key_id || 'session'}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`;
   const started = await rpc(env.ACCOUNTS, auth.account, 'begin-prose', { id, mode, amount: quote, request_hash: await digest(JSON.stringify({ mode, input })), key_id: auth.key_id });
   if (started.duplicate) { if (started.response?.failed) throw new ApiError(started.response.failure_status || 502, started.response.code, started.response.error, { cost_microdollars: started.response.cost_microdollars }); assert(started.response, 'request_in_progress', 'Request already started; retry later or inspect transactions', 409); return started.response; }
@@ -46,10 +48,10 @@ export async function prose(route, request, env, auth) {
     return forecast ||= Promise.all([rpc(env.ACCOUNTS, auth.account, 'account'), rpc(env.ACCOUNTS, auth.account, 'activity')])
       .then(([balance, activity]) => projection(config, balance, activity.counts));
   };
-  let knownCharge; let response;
+  let response;
   try {
     const modelInput = mode === 'change' ? { ...input, jobs: config.jobs, actions: Object.keys(config.actions), variables: config.variables } : input;
-    const result = await callProse(mode, modelInput, env, readTool); knownCharge = Math.min(quote, result.cost_microdollars); let value = result.value;
+    const result = await callProse(mode, modelInput, readTool, proseBroker(env, auth.account, access)); let value = result.value;
     if (mode === 'to-cron') {
       assert(Number.isFinite(value.confidence) && value.confidence >= 0 && value.confidence <= 1 && Array.isArray(value.alternatives) && value.alternatives.every(v => typeof v === 'string'), 'invalid_prose_response', 'Invalid cron response', 502);
       value = { ...value, ...explainCron(value.cron, input.timezone) };
@@ -66,18 +68,18 @@ export async function prose(route, request, env, auth) {
       const proposal = await rpc(env.ACCOUNTS, auth.account, 'save-proposal', { id, operations, base_hash, explanation: value.explanation });
       value = { ...proposal, explanation: value.explanation, diff: proposalDiff(config, operations) };
     }
-    response = { ...value, quote_microdollars: mode === 'change' ? value.quote_microdollars : quote, maximum_prose_microdollars: quote, token_cost_microdollars: result.token_cost_microdollars, cost_microdollars: Math.min(quote, result.cost_microdollars) };
+    response = { ...value, quote_microdollars: mode === 'change' ? value.quote_microdollars : quote, maximum_prose_microdollars: quote, dba_cost_microdollars: result.dba_cost_microdollars, cost_microdollars: quote };
   } catch (error) {
-    // The provider may have done billable work even if the response was lost or invalid.
+    // Cronly's own work (the hold, account reads, signing) is done once the call starts; a refusal
+    // of prose access or of the model call by devicebasedauth.org costs nothing.
     const failure = error instanceof ApiError ? error : new ApiError(502, 'invalid_prose_response', 'Invalid prose provider response');
-    const knownTokens = error.details?.known_token_cost_microdollars;
-    const cost = knownCharge ?? (knownTokens === undefined ? quote : Math.min(quote, Math.ceil(knownTokens * PRICES.proseMarkup) + PRICES.proseBase));
-    response = { failed: true, failure_status: failure.status, error: failure.message, code: failure.code, cost_microdollars: cost };
+    const free = ['prose_access_refused', 'prose_broker_refused'].includes(failure.code);
+    response = { failed: true, failure_status: failure.status, error: failure.message, code: failure.code, ...(failure.details?.dba_code ? { dba_code: failure.details.dba_code } : {}), cost_microdollars: free ? 0 : quote };
   }
   // Finalization failures must not reinterpret a successful provider result. Its
   // transaction may have committed even when the acknowledgement was lost.
   const saved = await rpc(env.ACCOUNTS, auth.account, 'finish-prose', { id, actual: response.cost_microdollars, response });
-  if (saved.failed) throw new ApiError(saved.failure_status || 502, saved.code, saved.error, { cost_microdollars: saved.cost_microdollars });
+  if (saved.failed) throw new ApiError(saved.failure_status || 502, saved.code, saved.error, { cost_microdollars: saved.cost_microdollars, ...(saved.dba_code ? { dba_code: saved.dba_code } : {}) });
   return saved;
 }
 /** Applying a proposal is a separate billed transaction against its original config revision. */

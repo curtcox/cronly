@@ -1,4 +1,5 @@
 import { jobCredentialOp } from './job-credentials.js';
+import { proseAccessOp } from './prose-access.js';
 import { runDueJobTask, flushJobTask, nextRetirementWatchdog, runRetirementWatchdog } from './job-schedule.js';
 import { pruneJobCredentials } from './job-retention.js';
 import { summaryCredentialIds } from '../services/summary-credentials.js';
@@ -52,6 +53,7 @@ export class AccountDO {
   }
   async dispatch(tx, args) {
     if (typeof args.op === 'string' && args.op.startsWith('job-dba-')) return jobCredentialOp(tx, args, this.env);
+    if (typeof args.op === 'string' && args.op.startsWith('prose-access-')) return proseAccessOp(tx, args, this.env);
     switch (args.op) {
       case 'init': {
         if (!await tx.get('profile')) {

@@ -343,7 +343,7 @@
     {
       "name": "prose_to_cron",
       "title": "Prose to cron",
-      "description": "Translate prose; reserve and bill the maximum model price.",
+      "description": "Translate prose to cron for the flat prose fee; needs prose access set up on devicebasedauth.org (POST /api/prose/access).",
       "inputSchema": {
         "type": "object",
         "properties": {

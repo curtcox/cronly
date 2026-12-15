@@ -23,7 +23,7 @@ TALLY_ORIGIN = "https://tally.devicebasedauth.org"
 
 # Required secrets, uploaded by CI before deployment:
 # CLERK_SECRET_KEY, CLERK_PUBLISHABLE_KEY, CLERK_WEBHOOK_SECRET,
-# TOKEN_SIGNING_KEY; ANTHROPIC_API_KEY is optional and enables prose.
+# TOKEN_SIGNING_KEY. Prose needs no model key: it runs through devicebasedauth.org's Claude broker.
 # SECRETS_MASTER_KEY or SECRETS_KEYRING (atomic JSON: {"active":"v2","keys":{...}}).
 # Keep previous keys until all accounts and in-flight snapshots have migrated; docs/ops/secret-rotation.md.
 # TALLY_KEY: cronly's tally service key (tly_cronly_…, from POST /v1/admin/services on tally).

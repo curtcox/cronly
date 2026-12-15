@@ -111,10 +111,12 @@ it here once approved (PRINCIPLES.md §13).
 From the first audit against the default branch on 2026-12-09. Each entry is backed by evidence in
 this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
 
-- **§4.2.2** Two SKUs are above the ceiling with no reason listed (docs/business/pricing.md).
+- **§4.2.2** Three SKUs are above the ceiling, two with no reason listed (docs/business/pricing.md).
   "Change" is 100 µ$ against 20 µ$ (about 78%), and DBA link start is 100 µ$ against 35 µ$ (about
-  62%). Plan: lower "change" toward its floor or list it as an abuse deterrent, and price link start
-  on its own. Task: `^sku-ceiling`.
+  62%). Prose (500 µ$ against 64 µ$, about 87%) is a flat fee the owner chose on 2026-12-14 when
+  prose moved to devicebasedauth.org's broker, over pricing it at its floor. Plan: lower "change"
+  toward its floor or list it as an abuse deterrent, and price link start on its own. Task:
+  `^sku-ceiling`.
 - **§9.2** You can only create an account by signing in through Clerk (invite, email code or
   Google; docs/ops/launch.md). Device sign-in needs the DBA account "already linked … from a
   regular sign-in" (docs/devicebasedauth.md). Export, close, API keys and DBA link are

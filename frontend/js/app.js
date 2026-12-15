@@ -7,6 +7,7 @@ import { dashboard, askPage, accountPage, ask } from './pages.js';
 import { dbaClick, finishDbaLink } from './dba.js';
 import { savedDevice, enrollDevice, loadSdk, grantsSession } from './device.js';
 import { jobAccessClick, submitJobAccess } from './job-access.js';
+import { proseAccessClick, submitProseAccess } from './prose-access.js';
 import { cancelOneShot, scheduleOneShot } from './one-shots.js';
 
 $('#sign-out').addEventListener('click', signOut);
@@ -57,6 +58,7 @@ content.addEventListener('click', async event => {
     if (button.id === 'device-login') return deviceSignIn(button);
     if (await dbaClick(button)) return;
     if (await jobAccessClick(button)) return;
+    if (await proseAccessClick(button)) return;
     if (button.id === 'adopt-job') await reviewed(`/api/jobs/${encodeURIComponent(state.editing)}/adopt`, 'POST', {});
     if (button.id === 'test-action') {
       runInput(`/api/actions/${state.editing}/test`, `Test ${state.editing}`, 'Test');
@@ -81,6 +83,7 @@ content.addEventListener('submit', async event => {
     // Local mode only: development credit through the local tally (production money is added in tally).
     if (form.id === 'deposit-form') await reviewed('/api/dev/deposit', 'POST', { amount_microdollars: Number(fields.amount) * 1000000 }, undefined, () => form.isConnected);
     if (form.id === 'job-access-form') await submitJobAccess(form);
+    if (form.id === 'prose-access-form') await submitProseAccess(form);
     if (form.id === 'one-shot-form') await scheduleOneShot(form);
     if (form.id === 'definition-form') {
       const kind = form.dataset.kind; let body;

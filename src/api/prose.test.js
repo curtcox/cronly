@@ -4,34 +4,40 @@ import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { rpc } from '../utils/rpc.js';
-function setup() {
+import { withProseAccess } from '../../test-utils/prose-access.js';
+import { PRICES } from '../utils/pricing.js';
+function setup({ noAccess = false } = {}) {
   let output = { cron: '0 9 * * 1-5', confidence: 0.95, alternatives: [] };
-  const env = { ENVIRONMENT: 'local', ANTHROPIC_API_KEY: 'test-not-a-real-key', LLM_FETCH: vi.fn(async () => Response.json({ usage: { input_tokens: 100, output_tokens: 100 }, content: [{ type: 'text', text: JSON.stringify(output) }], stop_reason: 'end_turn' })) };
+  const env = { ENVIRONMENT: 'local', SECRETS_MASTER_KEY: 'prose-test-master-key-of-32-bytes!', LLM_FETCH: vi.fn(async () => Response.json({ content: [{ type: 'text', text: JSON.stringify(output) }], stop_reason: 'end_turn' })) };
   env.ACCOUNTS = namespace(AccountDO, env); env.JOBS = namespace(JobDO, env);
+  // A first deposit also sets up prose access (DBA B13), unless the test is about its absence.
+  let granted = false;
   const api = async (path, method = 'GET', body, headers) => {
     const response = await worker.fetch(new Request(`https://cronly.org${path}`, { method, headers: { Authorization: 'LocalDev a', ...headers }, body: body && JSON.stringify(body) }), env);
-    return { status: response.status, ...await response.json() };
+    const result = { status: response.status, ...await response.json() };
+    if (path === '/api/dev/deposit' && !granted && !noAccess) { granted = true; await withProseAccess(env, 'a'); }
+    return result;
   };
   return { env, api, output: value => { output = value; } };
 }
-it('quotes without calling Claude, holds first, uses actual usage and regenerates cron explanation', async () => {
+it('quotes without calling Claude, holds first, charges the flat fee and regenerates cron explanation', async () => {
   const { api, env } = setup();
   const quote = await api('/api/prose/to-cron?dry_run=1', 'POST', { text: 'Weekdays at nine' });
   expect(quote.quote_microdollars).toBeGreaterThan(0); expect(env.LLM_FETCH).not.toHaveBeenCalled();
-  expect((await api('/api/prose/to-cron', 'POST', { text: 'Weekdays at nine' })).status).toBe(402);
+  expect(await api('/api/prose/to-cron', 'POST', { text: 'Weekdays at nine' })).toMatchObject({ status: 409, code: 'prose_access_needed' });
   await api('/api/dev/deposit', 'POST', { amount_microdollars: 5000000 });
   const result = await api('/api/prose/to-cron', 'POST', { text: 'Weekdays at nine' }, { 'Idempotency-Key': 'translation' });
-  expect(result).toMatchObject({ status: 200, cron: '0 9 * * 1-5', token_cost_microdollars: 2400, cost_microdollars: 4436 });
+  expect(result).toMatchObject({ status: 200, cron: '0 9 * * 1-5', cost_microdollars: PRICES.proseBase });
   expect(result.explanation).toContain('09:00');
   await api('/api/prose/to-cron', 'POST', { text: 'Weekdays at nine' }, { 'Idempotency-Key': 'translation' }); expect(env.LLM_FETCH).toHaveBeenCalledTimes(1);
 });
-it('refuses unconfigured prose before billing while free deterministic cron remains available', async () => {
-  const { api, env } = setup(); delete env.ANTHROPIC_API_KEY;
+it('refuses prose without prose access before billing while free deterministic cron remains available', async () => {
+  const { api, env } = setup({ noAccess: true });
   await api('/api/dev/deposit', 'POST', { amount_microdollars: 5000000 });
   const before = await api('/api/account');
   for (const mode of ['to-cron', 'ask', 'change']) {
     expect(await api(`/api/prose/${mode}`, 'POST', { text: 'Weekdays at nine' }))
-      .toMatchObject({ status: 503, code: 'prose_unavailable', cost_microdollars: 0 });
+      .toMatchObject({ status: 409, code: 'prose_access_needed' });
   }
   expect(await api('/api/account')).toEqual(before);
   expect(env.LLM_FETCH).not.toHaveBeenCalled();
@@ -115,7 +121,7 @@ it('refuses invalid translation time zones before billing, including previews an
   expect(await rpc(env.ACCOUNTS, 'a', 'get', { key: 'prose:prose:session:translation-timezone' })).toEqual({});
   // Validation does not consume the key: correcting the zone can still proceed.
   expect(await api('/api/prose/to-cron', 'POST', { text: 'Weekdays at nine', timezone: 'America/Chicago' }, headers))
-    .toMatchObject({ status: 200, timezone: 'America/Chicago', cost_microdollars: 4436 });
+    .toMatchObject({ status: 200, timezone: 'America/Chicago', cost_microdollars: PRICES.proseBase });
   const input = JSON.parse(JSON.parse(env.LLM_FETCH.mock.calls[0][1].body).messages[0].content);
   expect(input.timezone).toBe('America/Chicago');
   expect(env.LLM_FETCH).toHaveBeenCalledTimes(1);
@@ -128,5 +134,5 @@ it('defaults an omitted translation time zone to UTC for quotes and paid results
   expect(env.LLM_FETCH).not.toHaveBeenCalled();
   await api('/api/dev/deposit', 'POST', { amount_microdollars: 5000000 });
   expect(await api('/api/prose/to-cron', 'POST', { text: 'Weekdays at nine' }))
-    .toMatchObject({ status: 200, timezone: 'UTC', cost_microdollars: 4436 });
+    .toMatchObject({ status: 200, timezone: 'UTC', cost_microdollars: PRICES.proseBase });
 });

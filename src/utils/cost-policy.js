@@ -84,6 +84,12 @@ function operationCost(op, action) {
   // is published (its signing reused; parsing and the request ~2 ms).
   if (op === 'account_event') return operationCost('site_event', action) + c.rowWritten + c.dbaEventReceipt + 2 * c.workerCpuMs;
   if (op === 'site_event') return 7 * c.rowWritten + 2 * c.doRequest + 2 * (3 * c.queueOperation + c.workerRequest + c.dbaEventToken + 6 * c.workerCpuMs) + 2 * c.storageKBMonth;
+  // Prose (DBA B13): the request, the hold and its settlement, the frozen account view and
+  // proposal rows, up to three broker calls signed with the prose credential (signing and parsing
+  // ~4 ms each) and the read-only tools: recent runs fan out to every job (one DO request and up to
+  // 100 rows each) and the projection reads the account twice. Tokens and DBA's broker fee are
+  // paid by the owner's link and DBA balance, not by cronly.
+  if (op === 'prose') return 2 * c.workerRequest + 40 * c.workerCpuMs + (12 + c.maxJobs) * c.doRequest + 12 * c.rowWritten + 100 * c.maxJobs * c.rowRead + 4 * c.storageKBMonth + 0.5 * c.doSecond;
   if (op === 'dba_link') return 20 + c.dbaLogin;
   if (op === 'dba_decision') return 20 + c.dbaDecision;
   return op === 'change' ? 20 : op === 'read' ? 12 + (action.job_count || 0) * 1.2 : 0;

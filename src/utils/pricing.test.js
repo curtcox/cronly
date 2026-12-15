@@ -12,7 +12,9 @@ it('keeps every price above the cost floor, including JS extremes', () => {
     expect(passesFloor('read', { job_count }), `read: ${job_count} jobs`).toBe(true);
     expect(price('read', { job_count }) * COST_POLICY.revenueKept).toBeGreaterThanOrEqual(COST_POLICY.minimumMargin * Math.ceil(worstCaseCost('read', { job_count })));
   }
-  expect(PRICES.proseMarkup * COST_POLICY.revenueKept).toBeGreaterThanOrEqual(1.5);
+  // Prose is a flat fee (DBA B13): tokens and DBA's broker fee are paid outside cronly.
+  expect(price('prose')).toBe(PRICES.proseBase);
+  for (let dba = 0; dba <= DBA_MAX_VERIFICATIONS; dba++) expect(passesFloor('prose', {}, { dba }), `prose with ${dba} verifications`).toBe(true);
 });
 it('keeps prices above the floor for work started by a devicebasedauth.org credential (S5)', () => {
   // Hooks are public (trigger tokens), so no DBA credential is verified for them.

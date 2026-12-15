@@ -23,7 +23,8 @@ plan defer to this file.
 | Web session reads, cron explain, quotes, mutation dry runs | Free, rate-limited | Bounded fixed operating cost |
 | JavaScript run | 84 µ$ + ceil(0.05 × CPU-ms limit) + 5 µ$ × allowed subrequests | base + configured CPU + counted gateway |
 | JS daily activation | 3,300 µ$ on first invocation of each action version per UTC day | 2,000 µ$ provider activation |
-| Prose | ceil(1.64 × actual model-token cost) + 500 µ$ | actual tokens + bookkeeping |
+| Prose | 500 µ$ per request (owner 2026-12-14); the model and devicebasedauth.org's broker fee are paid by the user's provider link or DBA balance | ≤ 64 µ$ (holds, account reads and tool fan-out, up to three signed broker calls, six verifications) |
+| Prose access setup, approval check, renewal | 102 µ$ each (`dbaJob`) | as job access |
 
 Every JS invocation holds the activation maximum. Later invocations of that same
 account/action version/day release the activation portion. Both code and sandbox
@@ -140,11 +141,13 @@ changes enforce balance and budgets without durable holds; action, variable and 
 edits do not rewrite or resynchronize jobs. New money (a lease tally once refused and now grants) and cost-brake recovery wake jobs
 through one bounded batch per cause; jobs paused for funds also look again hourly.
 
-**Prose.** Markup is 1.64 because `1.64 × 0.92 ≥ 1.5` and 1.5 itself fails; the additive
-500 µ$ covers orchestration. The hold uses bounded input bytes, maximum output tokens,
-maximum cache-write rates and bounded read-only tool turns. Billing uses provider-reported
-input, output, cache-read and cache-write usage; a failure with unknown usage keeps the
-reserved maximum.
+**Prose.** Since 2026-12-14 (DBA B13) prose calls devicebasedauth.org's Claude broker with the
+account's prose access, a credential the owner approved for `dba:models:invoke` on the prose model,
+its three read-only tools and a monthly budget. Cronly pays no tokens, so it charges a flat 500 µ$
+per request (the owner's choice over pricing it at its floor); the hold is that fee, settled in full
+once a model call starts, and nothing when devicebasedauth.org refuses the access or the payment.
+The fee is above the §4.2.2 ceiling (about 87% margin against the 64 µ$ worst case); see the
+deviation in AGENTS.md.
 
 These are conservative engineering estimates, not measured costs. L12's daily monitor
 compares measured Worker/DO totals plus a ledger allowance for Queue and sandbox usage, and

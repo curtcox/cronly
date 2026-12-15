@@ -9,6 +9,7 @@ import { runCostMonitor } from './services/cost-monitor.js';
 import { proseQuote } from './services/llm.js';
 import { openapi } from './services/openapi.js';
 import { prose, applyProposal } from './api/prose.js';
+import { proseAccess } from './api/prose-access.js';
 import { putConfig } from './api/config.js';
 import { mcp, protectedResourceMetadata, resourceMetadataUrl } from './api/mcp.js';
 import { reports } from './api/reporting.js';
@@ -56,6 +57,10 @@ export const API_ROUTES = [
   ...['upcoming', 'projection', 'costs', 'runs'].map(handler => ({ method: 'GET', path: `/api/${handler}`, access: 'read', handler })),
   { method: 'GET', path: '/api/runs/:id', access: 'read', handler: 'run-detail' },
   { method: 'GET', path: '/api/jobs', access: 'read', handler: 'job-list' },
+  { method: 'GET', path: '/api/prose/access', access: 'read', handler: 'prose-access-status' },
+  { method: 'POST', path: '/api/prose/access', access: 'change', handler: 'prose-access-start' },
+  { method: 'DELETE', path: '/api/prose/access', access: 'change', handler: 'prose-access-remove' },
+  ...['finish', 'renew'].map(operation => ({ method: 'POST', path: `/api/prose/access/${operation}`, access: 'change', handler: `prose-access-${operation}` })),
   { method: 'POST', path: '/api/prose/:mode', access: 'prose', handler: 'prose' },
   { method: 'POST', path: '/api/changes/:id/apply', access: 'change', handler: 'apply-proposal' },
   { method: 'PUT', path: '/api/config', access: 'change', handler: 'config-write' },
@@ -118,6 +123,7 @@ async function handle(route, request, env, auth) {
   switch (route.handler) {
     case 'one-shots': return oneShotsApi(route, request, env, auth);
     case 'job-access-keys': case 'job-access-status': case 'job-access-start': case 'job-access-remove': case 'job-access-finish': case 'job-access-renew': case 'job-access-rotate': return jobAccess(route, request, env, auth);
+    case 'prose-access-status': case 'prose-access-start': case 'prose-access-remove': case 'prose-access-finish': case 'prose-access-renew': return proseAccess(route, request, env, auth);
     case 'prose': return prose(route, request, env, auth);
     case 'apply-proposal': return applyProposal(route, request, env, auth);
     case 'config-write': return putConfig(request, env, auth);
@@ -137,7 +143,7 @@ async function handle(route, request, env, auth) {
     case 'audit': return rpc(env.ACCOUNTS, auth.account, 'list', { prefix: 'audit:', reverse: true, cursor: url.searchParams.get('cursor') });
     case 'cron-explain': { const body = await readJson(request); return { ...explainCron(body.cron, body.timezone), cost_microdollars: 0 }; }
     case 'openapi': return openapi(API_ROUTES);
-    case 'public-config': return { local: env.ENVIRONMENT === 'local', clerk_publishable_key: env.CLERK_PUBLISHABLE_KEY || null, dba_issuer: dbaIssuer(env), prices: PRICES, costs: { ...Object.fromEntries(['run', 'hook', 'change', 'read', 'dba_link', 'dba_decision'].map(op => [op, Math.ceil(worstCaseCost(op))])), dba_request: Math.ceil(worstCaseCost('read', {}, { dba: true }) - worstCaseCost('read')) } };
+    case 'public-config': return { local: env.ENVIRONMENT === 'local', clerk_publishable_key: env.CLERK_PUBLISHABLE_KEY || null, dba_issuer: dbaIssuer(env), prices: PRICES, costs: { ...Object.fromEntries(['run', 'hook', 'change', 'read', 'dba_link', 'dba_decision', 'prose'].map(op => [op, Math.ceil(worstCaseCost(op))])), dba_request: Math.ceil(worstCaseCost('read', {}, { dba: true }) - worstCaseCost('read')) } };
     case 'health': return { status: 'ok', environment: env.ENVIRONMENT, git_sha: env.GIT_SHA || 'local' };
     case 'quote': {
       const op = url.searchParams.get('op'); assert(['run', 'hook', 'change', 'read', 'prose'].includes(op), 'invalid_operation', 'Unknown operation');

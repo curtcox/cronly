@@ -257,6 +257,28 @@ on HashBin's publish-step credential, so the job needs no `dba:models:invoke`. T
 HashBin after the 30-second HTTP timeout. A failure answers `4xx`/`5xx`, so the run fails and
 retries as configured; a retry during a run is refused with `409 living_running`.
 
+## Prose through the Claude broker (DBA B13)
+
+Prose (`POST /api/prose/to-cron`, `ask`, `change`, and the `prose_to_cron` MCP tool) calls
+devicebasedauth.org's Claude broker, never Anthropic with a cronly key. Each account sets up **prose
+access** once: a cronly-held credential (device `cronly.org prose`) that the owner approves on
+devicebasedauth.org for `dba:models:invoke` on `claude/<prose model>`, with `limits.tools` naming
+the three read-only tools, `max_output_tokens` and a monthly budget.
+
+1. `POST /api/prose/access` `{ "budget_usd_per_month": 1, "payers": ["link", "balance"] }`
+   (Idempotency-Key; 102 µ$) returns `approval_url`. `payers` is optional; without it only the
+   owner's provider link pays.
+2. Approve on devicebasedauth.org, then `POST /api/prose/access/finish` (102 µ$).
+3. Prose then costs a flat 500 µ$ per request. The model is paid by the owner's link (or DBA balance
+   when the grant lists it) and DBA's broker fee by their DBA balance, within the budget.
+   `dba_cost_microdollars` in each answer reports DBA's charge.
+
+`GET /api/prose/access` shows its state and `renew_at`; `POST /api/prose/access/renew` (102 µ$)
+renews it before it ends, and `DELETE /api/prose/access` forgets and revokes it. Without active
+access prose answers `409 prose_access_needed` before any hold; when DBA refuses the credential it
+becomes `needs_reapproval` (`409 prose_access_refused`), and a refused payment answers
+`402 prose_broker_refused` with DBA's code. Neither refusal is charged.
+
 ## Model calls (`ai` actions)
 
 An action `{ "type": "ai", "provider": "anthropic" | "openai" | "google", "model", "prompt",

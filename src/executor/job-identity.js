@@ -11,7 +11,9 @@ const NAMESPACES = { 'hashbin.org': 'hashbin', 'cronly.org': 'cronly', 'subetha.
 // never manage credentials, keys or the account.
 const DBA_JOB_ACTIONS = ['dba:models:invoke'];
 const KEY_KIND = 'dba-job-key/v1';
-const encryptionName = job => `dba:job:${validateName(job)}:identity`;
+/** The account's prose identity (api/prose-access.js) shares the job key code under its own name. */
+export const PROSE_IDENTITY = '@prose';
+const encryptionName = job => job === PROSE_IDENTITY ? 'dba:prose:identity' : `dba:job:${validateName(job)}:identity`;
 
 /** Bound the broker's request to explicit sibling actions and finite per-site monthly budgets. */
 export function normalizeJobAccess(value) {
@@ -64,7 +66,7 @@ export async function jobEnrollmentRequest(env, account, job, record, now = Math
   const identity = await openJobIdentity(env, account, job, record);
   return signJws({ typ: 'dba-enroll+jwt', jwk: identity.publicJwk }, {
     iat: now, ...identity.access, requested_by: 'https://cronly.org', requested_account: identity.requested_account,
-    revocation_observers: ['cronly.org'], device: { name: `cronly.org job ${job}`, kind: 'server', key_protection: 'software' }
+    revocation_observers: ['cronly.org'], device: { name: job === PROSE_IDENTITY ? 'cronly.org prose' : `cronly.org job ${job}`, kind: 'server', key_protection: 'software' }
   }, identity.privateKey);
 }
 
