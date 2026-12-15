@@ -8,3 +8,9 @@
   Access-Control-Allow-Origin: *
 /sdk/v1/*
   Cache-Control: public, max-age=31536000, immutable
+# The docs manifest and search index are read by devicebasedauth.org's and the sibling sites' docs
+# search (dba-docs/1, scripts/docs/build-docs.mjs).
+/docs/manifest*
+  Access-Control-Allow-Origin: *
+/docs/search-index*
+  Access-Control-Allow-Origin: *
