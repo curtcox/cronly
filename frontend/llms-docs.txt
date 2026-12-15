@@ -2,7 +2,7 @@
 
 > Every concept in full, every runnable example with its steps, and an index of every docs entry (id, title, URL) at https://cronly.org/llms-docs-index.txt. Generated from https://cronly.org/docs/manifest.json (dba-docs/1); search the same entries with https://cronly.org/docs/search-index.json or the docs_search MCP tool.
 
-Entry ids are `<site>:<kind>/<slug>`; a link written as an id inside a concept points at that entry in the index (https://cronly.org/llms-docs-index.txt).
+Entry ids are `<site>:<kind>/<slug>`; a link written as an id inside a concept points at that entry in the index (https://cronly.org/llms-docs-index.txt) when the id is this site's, and at the other site's own docs (its llms-docs.txt and index) when it is not.
 
 ## Concepts
 
@@ -146,7 +146,3 @@ bounded to 1 MB.
 
 see also: cronly:concept/action
 used by: cronly:op/delete__api_secrets__name, cronly:op/delete__api_variables__name, cronly:op/get__api_secrets__name, cronly:op/get__api_variables__name, cronly:op/post__api_secrets__name_rotate, cronly:op/put__api_secrets__name, cronly:op/put__api_variables__name
-
-## Runnable examples
-
-Each runs in CI before it is published. To run one with your own account, open its page and press Run on production: the runner prices every billable call first and waits for your confirmation. Preview replays the recorded run for free.
