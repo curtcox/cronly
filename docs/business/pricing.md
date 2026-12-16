@@ -171,9 +171,13 @@ per distinct worker. Opus 5.5: 4 µ$/input token, 20 µ$/output, 0.2 µ$/cache r
 5 µ$/five-minute cache write (hold permits 8). Haiku 5.5 eval rates are centralized
 beside these. Model choice remains Opus pending the owner-run 100-case comparison.
 
-Fixed costs are the shared Workers Paid plan, domain, invite-only account overhead
-and bounded public/free traffic. No Workers for Platforms monthly plan is required.
-Verify actual domain/account bills and analytics schema during L14.
+Fixed costs: cronly's own is its domain, $11.20 a year. The Workers Paid plan, $60 a year, is shared
+and belongs to tally. No Workers for Platforms monthly plan is required. Since 2026-12-15 both are
+recovered by tally's top-up fee (5% of the credit, at most $5.00; PRINCIPLES.md §4.2.2a), and tally
+publishes every bill in `costs.fixed` at
+[`GET /v1/prices`](https://tally.devicebasedauth.org/v1/prices). No price here includes a share of
+them, so none changed. The two prices far above their floors, "change" and prose, are that way for
+other reasons (AGENTS.md, §4.2.2).
 
 ### Delegated job broker (joined J6, private implementation)
 

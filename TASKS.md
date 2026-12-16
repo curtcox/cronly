@@ -208,8 +208,9 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
 - [ ] Let a DBA identity create the account and reach every account route, with reads priced the same for every session ^dba-only-accounts
   §9.2, §4.2.3a. Accounts are created only through Clerk; export, close, API keys and DBA link are ACCOUNT_SESSION only; device reads cost 28 µ$ while Clerk-session reads are free.
   Owner decision 2026-12-09: cronly works with DBA alone, without Clerk.
-- [ ] Quantify fixed costs and recover them through tally's top-up fee (tally task topup-fee) ^fixed-costs needs:decide who:curt
+- [x] Quantify fixed costs and recover them through tally's top-up fee (tally task topup-fee) ^fixed-costs needs:decide who:curt done:2026-12-16
   §4.2.2a. Fixed costs are named but not quantified, and nothing says how they are recovered (docs/business/pricing.md).
+  Owner approved 2026-12-16 (asked in session): no price change. Own fixed cost is the domain, $11.20 a year; tally's top-up fee (5%, at most $5) recovers it and is live. docs/business/pricing.md; deviation removed.
 - [ ] Reserve model and a dated price review log ^reserves
   §4.3.3, §4.3.4, §4.3.5. There is no reserve target, no published books and no record of a price review.
   - [ ] Decide a reserve model, excluding user balances ^reserve-model needs:decide who:curt

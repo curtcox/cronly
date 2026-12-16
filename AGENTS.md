@@ -128,9 +128,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.3.1** No loss budget is stated anywhere, and Cloudflare billing alerts are still an open owner
   step (task L12 in TASKS.md), while production has taken a real deposit. Plan: state a loss budget and
   configure billing notifications. Tasks: `^loss-budget`, `^billing-alerts`.
-- **§4.2.2a** Fixed costs are named but not quantified, and nothing says how they are recovered
-  (docs/business/pricing.md). Plan: quantify them and recover them through tally's top-up fee. Task:
-  `^fixed-costs`.
 - **§4.3.3, §4.3.4, §4.3.5** There is no reserve target, no published books and no record of a
   price review. Plan: add a reserve model (without user balances) and a dated review log. Task: `^reserves`.
 - **§4.1.2** Some operations are unmetered with no documented cost comparison: web-session reads,
