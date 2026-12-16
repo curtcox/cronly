@@ -11,7 +11,7 @@ links:
 
 ## Getting started
 
-1. Sign in with your invitation and add prepaid credit on Account. The minimum is $5; card payment costs are shown on top.
+1. Sign in with your invitation and add prepaid credit on Account. The minimum is $5; card payment costs, and any top-up fee tally charges, are shown on top before you pay.
 2. Save an HTTP [action](cronly:concept/action) with a method, URL, headers and optional body. Or save a bundled JavaScript ES module.
 3. Create a [job](cronly:concept/job) referencing that action. Use a five-field cron and an IANA time zone, or leave cron blank for on-demand and webhook use.
 4. Review the quote before saving or running. Set a daily and monthly budget. Inspect Runs for the outcome and charge.
