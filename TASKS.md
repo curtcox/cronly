@@ -46,6 +46,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Opus is the approved default.
   Final choice per endpoint after the owner runs the 100-case eval on both (L9).
   One constant in `src/utils/llm-policy.js`.
+  Owner 2026-12-16 (asked in session): run the 100-case eval, then use the cheapest model that passes. Waits on the owner's run (^L9)
 - [x] Minimum deposit ^D4
   $5, card payment cost itemized on top (hashbin L20 wording).
   Superseded 2026-12-09: money is added in tally (L3).
@@ -60,9 +61,11 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Owner supplied legal name/address/privacy contact and approved Missouri law/local courts (2026-11-28); snapshot pins interim `docs/operator/operator.json` to `8c83ce4` here.
   Remaining: choose permanent shared repository and adopt in hashbin.
   [Plan](todo/shared_operator_profile.md), [procedure](docs/operator/README.md).
-  - [ ] Choose the permanent shared repository ^D7-repo needs:decide who:curt
-  - [ ] Adopt the shared profile in hashbin ^D7-hashbin after:D7-repo
+  - [x] Choose the permanent shared repository ^D7-repo needs:decide who:curt done:2026-12-16
+    Owner 2026-12-16 (asked in session): a gist, not a repository; each site pins a revision. Work: ^D7-gist
+  - [ ] Adopt the shared profile in hashbin ^D7-hashbin after:D7-gist
     The work is in ../hashbin.org.
+  - [ ] Create the operator gist from owner-confirmed facts, once the LLC exists ^D7-gist needs:legal who:curt #external
 
 ## Launch blockers
 
@@ -114,8 +117,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Deployment preflight checks all namespace coverage; GitHub's stale three-ID variable corrected to six.
   Remaining (owner): Cloudflare WAF/rate-limit rules and billing alerts; paid traffic acceptance is L14.
   [Evidence](docs/ops/evidence/cost-safety-2026-11-28.json). §8.
-  - [ ] State a loss budget ^loss-budget needs:decide who:curt
+  - [ ] State a loss budget ^loss-budget needs:js,docs who:claude
     §4.3.1. No loss budget is stated anywhere, while production has taken a real deposit.
+    Owner 2026-12-16 (asked in session): $300 a year, as for DBA. Left: record it and check the brake fits it
   - [ ] Configure Cloudflare billing notifications ^billing-alerts needs:ops who:curt #external
     §4.3.1. Still an open owner step in L12.
 - [x] Terms of Service and Privacy Policy ^L13
@@ -202,9 +206,10 @@ One task per declared deviation's plan (AGENTS.md, "Deviations"). When a task is
 its deviation from AGENTS.md in the same commit. Plans that finish an existing task are its
 parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invoice-reconcile` (S3).
 
-- [ ] Bring the change and DBA link start prices under the ceiling, or list why not ^sku-ceiling needs:decide who:curt
+- [ ] Bring the change and DBA link start prices under the ceiling, or list why not ^sku-ceiling needs:js
   §4.2.2. "Change" is 100 µ$ against 20 µ$ (about 78%), and DBA link start is 100 µ$ against 35 µ$ (about 62%), with no reason listed (docs/business/pricing.md).
   Plan: lower "change" toward its floor or list it as an abuse deterrent, and price link start on its own.
+  Owner 2026-12-16 (asked in session): lower both under the 50% ceiling, each priced on its own worst case, including the failed-authentication costs "change" absorbs
 - [ ] Let a DBA identity create the account and reach every account route, with reads priced the same for every session ^dba-only-accounts
   §9.2, §4.2.3a. Accounts are created only through Clerk; export, close, API keys and DBA link are ACCOUNT_SESSION only; device reads cost 28 µ$ while Clerk-session reads are free.
   Owner decision 2026-12-09: cronly works with DBA alone, without Clerk.
@@ -213,7 +218,8 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   Owner approved 2026-12-16 (asked in session): no price change. Own fixed cost is the domain, $11.20 a year; tally's top-up fee (5%, at most $5) recovers it and is live. docs/business/pricing.md; deviation removed.
 - [ ] Reserve model and a dated price review log ^reserves
   §4.3.3, §4.3.4, §4.3.5. There is no reserve target, no published books and no record of a price review.
-  - [ ] Decide a reserve model, excluding user balances ^reserve-model needs:decide who:curt
+  - [ ] Decide a reserve model, excluding user balances ^reserve-model needs:js,docs
+    Owner 2026-12-16 (asked in session): DBA's model: 12 months of own fixed costs, prepaid obligations and one year's loss budget; chargebacks stay in tally; never user balances. Left: compute and publish the target
   - [ ] Keep a dated review log ^review-log who:curt after:reserve-model
 - [ ] Meter the unmetered operations, or document why a fixed charge is cheaper ^unmetered-ops
   §4.1.2. Web-session reads, cron explain, quotes, dry runs, and DBA link finish and unlink are unmetered ("Bounded fixed operating cost") with no documented cost comparison.
