@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { it, expect } from 'vitest';
-import { missingProfileFields, renderProfile, validateProfile } from './operator-profile.mjs';
+import { isPlaceholder, missingProfileFields, renderProfile, validateProfile } from './operator-profile.mjs';
 
 const snapshot = JSON.parse(await readFile(new URL('../docs/operator/profile.json', import.meta.url), 'utf8'));
 const terms = await readFile(new URL('../frontend/terms.html', import.meta.url), 'utf8');
 const privacy = await readFile(new URL('../frontend/privacy.html', import.meta.url), 'utf8');
+const template = JSON.parse(await readFile(new URL('../docs/operator/gist-template/operator.json', import.meta.url), 'utf8'));
 
 function completed() {
   const value = structuredClone(snapshot);
@@ -66,4 +67,18 @@ it('fails closed on unknown schemas, unpinned sources, private fields and lost m
   }
   expect(() => renderProfile(terms.replace('data-operator-field="operator.legal_name"', 'data-operator-field="wrong"'), snapshot, 'terms.html')).toThrow(/Unexpected/);
   expect(() => renderProfile(terms.replace(/<span data-operator-field="operator.legal_name">.*?<\/span>/, ''), snapshot, 'terms.html')).toThrow(/Missing/);
+});
+
+it('accepts the gist template but counts every leftover placeholder as missing at launch', () => {
+  const value = completed(); value.profile = structuredClone(template);
+  expect(() => validateProfile(value)).not.toThrow();
+  expect(missingProfileFields(value)).toEqual(['operator.legal_name', 'operator.postal_address', 'operator.governing_jurisdiction', 'operator.dispute_venue', 'app.support_email', 'app.privacy_email']);
+  for (const [domain, contacts] of Object.entries(template.apps)) for (const [key, email] of Object.entries(contacts)) expect(isPlaceholder(email), `${domain} ${key}`).toBe(true);
+  for (const [key, fact] of Object.entries(template.operator)) expect(isPlaceholder(fact), key).toBe(true);
+  // One placeholder left among real facts still blocks launch.
+  const partial = completed(); partial.profile.apps['cronly.org'].privacy_email = template.apps['cronly.org'].privacy_email;
+  expect(missingProfileFields(partial)).toEqual(['app.privacy_email']);
+  // Real facts that merely contain brackets are not placeholders.
+  expect(isPlaceholder('Example LLC [Missouri]')).toBe(false);
+  expect(isPlaceholder('support@cronly.org')).toBe(false);
 });

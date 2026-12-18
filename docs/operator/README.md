@@ -12,6 +12,9 @@ businesses, suggested jurisdictions or guessed mailboxes.
 commit. Selection of a permanent shared repository and adoption in hashbin remain
 separate D7 work.
 
+[`gist-template/`](gist-template/) holds the two files to start the shared gist from
+(task D7-gist): `operator.json` with placeholder values, and a `README.md` for the gist.
+
 `profile.schema_version` is 1. `profile.operator` contains the common legal name,
 postal address, governing jurisdiction and dispute venue with no per-app overrides.
 `profile.apps` contains separate support/privacy email addresses for each app.
@@ -34,7 +37,8 @@ checks drift offline; the same drift check runs in the test suite. Commit the sn
 and generated pages together.
 
 `node scripts/operator-profile.mjs --require-complete` also requires pinned provenance
-and all six cronly facts. Unknown hashbin email contacts do not block cronly. The
+and all six cronly facts. A leftover template placeholder (bracketed text, or an email at
+an `.invalid` domain) counts as missing. Unknown hashbin email contacts do not block cronly. The
 production deployment runs this check when `CRONLY_LAUNCH_APPROVED=true`; local work
 and prelaunch acceptance deployments can retain placeholders. Passing this check
 does not establish legal approval: the owner still approves service-specific policy

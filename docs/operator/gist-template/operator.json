@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "operator": {
+    "legal_name": "[LEGAL ENTITY NAME, exactly as registered]",
+    "postal_address": "[PUBLIC POSTAL ADDRESS, one line]",
+    "governing_jurisdiction": "[GOVERNING LAW, e.g. State of ..., United States]",
+    "dispute_venue": "[VENUE, the courts where disputes are heard]"
+  },
+  "apps": {
+    "hashbin.org": {
+      "support_email": "change-me-hashbin-support@example.invalid",
+      "privacy_email": "change-me-hashbin-privacy@example.invalid"
+    },
+    "cronly.org": {
+      "support_email": "change-me-cronly-support@example.invalid",
+      "privacy_email": "change-me-cronly-privacy@example.invalid"
+    }
+  }
+}

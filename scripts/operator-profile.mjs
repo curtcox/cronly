@@ -61,10 +61,14 @@ export function renderProfile(html, snapshot, page) {
   for (const field of pages[page]) assert(seen.has(field), `Missing ${field} marker on ${page}`);
   return rendered;
 }
-/** List missing cronly facts without treating another app's contacts as required. */
+/** True for the gist template's placeholders: bracketed text, or an email at a reserved `.invalid` domain. */
+export function isPlaceholder(value) {
+  return typeof value === 'string' && (/^\[.*\]$/s.test(value.trim()) || /\.invalid$/i.test(value.trim()));
+}
+/** List missing cronly facts without treating another app's contacts as required. A leftover placeholder counts as missing, so it can never pass the launch check. */
 export function missingProfileFields(snapshot) {
   const values = validateProfile(snapshot);
-  return [...(!snapshot.source.repository ? ['source.repository', 'source.revision'] : []), ...Object.keys(values).filter(field => values[field] === null)];
+  return [...(!snapshot.source.repository ? ['source.repository', 'source.revision'] : []), ...Object.keys(values).filter(field => values[field] === null || isPlaceholder(values[field]))];
 }
 
 async function main() {
