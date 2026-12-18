@@ -36,6 +36,7 @@ function describeDomainProof(operation, path, method) {
     ? 'Serves the active proof without credentials, only on the exact configured origin. Proofs expire automatically.'
     : 'Requires the operator publishing key in X-DBA-Domain-Proof-Key, only on the exact configured origin. Proofs expire automatically. Remove a proof using its current ETag.';
   operation.security = publicRead ? [] : [{ DomainProofPublisher: [] }];
+  if (!publicRead) operation['x-access'] = 'operator publishing key';
   operation.responses = {
     404: { description: 'Proof missing, expired, or origin unavailable.' },
     ...(!publicRead ? { 401: { description: 'Publishing key missing or invalid.' } } : {})
