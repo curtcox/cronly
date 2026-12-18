@@ -32,6 +32,7 @@ jobs:
       DBA_API_KEY: ${{ secrets.DBA_API_KEY }}
       DBA_RTT_SECRET: ${{ secrets.DBA_RTT_SECRET }}
       SITE_EVENT_KEYS: ${{ secrets.SITE_EVENT_KEYS }}
+      DBA_DOMAIN_PROOF_KEY: ${{ secrets.DBA_DOMAIN_PROOF_KEY }}
       DBA_EVENTS_KEY: ${{ secrets.DBA_EVENTS_KEY }}
     steps:
       - uses: actions/checkout@v4

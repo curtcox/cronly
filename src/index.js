@@ -1,3 +1,5 @@
+import { domainProof } from './api/domain-proof.js';
+export { DomainProofDO } from './api/domain-proof.js';
 import { jobAccess } from './api/job-access.js';
 import { moneyHeaders, quoteAliases } from './utils/money-response.js';
 import { devFund, topupUrl } from './durable-objects/tally.js';
@@ -48,6 +50,11 @@ export { ReplayCacheDO as DbaReplayCacheDO } from './vendor/devicebasedauth/repl
 export const API_ROUTES = [
   { method: 'GET', path: '/openapi.json', access: PUBLIC, handler: 'openapi' },
   { method: 'GET', path: '/api/public/config', access: PUBLIC, handler: 'public-config' },
+  // The publishing handler checks its dedicated operator credential.
+  { method: 'GET', path: '/api/dba/domain-proof', access: PUBLIC, handler: 'domain-proof' },
+  { method: 'PUT', path: '/api/dba/domain-proof', access: PUBLIC, handler: 'domain-proof' },
+  { method: 'DELETE', path: '/api/dba/domain-proof', access: PUBLIC, handler: 'domain-proof' },
+  { method: 'GET', path: '/.well-known/devicebasedauth.json', access: PUBLIC, handler: 'domain-proof' },
   { method: 'GET', path: '/.well-known/dba-site.json', access: PUBLIC, handler: 'site-discovery' },
   // Public halves of cronly's own site-event keys (DBA B11 J7); empty until SITE_EVENT_KEYS is set.
   { method: 'GET', path: '/.well-known/jwks.json', access: PUBLIC, handler: 'site-event-jwks' },
@@ -195,7 +202,7 @@ const worker = {
   async respond(request, env, path) {
     let cost = 0; let auth = null;
     try {
-      if (env.PUBLIC_LIMITER && (path.startsWith('/api/') || path.startsWith('/webhooks/') || path.startsWith('/hook/') || path === '/mcp')) { const limit = await env.PUBLIC_LIMITER.limit({ key: request.headers.get('CF-Connecting-IP') || 'local' }); assert(limit.success, 'rate_limited', 'Request rate exceeded', 429); }
+      if (env.PUBLIC_LIMITER && (path.startsWith('/api/') || path.startsWith('/webhooks/') || path.startsWith('/hook/') || path === '/.well-known/devicebasedauth.json' || path === '/mcp')) { const limit = await env.PUBLIC_LIMITER.limit({ key: request.headers.get('CF-Connecting-IP') || 'local' }); assert(limit.success, 'rate_limited', 'Request rate exceeded', 429); }
       const idempotency = request.headers.get('Idempotency-Key'); assert(!idempotency || idempotency.length <= 128, 'invalid_idempotency_key', 'Idempotency-Key must be at most 128 characters');
       const preflight = dbaPreflight(request, path); if (preflight) return preflight;
       if (path.startsWith('/hook/') && request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Idempotency-Key', 'Access-Control-Max-Age': '86400' } });
@@ -212,6 +219,7 @@ const worker = {
       assert(route, 'not_found', 'Not found', 404);
       // Sensitive routes stay with the person, never an agent browser (DBA B17 VX13).
       refuseSensitiveToAgents(route, request);
+      if (route.handler === 'domain-proof') return await domainProof(request, env, env.APP_ORIGIN);
       if (route.handler === 'oauth-resource') return protectedResourceMetadata(env);
       if (route.handler === 'site-event-jwks') return siteEventJwksResponse(env);
       if (route.handler === 'dba-events') { await dbaEvent(request, env); return new Response(null, { status: 204 }); }

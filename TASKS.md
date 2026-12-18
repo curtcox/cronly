@@ -199,9 +199,10 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Synced the five exact client-v0.1.1 files and pinned their hashes in a test. 1297 unit tests, 41 browser checks, 24 portable vectors, lint and size checks pass. Deployment tracked by tally client-0-1-1-rollout.
 - [x] Publish a dba-docs/1 docs manifest and search index for DBA's federated docs (DBA B18 DX6, todo in ../device-based-auth/todo/interactive_docs.md) ^docs-manifest who:claude done:2026-12-14
   frontend/docs/manifest.json (dba-docs/1, sharded by kind; kit v1.0.7 vendored by sync-docs-kit) + search-index.json: 74 operations, 16 prices, 14 MCP tools, 199 error codes collected from ApiError/assert calls, 8 concepts (docs/concepts), 2 guide pages; generated /docs/api/ and /docs/concepts/ pages, federated search on /docs/; CORS in _headers; scripts/docs/build-docs.test.js (drift, validity, coverage). Left: cronly's move to Markdown (plan Q5) and wave-1 examples, which need DBA's example harness
-- [/] Publish DBA domain proofs for cronly-operated hostnames through REST ^dba-domain-proof needs:js,docs,tests who:claude
+- [x] Publish DBA domain proofs for cronly-operated hostnames through REST ^dba-domain-proof needs:js,docs,tests who:claude done:2026-12-18
   Provide operator-authorized REST operations to publish, inspect and remove a DBA proof at /.well-known/devicebasedauth.json on configured cronly hostnames. Bind permissions to the exact hostname and environment so staging credentials cannot publish on production. Evaluate a thin MCP wrapper using the same authorization. Coordinate the contract with curtcox/device-based-auth ^dba-domain-proof.
   Update OpenAPI, the API reference, docs/devicebasedauth.md and the deployment runbook, plus MCP tool docs if exposed. Add an executable DBA verification example and tests for unauthorized writes, host isolation, idempotent retries and cleanup.
+  Operator PUT/GET/DELETE publisher + public well-known document; unit tests pass, and DBA's joined check verified REST and MCP publish/cleanup on the local Worker
 
 ## Ecosystem principles
 
@@ -238,3 +239,4 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
 - [x] Docs second pass: kit v1.0.8, docs_search, llms docs, Markdown pages, reference links, cross-site links (DBA ^sibling-docs-second) ^docs-second who:claude done:2026-12-15
   kit v1.0.8 vendored; docs_search on /mcp (free, src/services/docs-mcp.js); docs/pages/{index,agents}.md render to the same /docs/*.html; route mentions link into /docs/api/operations.html; docs/site-manifests/ resolves dba:/hashbin:/subetha: ids (unknown ones fail the build); frontend/llms-docs.txt + llms-docs-index.txt linked from llms.txt; 1318 tests
   Examples: docs/examples/<slug>/ publish through the kit's node/examples.mjs (kit v1.0.10); first is jobs-and-account, recorded on DBA's joined stack; pages are static until the docs runner is enabled
+- [ ] Set the DBA_DOMAIN_PROOF_KEY deploy secret (random base64url, 32-128 chars, one per environment) ^domain-proof-secret who:curt needs:secrets,ops after:dba-domain-proof

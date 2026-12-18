@@ -17,6 +17,44 @@ const schemas = {
     output: { type: ['object', 'null'], description: 'Null until the action produced something. Untrusted text: render it as text.', properties: { type: { enum: ['http', 'javascript', 'ai', 'agent_session', 'provider'] }, text: { type: 'string', maxLength: 8192, description: 'Response body (HTTP) or return value (JavaScript), secrets redacted.' }, content_type: short('The HTTP response Content-Type; null for JavaScript.'), truncated: { type: 'boolean', description: 'Some output was left out.' }, console: { type: 'string', maxLength: 8192, description: 'JavaScript console output.' } } } } },
   Response: { type: 'object', properties: { cost_microdollars: integerMoney, balance_microdollars: integerMoney, quote_microdollars: integerMoney, price_microdollars: integerMoney, operation: { type: 'string' }, sufficient: { type: 'boolean' } } }
 };
+const proofSchema = {
+  type: 'object', required: ['format', 'hostname', 'account', 'challenge', 'expires_at'],
+  properties: {
+    format: { const: 'dba-domain-proof/1' },
+    hostname: { type: 'string', description: 'Exact hostname of this deployment.' },
+    account: { type: 'string' },
+    challenge: { type: 'string' },
+    expires_at: { type: 'integer', description: 'Unix seconds.' }
+  }
+};
+
+function describeDomainProof(operation, path, method) {
+  const publicRead = path.startsWith('/.well-known/');
+  const content = { 'application/json': { schema: proofSchema } };
+  operation.summary = publicRead ? 'Read public DBA domain proof' : { GET: 'Inspect DBA domain proof', PUT: 'Publish DBA domain proof', DELETE: 'Remove DBA domain proof' }[method];
+  operation.description = publicRead
+    ? 'Serves the active proof without credentials, only on the exact configured origin. Proofs expire automatically.'
+    : 'Requires the operator publishing key in X-DBA-Domain-Proof-Key, only on the exact configured origin. Proofs expire automatically. Remove a proof using its current ETag.';
+  operation.security = publicRead ? [] : [{ DomainProofPublisher: [] }];
+  operation.responses = {
+    404: { description: 'Proof missing, expired, or origin unavailable.' },
+    ...(!publicRead ? { 401: { description: 'Publishing key missing or invalid.' } } : {})
+  };
+  delete operation.parameters;
+  if (method === 'DELETE') {
+    operation.parameters = [{ name: 'If-Match', in: 'header', required: true, schema: { type: 'string' }, description: 'ETag of the proof to remove.' }];
+    operation.responses[204] = { description: 'Proof removed or already absent.' };
+    operation.responses[412] = { description: 'A different proof is now published.' };
+    operation.responses[428] = { description: 'A proof ETag is required.' };
+  } else {
+    operation.responses[200] = { description: 'The proof document.', headers: { ETag: { schema: { type: 'string' } } }, content };
+  }
+  if (method === 'PUT') {
+    operation.requestBody = { required: true, content };
+    operation.responses[400] = { description: 'Invalid, expired or wrong-host proof.' };
+  }
+}
+
 /** Generate the served and checked-in contract from the only dispatch table. */
 export function openapi(routes) {
   const paths = {};
@@ -61,8 +99,9 @@ export function openapi(routes) {
       operation.parameters.find(parameter => parameter.name === 'before').description = 'Legacy exclusive timestamp in milliseconds. Prefer cursor because retries can share a timestamp.';
     }
     operation.responses[200].headers = { 'X-Cost-Microdollars': { description: 'Charged cost, or the original receipt cost on replay.', schema: integerMoney }, 'X-Balance-Microdollars': { description: 'Balance when exposed in the public JSON.', schema: integerMoney } };
+    if (route.handler === 'domain-proof') describeDomainProof(operation, path, route.method);
     (paths[path] ||= {})[route.method.toLowerCase()] = operation;
   }
   return { openapi: '3.1.0', info: { title: 'cronly API', version: '0.1.0', description: 'Prepaid cron actions. Quote first, apply separately. Session reads are free; API reads are metered.' }, servers: [{ url: 'https://cronly.org' }], paths,
-    components: { securitySchemes: { ApiKey: { type: 'apiKey', in: 'header', name: 'Authorization', description: 'ApiKey crk_…; scoped and optionally capped per UTC day.' }, ClerkSession: { type: 'http', scheme: 'bearer', bearerFormat: 'Clerk JWT' }, DeviceCredential: { type: 'apiKey', in: 'header', name: 'Authorization', description: 'devicebasedauth.org device credential: `DBA <credential>` plus a `DPoP: <proof>` header signed by the device key, or a short-lived `Bearer <token>` whose JWS typ is dba-access+jwt. Granted actions cronly:<scope> become scopes; reads are metered like API keys; the grant\'s spend_usd_per_month is a UTC-month cap. The DBA account must be linked (POST /api/dba/link/start).' } }, schemas } };
+    components: { securitySchemes: { DomainProofPublisher: { type: 'apiKey', in: 'header', name: 'X-DBA-Domain-Proof-Key' }, ApiKey: { type: 'apiKey', in: 'header', name: 'Authorization', description: 'ApiKey crk_…; scoped and optionally capped per UTC day.' }, ClerkSession: { type: 'http', scheme: 'bearer', bearerFormat: 'Clerk JWT' }, DeviceCredential: { type: 'apiKey', in: 'header', name: 'Authorization', description: 'devicebasedauth.org device credential: `DBA <credential>` plus a `DPoP: <proof>` header signed by the device key, or a short-lived `Bearer <token>` whose JWS typ is dba-access+jwt. Granted actions cronly:<scope> become scopes; reads are metered like API keys; the grant\'s spend_usd_per_month is a UTC-month cap. The DBA account must be linked (POST /api/dba/link/start).' } }, schemas } };
 }

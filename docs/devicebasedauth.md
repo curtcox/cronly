@@ -349,3 +349,31 @@ it cannot finish succeed with `skipped`: `not_finished` (still running), `not_a_
 `not_started_here` (not started through devicebasedauth.org by this account) and `other_agent`
 (another agent's session; give each agent its own result job). A job runs at most once a minute,
 so sessions ending closer together are delivered again by Subetha's retries.
+
+## Automated DBA domain ownership proof
+
+Publication is available only on the deployment’s `APP_ORIGIN`. Configure a separate origin and publishing key for staging.
+
+Set the optional Worker secret `DBA_DOMAIN_PROOF_KEY` to a unique random base64url value of 32–128
+characters for this deployment. Use a different secret in each environment. The publishing API
+requires it in `X-DBA-Domain-Proof-Key`. Account keys, browser sessions and MCP tokens do not
+authorize this operator API.
+
+1. Get the challenge document from DBA's
+   [domain proof API](https://github.com/curtcox/device-based-auth/blob/main/spec/domain-proof.md).
+2. `PUT /api/dba/domain-proof` with the returned `document` as the JSON body. Save the
+   returned `ETag`. `GET /api/dba/domain-proof` checks the active document using the same secret.
+3. DBA fetches `GET /.well-known/devicebasedauth.json` from the exact configured origin without
+   credentials. The operator can request DBA verification before registering the audience.
+4. After registration, `DELETE /api/dba/domain-proof` with `If-Match` set to the saved
+   ETag. A stale ETag returns `412 proof_changed` so one run cannot delete another run's proof.
+   A repeated cleanup of an absent proof returns 204. Proofs stop being served at expiry.
+
+From the DBA checkout, set `DBA_API_KEY` and `DBA_DOMAIN_PROOF_KEY` in the environment and run
+the [publish, verify and remove example](https://github.com/curtcox/device-based-auth/blob/main/docs/samples/domain-proof.mjs).
+This verifies publication without registering an audience. Add `--mcp` to use DBA's MCP tools
+for challenge issuance and verification.
+
+```sh
+node docs/samples/domain-proof.mjs https://cronly.org/api/dba/domain-proof
+```

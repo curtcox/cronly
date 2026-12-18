@@ -100,3 +100,11 @@ new_sqlite_classes = ["DbaRevocationsDO", "DbaReplayCacheDO"]
 name = "PUBLIC_LIMITER"
 namespace_id = "1001"
 simple = { limit = 240, period = 60 }
+
+[[durable_objects.bindings]]
+name = "DOMAIN_PROOFS"
+class_name = "DomainProofDO"
+
+[[migrations]]
+tag = "v5"
+new_sqlite_classes = ["DomainProofDO"]
