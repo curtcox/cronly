@@ -1,4 +1,5 @@
 import { domainProof } from './api/domain-proof.js';
+import { audienceSetup } from './api/audience-setup.js';
 export { DomainProofDO } from './api/domain-proof.js';
 import { jobAccess } from './api/job-access.js';
 import { moneyHeaders, quoteAliases } from './utils/money-response.js';
@@ -55,6 +56,7 @@ export const API_ROUTES = [
   { method: 'PUT', path: '/api/dba/domain-proof', access: PUBLIC, handler: 'domain-proof' },
   { method: 'DELETE', path: '/api/dba/domain-proof', access: PUBLIC, handler: 'domain-proof' },
   { method: 'GET', path: '/.well-known/devicebasedauth.json', access: PUBLIC, handler: 'domain-proof' },
+  { method: 'GET', path: '/.well-known/dba-audience.json', access: PUBLIC, handler: 'audience-setup' },
   { method: 'GET', path: '/.well-known/dba-site.json', access: PUBLIC, handler: 'site-discovery' },
   // Public halves of cronly's own site-event keys (DBA B11 J7); empty until SITE_EVENT_KEYS is set.
   { method: 'GET', path: '/.well-known/jwks.json', access: PUBLIC, handler: 'site-event-jwks' },
@@ -220,6 +222,7 @@ const worker = {
       // Sensitive routes stay with the person, never an agent browser (DBA B17 VX13).
       refuseSensitiveToAgents(route, request);
       if (route.handler === 'domain-proof') return await domainProof(request, env, env.APP_ORIGIN);
+      if (route.handler === 'audience-setup') return audienceSetup(request, env, env.APP_ORIGIN);
       if (route.handler === 'oauth-resource') return protectedResourceMetadata(env);
       if (route.handler === 'site-event-jwks') return siteEventJwksResponse(env);
       if (route.handler === 'dba-events') { await dbaEvent(request, env); return new Response(null, { status: 204 }); }

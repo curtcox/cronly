@@ -350,6 +350,14 @@ it cannot finish succeed with `skipped`: `not_finished` (still running), `not_a_
 (another agent's session; give each agent its own result job). A job runs at most once a minute,
 so sessions ending closer together are delivered again by Subetha's retries.
 
+## Registering the audience
+
+`GET /.well-known/dba-audience.json` publishes cronly's action catalog, redirect URI and revocation
+webhook as [DBA's setup file](https://github.com/curtcox/device-based-auth/blob/main/spec/audience-setup.md),
+with the account ids in the `DBA_AUDIENCE_ACCOUNTS` variable (comma-separated) as those that may
+register it. The owner enters `cronly.org` at <https://devicebasedauth.org/app.html#audiences>, chooses
+Register, and applies the differences shown. Do it again when `src/api/audience-setup.js` changes.
+
 ## Automated DBA domain ownership proof
 
 Publication is available only on the deployment’s `APP_ORIGIN`. Configure a separate origin and publishing key for staging.

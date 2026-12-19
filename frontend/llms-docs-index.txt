@@ -36,6 +36,7 @@
 - cronly:op/delete__api_prose_access: DELETE /api/prose/access https://cronly.org/docs/api/operations.html#delete__api_prose_access
 - cronly:op/delete__api_secrets__name: DELETE /api/secrets/{name} https://cronly.org/docs/api/operations.html#delete__api_secrets__name
 - cronly:op/delete__api_variables__name: DELETE /api/variables/{name} https://cronly.org/docs/api/operations.html#delete__api_variables__name
+- cronly:op/get___well_known_dba_audience_json: GET /.well-known/dba-audience.json https://cronly.org/docs/api/operations.html#get___well_known_dba_audience_json
 - cronly:op/get___well_known_dba_site_json: GET /.well-known/dba-site.json https://cronly.org/docs/api/operations.html#get___well_known_dba_site_json
 - cronly:op/get___well_known_devicebasedauth_json: GET /.well-known/devicebasedauth.json https://cronly.org/docs/api/operations.html#get___well_known_devicebasedauth_json
 - cronly:op/get___well_known_jwks_json: GET /.well-known/jwks.json https://cronly.org/docs/api/operations.html#get___well_known_jwks_json
@@ -99,7 +100,7 @@
 - cronly:op/put__api_actions__name: PUT /api/actions/{name} https://cronly.org/docs/api/operations.html#put__api_actions__name
 - cronly:op/put__api_config: PUT /api/config https://cronly.org/docs/api/operations.html#put__api_config
 - cronly:op/put__api_dba_domain_proof: PUT /api/dba/domain-proof https://cronly.org/docs/api/operations.html#put__api_dba_domain_proof
-- cronly:op/put__api_jobs__name: PUT /api/jobs/{name} https://cronly.org/docs/api/operations.html#put__api_jobs__name
+- cronly:op/put__api_jobs__name: PUT /api/jobs/{name} https://cronly.org/docs/api/operations-2.html#put__api_jobs__name
 - cronly:op/put__api_secrets__name: PUT /api/secrets/{name} https://cronly.org/docs/api/operations-2.html#put__api_secrets__name
 - cronly:op/put__api_variables__name: PUT /api/variables/{name} https://cronly.org/docs/api/operations-2.html#put__api_variables__name
 

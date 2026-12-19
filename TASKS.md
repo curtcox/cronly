@@ -240,4 +240,5 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   kit v1.0.8 vendored; docs_search on /mcp (free, src/services/docs-mcp.js); docs/pages/{index,agents}.md render to the same /docs/*.html; route mentions link into /docs/api/operations.html; docs/site-manifests/ resolves dba:/hashbin:/subetha: ids (unknown ones fail the build); frontend/llms-docs.txt + llms-docs-index.txt linked from llms.txt; 1318 tests
   Examples: docs/examples/<slug>/ publish through the kit's node/examples.mjs (kit v1.0.10); first is jobs-and-account, recorded on DBA's joined stack; pages are static until the docs runner is enabled
 - [ ] Set the DBA_DOMAIN_PROOF_KEY deploy secret (random base64url, 32-128 chars, one per environment) ^domain-proof-secret who:curt needs:secrets,ops after:dba-domain-proof
-- [/] Publish the DBA audience setup file for one-click registration ^audience-setup needs:js,docs,tests who:claude
+- [x] Publish the DBA audience setup file for one-click registration ^audience-setup needs:js,docs,tests who:claude done:2026-12-18
+  GET /.well-known/dba-audience.json (src/api/audience-setup.js); DBA_AUDIENCE_ACCOUNTS names the owner; docs/devicebasedauth.md; unit suite passes

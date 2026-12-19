@@ -17,6 +17,8 @@ ENVIRONMENT = "production"
 APP_ORIGIN = "https://cronly.org"
 # devicebasedauth.org issuer for device credentials and account linking (S5).
 DBA_ISSUER = "https://devicebasedauth.org"
+# devicebasedauth.org accounts (public ids) that may register cronly.org there; see docs/devicebasedauth.md.
+DBA_AUDIENCE_ACCOUNTS = "user_3MRjEZyVKhhlPmrK8NyIAgcc9ER"
 # tally, the shared ledger that holds users' money and cronly allowances (../tally). cronly calls it
 # over HTTPS until tally's Worker is deployed; then add a [[services]] TALLY binding (task L3).
 TALLY_ORIGIN = "https://tally.devicebasedauth.org"
