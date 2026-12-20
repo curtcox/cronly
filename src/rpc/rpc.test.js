@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { rpc } from './rpc.js';
-import { ApiError, errorResponse } from './errors.js';
+import { ApiError, errorResponse } from '../utils/errors.js';
 
 it('preserves safe error details through multiple internal object boundaries', async () => {
   const origin = new ApiError(402, 'insufficient_balance', 'Insufficient balance', { needed_microdollars: 35, cost_microdollars: 0 });

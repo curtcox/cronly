@@ -3,8 +3,8 @@ import worker from '../index.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { rpc } from '../utils/rpc.js';
-import { base64url } from '../auth/crypto.js';
+import { rpc } from '../rpc/rpc.js';
+import { base64url } from '../utils/crypto.js';
 
 afterEach(() => vi.useRealTimers());
 

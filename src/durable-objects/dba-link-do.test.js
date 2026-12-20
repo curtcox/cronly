@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest';
 import { DbaLinkDO } from './dba-link-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 
 it('claims a DBA account once, replaces only the named stale holder and ignores late releases', async () => {
   const links = namespace(DbaLinkDO, {}); const call = (op, args) => rpc(links, 'dba_x', op, args);

@@ -6,7 +6,7 @@ import { DbaLinkDO } from '../durable-objects/dba-link-do.js';
 import { LOCAL_ACCOUNT } from '../durable-objects/tally.js';
 import { namespace } from '../../test-utils/storage.js';
 import { fakeDbaIssuer } from '../../test-utils/dba-issuer.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { price } from '../utils/pricing.js';
 
 let env, issuer, storage;

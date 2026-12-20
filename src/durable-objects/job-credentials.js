@@ -1,21 +1,21 @@
 // Private broker records share AccountDO's transaction with their billing receipts.
 // External issuer HTTP belongs to the API/queue coordinator, never this storage turn.
 import { assert } from '../utils/errors.js';
-import { dbaIssuer } from '../auth/dba.js';
+import { dbaIssuer } from '../services/dba-issuer.js';
 import { retainJobCredential } from './job-retention.js';
 import { syncJobSchedule } from './job-schedule.js';
 import { jobRenewalOp } from './job-renewal.js';
 import { jobRunProof } from './job-proofs.js';
 import { jobRetirementOp } from './job-retirement.js';
-import { digest } from '../auth/crypto.js';
+import { digest } from '../utils/crypto.js';
 import { keyBudget } from './definitions.js';
 import { validateName } from '../services/definitions.js';
 import { funds } from './ledger.js';
 import { metered } from './metered.js';
 import { meterQuote } from '../utils/pricing.js';
-import { newJobIdentity, normalizeJobAccess, openJobIdentity, jobEnrollmentRequest, rotateJobIdentity } from '../executor/job-identity.js';
-import { encryptSecret, decryptSecret } from '../executor/secrets.js';
-import { secretKeyring } from '../executor/secret-keys.js';
+import { newJobIdentity, normalizeJobAccess, openJobIdentity, jobEnrollmentRequest, rotateJobIdentity } from '../services/job-identity.js';
+import { encryptSecret, decryptSecret } from '../services/secrets.js';
+import { secretKeyring } from '../services/secret-keys.js';
 import { jobKeyPlan } from './job-key-plan.js';
 
 export const JOB_BROKER_MAX_BYTES = 20 * 1024;

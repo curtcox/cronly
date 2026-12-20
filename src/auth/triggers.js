@@ -1,5 +1,5 @@
 import { subethaTriggerSecret, subethaHook } from './subetha-hooks.js';
-import { signToken, verifyToken, digest } from './crypto.js';
+import { signToken, verifyToken, digest } from '../utils/crypto.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { assert, readJson, readText } from '../utils/errors.js';
 import { githubTriggerSecret, githubSignatureValid, githubSummary, GITHUB_HOOK_BYTES } from './github-hooks.js';

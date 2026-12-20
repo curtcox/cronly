@@ -1,4 +1,4 @@
-import { base64url } from './crypto.js';
+import { base64url } from '../utils/crypto.js';
 import { assert, readText } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
 const encoder = new TextEncoder();

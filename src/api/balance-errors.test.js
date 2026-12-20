@@ -3,9 +3,9 @@ import worker from '../index.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { price } from '../utils/pricing.js';
-import { signToken } from '../auth/crypto.js';
+import { signToken } from '../utils/crypto.js';
 
 for (const hook of [false, true]) {
   it(`reports the missing balance across AccountDO and JobDO for ${hook ? 'webhook' : 'manual'} runs`, async () => {

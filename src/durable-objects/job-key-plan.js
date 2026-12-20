@@ -1,4 +1,4 @@
-import { base64url, unbase64url } from '../auth/crypto.js';
+import { base64url, unbase64url } from '../utils/crypto.js';
 import { assert } from '../utils/errors.js';
 
 /** Page retained private identities, including deleted jobs, returning only rotation metadata. */

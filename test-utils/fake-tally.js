@@ -4,7 +4,7 @@
  * cronly allowance. The real ledger is tested in ../tally; this only has to behave the same at
  * the boundary.
  */
-import { rearmLowBalance } from '../src/services/site-event-producer.js';
+import { rearmLowBalance } from '../src/durable-objects/site-event-outbox.js';
 import { LOCAL_ACCOUNT } from '../src/durable-objects/tally.js';
 
 const DAY = 86400000;

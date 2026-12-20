@@ -1,13 +1,13 @@
 import { it, expect, vi } from 'vitest';
-import { executeJavaScript, SANDBOX_WRAPPER } from './javascript.js';
+import { executeJavaScript } from './javascript.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { price, PRICES } from '../utils/pricing.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createContext, runInContext } from 'node:vm';
-import { createRedactor } from './redaction.js';
-import { javascriptVersion } from './javascript.js';
+import { createRedactor } from '../services/redaction.js';
+import { javascriptVersion, SANDBOX_WRAPPER } from '../services/javascript-package.js';
 
 // Execute the real wrapper in a separate global so locking console cannot affect
 // Vitest. Only module loading is substituted; sink/serialization code is unchanged.

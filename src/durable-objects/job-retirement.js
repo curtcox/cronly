@@ -1,7 +1,7 @@
 // Retirement is prepaid by setup. It never bills a deleted job or needs an active account link.
 import { assert } from '../utils/errors.js';
-import { openJobIdentity } from '../executor/job-identity.js';
-import { decryptSecret, encryptSecret } from '../executor/secrets.js';
+import { openJobIdentity } from '../services/job-identity.js';
+import { decryptSecret, encryptSecret } from '../services/secrets.js';
 import { createProof } from '../vendor/devicebasedauth/credential.js';
 
 export const JOB_RETIREMENT_ATTEMPTS = 5;

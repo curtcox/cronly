@@ -5,7 +5,7 @@ import { DbaLinkDO } from '../durable-objects/dba-link-do.js';
 import { DbaRevocationsDO } from '../durable-objects/dba-revocations-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { fakeDbaIssuer } from '../../test-utils/dba-issuer.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { verifyProof } from '../vendor/devicebasedauth/credential.js';
 import { decodeJws } from '../vendor/devicebasedauth/jose.js';
 import { price } from '../utils/pricing.js';

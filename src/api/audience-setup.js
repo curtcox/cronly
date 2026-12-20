@@ -1,4 +1,4 @@
-import { DBA_AUDIENCE } from '../auth/dba.js';
+import { DBA_AUDIENCE } from '../services/dba-issuer.js';
 
 /**
  * The actions a devicebasedauth.org credential can be granted here, as DBA's approval pages show them.

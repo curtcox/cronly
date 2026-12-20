@@ -1,6 +1,6 @@
 import { doRpc } from '../rpc/rpc-client.js';
 import { ApiError, assert } from '../utils/errors.js';
-import { decryptSecret, encryptSecret } from './secrets.js';
+import { decryptSecret, encryptSecret } from '../services/secrets.js';
 
 /** Re-encrypt a held ciphertext without sending plaintext through an API or DO. */
 export async function rotateSecret(request, env, auth, name) {

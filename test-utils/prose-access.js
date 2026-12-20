@@ -5,7 +5,7 @@ import worker from '../src/index.js';
 import { DbaLinkDO } from '../src/durable-objects/dba-link-do.js';
 import { namespace } from './storage.js';
 import { fakeDbaIssuer } from './dba-issuer.js';
-import { rpc } from '../src/utils/rpc.js';
+import { rpc } from '../src/rpc/rpc.js';
 import { decodeJws } from '../src/vendor/devicebasedauth/jose.js';
 
 /** Give `account` (signed in as `LocalDev <account>`) active prose access; returns the fake issuer and enrollment state. */

@@ -3,17 +3,16 @@
 // calls to DBA's Claude broker. Its private record shares AccountDO's transaction with its billing
 // receipts; issuer HTTP runs in the Worker, never inside this storage turn.
 import { assert } from '../utils/errors.js';
-import { dbaIssuer } from '../auth/dba.js';
-import { digest } from '../auth/crypto.js';
+import { dbaIssuer } from '../services/dba-issuer.js';
+import { digest } from '../utils/crypto.js';
 import { keyBudget } from './definitions.js';
 import { funds } from './ledger.js';
 import { metered } from './metered.js';
 import { meterQuote } from '../utils/pricing.js';
-import { newJobIdentity, jobEnrollmentRequest, PROSE_IDENTITY } from '../executor/job-identity.js';
-import { encryptSecret } from '../executor/secrets.js';
+import { newJobIdentity, jobEnrollmentRequest, PROSE_IDENTITY, PROSE_STATE } from '../services/job-identity.js';
+import { encryptSecret } from '../services/secrets.js';
 
 const KEY = 'prose-access';
-export const PROSE_STATE = 'dba:prose:state';
 const MAX_BYTES = 20 * 1024;
 /** A credential this close to its end shows a renewal is due (renew_at in the view). */
 export const PROSE_RENEW_WITHIN_MS = 7 * 86400000;

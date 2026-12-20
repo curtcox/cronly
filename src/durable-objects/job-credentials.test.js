@@ -1,10 +1,10 @@
 import { beforeEach, expect, it } from 'vitest';
 import { AccountDO } from './account-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { price, passesFloor, floorCost, PRICES } from '../utils/pricing.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
-import { openJobIdentity } from '../executor/job-identity.js';
+import { openJobIdentity } from '../services/job-identity.js';
 
 let env;
 const account = (op, args = {}) => rpc(env.ACCOUNTS, 'alice', op, args);

@@ -1,6 +1,6 @@
 // Server-as-device keys belong to the job broker, never to def:secrets or customer JavaScript.
 import { encryptSecret, decryptSecret } from './secrets.js';
-import { validateName } from '../services/definitions.js';
+import { validateName } from './definitions.js';
 import { assert } from '../utils/errors.js';
 import { validateGrants } from '../vendor/devicebasedauth/grants.js';
 import { generateKeyPair, exportPublicJwk, importJwk, publicJwk, jwkThumbprint, signJws } from '../vendor/devicebasedauth/jose.js';
@@ -13,6 +13,9 @@ const DBA_JOB_ACTIONS = ['dba:models:invoke'];
 const KEY_KIND = 'dba-job-key/v1';
 /** The account's prose identity (api/prose-access.js) shares the job key code under its own name. */
 export const PROSE_IDENTITY = '@prose';
+
+/** Storage identity used to seal a prose approval or its broker credential. */
+export const PROSE_STATE = 'dba:prose:state';
 const encryptionName = job => job === PROSE_IDENTITY ? 'dba:prose:identity' : `dba:job:${validateName(job)}:identity`;
 
 /** Bound the broker's request to explicit sibling actions and finite per-site monthly budgets. */

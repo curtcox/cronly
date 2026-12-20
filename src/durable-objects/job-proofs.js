@@ -1,12 +1,12 @@
 import { assert } from '../utils/errors.js';
 import { jobAudience, jobHost, isProviderAction } from '../utils/job-templates.js';
 import { getHold, putHold } from './hold-storage.js';
-import { openJobIdentity } from '../executor/job-identity.js';
-import { decryptSecret } from '../executor/secrets.js';
+import { openJobIdentity } from '../services/job-identity.js';
+import { decryptSecret } from '../services/secrets.js';
 import { createProof } from '../vendor/devicebasedauth/credential.js';
-import { dbaIssuer } from '../auth/dba.js';
+import { dbaIssuer } from '../services/dba-issuer.js';
 import { keyBudget } from './definitions.js';
-import { jobTransportUrl } from '../executor/job-transport.js';
+import { jobTransportUrl } from '../services/job-transport.js';
 
 /** A claimed, funded HTTP run may sign at most six exact-audience requests with its frozen key. */
 export async function jobRunProof(tx, args, env, { name, row, profile, job }) {

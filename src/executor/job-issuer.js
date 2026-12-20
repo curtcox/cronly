@@ -1,5 +1,5 @@
 // All issuer HTTP runs in Worker/queue turns, outside JobDO's billable wall-clock waits.
-import { dbaIssuer } from '../auth/dba.js';
+import { dbaIssuer } from '../services/dba-issuer.js';
 import { assert, ApiError } from '../utils/errors.js';
 import { createVerifier } from '../vendor/devicebasedauth/verifier.js';
 import { decodeJws } from '../vendor/devicebasedauth/jose.js';

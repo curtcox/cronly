@@ -220,8 +220,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] Declared Durable Object operation maps with a checked RPC client ^do-ops needs:js who:claude done:2026-12-20
     About 84 bare operation strings go through rpc(); account-do.js dispatches 43 cases in a switch. Declare name -> handler per DO and derive the caller's names from it, so a typo fails a test.
     Five Durable Object maps declare all 115 existing JSON RPC operations. Migrated 170 production call sites to a client and source test that share those maps. Evidence: docs/acceptance/2026-12-20.md.
-  - [/] Declare which layers may import which, and fix the violations ^layering needs:js,docs who:claude
+  - [x] Declare which layers may import which, and fix the violations ^layering needs:js,docs who:claude done:2026-12-20
     src/api and src/auth import src/durable-objects 68 times. Write the allowed graph (api/auth -> services -> durable-objects -> utils, or as decided) in AGENTS.md.
+    Documented the allowed production import graph, separated the RPC wire contract from server code, and moved shared helpers and storage code to their owning layers. The audit found zero violations across 505 imports. Evidence: docs/acceptance/2026-12-20.md.
   - [ ] Split dense files and lines instead of packing them under the size limit ^dense-code needs:js
     74 non-vendor lines are over 300 characters; index.js (25.8 KiB) and job-do.js (30.8 KiB) near the 32 KiB limit.
   - [x] AGENTS.md: new per-operation rules go into the registry, never a call site ^arch-rules needs:docs after:op-registry,metered-helper who:claude done:2026-12-20

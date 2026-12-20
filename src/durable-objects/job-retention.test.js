@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryStorage, namespace } from '../../test-utils/storage.js';
 import { AccountDO } from './account-do.js';
 import { retainJobCredential, pruneJobCredentials, JOB_APPROVAL_WINDOW_MS } from './job-retention.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 
 afterEach(() => vi.useRealTimers());
 it('bounds unknown approval retention and prunes only after the latest possible credential expiry', async () => {

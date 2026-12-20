@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { pushedDbaRevoked, forgetPushedDbaRevocations } from './dba.js';
+import { pushedDbaRevoked, forgetPushedDbaRevocations } from '../services/dba-issuer.js';
 import { DbaRevocationsDO } from '../durable-objects/dba-revocations-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 
 afterEach(() => { vi.useRealTimers(); forgetPushedDbaRevocations(); });
 it('reads only the requested status even with a large revoked fleet', async () => {

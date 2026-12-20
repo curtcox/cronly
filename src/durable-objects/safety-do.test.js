@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { SafetyDO } from './safety-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 
 async function setup(count) {
   const env = { ENVIRONMENT: 'production' }; env.SAFETY = namespace(SafetyDO, env);

@@ -8,7 +8,7 @@ import { JobDO } from '../durable-objects/job-do.js';
 import { DbaLinkDO } from '../durable-objects/dba-link-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { fakeDbaIssuer } from '../../test-utils/dba-issuer.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { DNS_DEFAULTS } from '../vendor/devicebasedauth/dns.js';
 import { price, PRICES } from '../utils/pricing.js';
 

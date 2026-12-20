@@ -1,4 +1,4 @@
-import { dbaVerifier, forgetPushedDbaRevocations } from '../auth/dba.js';
+import { dbaVerifier, forgetPushedDbaRevocations } from '../services/dba-issuer.js';
 import { ApiError } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
 

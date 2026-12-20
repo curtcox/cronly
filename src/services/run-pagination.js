@@ -1,4 +1,4 @@
-import { base64url, unbase64url } from '../auth/crypto.js';
+import { base64url, unbase64url } from '../utils/crypto.js';
 import { assert } from '../utils/errors.js';
 
 /** Newest first, with a stable tie breaker for immediate retries. */

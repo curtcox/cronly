@@ -1,7 +1,7 @@
 import { doRpc } from '../rpc/rpc-client.js';
 import { assert } from '../utils/errors.js';
 import { upcoming, projection, filterRuns } from '../services/reporting.js';
-import { JOB_PREFIX, visibleJobs } from '../auth/job-patterns.js';
+import { JOB_PREFIX, visibleJobs } from '../services/job-patterns.js';
 import { runResult } from '../services/run-result.js';
 /** Merge per-job histories within account bounds; job names are never trusted as account IDs. */
 export async function retainedRuns(env, account, _config, options = {}) {

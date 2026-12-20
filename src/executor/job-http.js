@@ -1,6 +1,6 @@
 import { doRpc } from '../rpc/rpc-client.js';
 import { assert } from '../utils/errors.js';
-import { jobRedirectUrl } from './job-transport.js';
+import { jobRedirectUrl } from '../services/job-transport.js';
 
 /** Separate from context.secret: customer JavaScript never receives broker credentials/proofs. */
 export function jobHttpSigner(env, context, redactions) {

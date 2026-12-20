@@ -5,11 +5,11 @@ import { JobDO } from './durable-objects/job-do.js';
 import { DbaLinkDO } from './durable-objects/dba-link-do.js';
 import { namespace } from '../test-utils/storage.js';
 import { fakeDbaIssuer, dbaObjects } from '../test-utils/dba-issuer.js';
-import { rpc } from './utils/rpc.js';
+import { rpc } from './rpc/rpc.js';
 import { price, passesFloor, PRICES, floorCost } from './utils/pricing.js';
 import { COST_POLICY, worstCaseCost } from './utils/cost-policy.js';
 import { consume } from './executor/consumer.js';
-import { dbaStatusRevoked, DBA_FETCH_TIMEOUT_MS } from './auth/dba.js';
+import { dbaStatusRevoked, DBA_FETCH_TIMEOUT_MS } from './services/dba-issuer.js';
 
 const ORIGIN = 'https://cronly.org';
 const job = { action: 'act', cron: null, enabled: true };

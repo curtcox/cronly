@@ -3,14 +3,14 @@
 // src/api/dba-events.js, DbaRevocationsDO).
 import { it, expect, beforeEach, afterEach, vi } from 'vitest';
 import worker from '../index.js';
-import { forgetPushedDbaRevocations } from './dba.js';
+import { forgetPushedDbaRevocations } from '../services/dba-issuer.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { DbaLinkDO } from '../durable-objects/dba-link-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { fakeDbaIssuer, dbaObjects } from '../../test-utils/dba-issuer.js';
 import { consume } from '../executor/consumer.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { price } from '../utils/pricing.js';
 
 const ORIGIN = 'https://cronly.org';

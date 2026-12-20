@@ -1,5 +1,5 @@
 import { assert } from '../utils/errors.js';
-import { references } from '../executor/templates.js';
+import { references } from './templates.js';
 
 /**
  * The `github`, `microsoft` and `google` actions (devicebasedauth.org B17 VX11; GH6, MS5, GO5;
@@ -110,7 +110,7 @@ function renderDeep(value, renderText) {
 
 /**
  * The proxy request for a normalized action: `{ method, path, body }` with the path relative to
- * `/api/v1/<vendor>/proxy/`. `renderText` renders one template string (executor/templates.js).
+ * `/api/v1/<vendor>/proxy/`. `renderText` renders one template string (services/templates.js).
  */
 export function providerRequest(action, renderText) {
   if (action.operation === 'request') {

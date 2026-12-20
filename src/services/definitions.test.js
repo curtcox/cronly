@@ -3,8 +3,8 @@ import { it, expect } from 'vitest';
 import worker from '../index.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { decryptSecret } from '../executor/secrets.js';
-import { rpc } from '../utils/rpc.js';
+import { decryptSecret } from './secrets.js';
+import { rpc } from '../rpc/rpc.js';
 function setup() {
   const env = { ENVIRONMENT: 'local', TOKEN_SIGNING_KEY: 'test', SECRETS_MASTER_KEY: 'test-master' }; env.ACCOUNTS = namespace(AccountDO, env);
   const api = async (path, method = 'GET', body, extra = {}) => {

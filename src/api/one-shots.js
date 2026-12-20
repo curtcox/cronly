@@ -1,6 +1,6 @@
 import { doRpc } from '../rpc/rpc-client.js';
 import { assert, readJson } from '../utils/errors.js';
-import { digest } from '../auth/crypto.js';
+import { digest } from '../utils/crypto.js';
 import { validateName } from '../services/definitions.js';
 
 /** B5: scoped, billed one-shot creation/cancellation; metadata reads use normal read metering. */

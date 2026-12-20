@@ -2,7 +2,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { AccountDO } from './account-do.js';
 import { JobDO } from './job-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { price } from '../utils/pricing.js';
 
 let env, messages;

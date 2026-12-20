@@ -1,6 +1,6 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { executeJavaScript } from '../src/executor/javascript.js';
-import { verifyToken } from '../src/auth/crypto.js';
+import { verifyToken } from '../src/utils/crypto.js';
 
 const burn = 'export default () => { let n=0; for(let i=0;i<100000000;i++) n+=Math.sqrt(i); return n; }';
 const isolation = 'export default async ctx => { console.log(ctx.input.marker, { token: ctx.secrets.token }); await ctx.fetch("https://fixture.example/"); return ctx.input.marker; }';

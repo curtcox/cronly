@@ -6,9 +6,9 @@ import { DbaRevocationsDO } from '../durable-objects/dba-revocations-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { fakeDbaIssuer } from '../../test-utils/dba-issuer.js';
 import { decodeJws } from '../vendor/devicebasedauth/jose.js';
-import { digest, signToken } from '../auth/crypto.js';
+import { digest, signToken } from '../utils/crypto.js';
 import { forwardAuth } from '../auth/middleware.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { price } from '../utils/pricing.js';
 
 let env, issuer, issued, signed, approval;

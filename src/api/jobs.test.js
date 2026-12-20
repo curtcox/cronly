@@ -3,7 +3,7 @@ import worker from '../index.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 
 async function setup(enabled) {
   const env = { ENVIRONMENT: 'local' }; env.ACCOUNTS = namespace(AccountDO, env); env.JOBS = namespace(JobDO, env);

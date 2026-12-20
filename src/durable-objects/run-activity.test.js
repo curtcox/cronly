@@ -5,7 +5,7 @@ import { runActivity, lastRun, recordRun } from './run-activity.js';
 import { AccountDO } from './account-do.js';
 import { getHold, putHold } from './hold-storage.js';
 import { reserve, settle } from './ledger.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { PRICES } from '../utils/pricing.js';
 
 afterEach(() => vi.useRealTimers());

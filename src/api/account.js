@@ -1,4 +1,4 @@
-import { devFund } from '../durable-objects/tally.js';
+import { devFund } from '../services/tally-client.js';
 import { summaryCredentialIds } from '../services/summary-credentials.js';
 import { assert, readJson } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';

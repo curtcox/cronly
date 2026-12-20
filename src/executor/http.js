@@ -1,6 +1,6 @@
-import { destinationHostname, validateDestination } from './destinations.js';
-import { render } from './templates.js';
-import { redact } from './secrets.js';
+import { destinationHostname, validateDestination } from '../services/destinations.js';
+import { render } from '../services/templates.js';
+import { redact } from '../services/secrets.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { jobAudience } from '../utils/job-templates.js';
 import { jobHttpSigner } from './job-http.js';

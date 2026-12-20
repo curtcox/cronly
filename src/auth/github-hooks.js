@@ -9,7 +9,7 @@
  * token itself: nothing new is stored, no customer secret leaves the executor, and revoking the
  * trigger stops it. It is shown when the trigger is created (and again on the same create replay).
  */
-import { base64url } from './crypto.js';
+import { base64url } from '../utils/crypto.js';
 
 export const GITHUB_HOOK_BYTES = 1024 * 1024;
 const encoder = new TextEncoder();

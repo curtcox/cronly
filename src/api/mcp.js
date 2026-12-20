@@ -1,6 +1,6 @@
 import { assert, readJson } from '../utils/errors.js';
-import { USER_SCOPES } from '../auth/scopes.js';
-import { dbaIssuer } from '../auth/dba.js';
+import { USER_SCOPES } from '../utils/scopes.js';
+import { dbaIssuer } from '../services/dba-issuer.js';
 import { forwardAuth } from '../auth/middleware.js';
 import { DOCS_SEARCH_TOOL, docsSearch } from '../services/docs-mcp.js';
 import { moneyHeaders } from '../utils/money-response.js';

@@ -1,18 +1,18 @@
 import { jobAudience } from '../utils/job-templates.js';
 import { requireJobAuthority } from './job-authority.js';
-import { isDbaKeyId } from './dba-account.js';
-import { javascriptVersion } from '../executor/javascript.js';
+import { isDbaKeyId } from '../services/dba-account-policy.js';
+import { javascriptVersion } from '../services/javascript-package.js';
 import { PRICES } from '../utils/pricing.js';
 import { assert } from '../utils/errors.js';
 import { metered } from './metered.js';
 import { keyBudget } from './definitions.js';
-import { references, templateFields } from '../executor/templates.js';
+import { references, templateFields } from '../services/templates.js';
 import { COST_POLICY, dbaVerifications } from '../utils/cost-policy.js';
 import { getHold, listHolds, putHold } from './hold-storage.js';
 import { runActivity, lastRun } from './run-activity.js';
 import { validateRunInput } from '../services/run-input.js';
 import { canonicalJson } from '../utils/records.js';
-import { digest } from '../auth/crypto.js';
+import { digest } from '../utils/crypto.js';
 
 // Recovery must use the original reservation, even if a response or JobDO write
 // was lost. Return only orchestration data, never the frozen credentials/code.

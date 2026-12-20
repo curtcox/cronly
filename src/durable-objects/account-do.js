@@ -7,7 +7,7 @@ import { doRpc } from '../rpc/rpc-client.js';
 import { settle } from './ledger.js';
 import { tallyMeter, refusalError } from './tally.js';
 import { listHolds } from './hold-storage.js';
-import { flushSiteEvent, rearmLowBalance } from '../services/site-event-producer.js';
+import { flushSiteEvent, rearmLowBalance } from './site-event-outbox.js';
 
 /** Account definitions and money share one transactional, SQLite-backed object. */
 export class AccountDO {

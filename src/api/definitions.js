@@ -1,6 +1,6 @@
 import { doRpc } from '../rpc/rpc-client.js';
 import { assert, readJson } from '../utils/errors.js';
-import { digest, signToken } from '../auth/crypto.js';
+import { digest, signToken } from '../utils/crypto.js';
 import { validateName } from '../services/definitions.js';
 /** Read or atomically update named definitions; metadata is the only secret read surface. */
 export async function definitions(route, request, env, auth) {

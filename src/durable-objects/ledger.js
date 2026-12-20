@@ -6,8 +6,8 @@ import { accountMoney, accountMetric, updateAccountMetric } from './account-mone
 import { getHold, listHolds, putHold } from './hold-storage.js';
 import { ownValue } from '../utils/records.js';
 import { localFunds, leaseShort, linkRequired, tallyAccount } from './tally.js';
-/** Validate all money at the boundary; never use floating balances. */
-export function money(value) { assert(Number.isSafeInteger(value) && value >= 0, 'invalid_money', 'Expected nonnegative integer micro-dollars'); return value; }
+import { money } from '../utils/money.js';
+
 /**
  * The account's funds, read inside the same storage transaction. Money is held in tally: the
  * balance is the user's cronly allowance there as last reported (less unsettled use), and what

@@ -5,7 +5,7 @@
 import { assert } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { canonicalJson } from '../utils/records.js';
-import { digest } from '../auth/crypto.js';
+import { digest } from '../utils/crypto.js';
 import { validateRunInput } from '../services/run-input.js';
 import { meterQuote } from '../utils/pricing.js';
 

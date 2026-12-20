@@ -4,14 +4,14 @@ import { DbaLinkDO } from '../durable-objects/dba-link-do.js';
 import { DbaRevocationsDO } from '../durable-objects/dba-revocations-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { fakeDbaIssuer } from '../../test-utils/dba-issuer.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { beginJobAccess, finishJobAccess } from './job-coordinator.js';
 import { decodeJws } from '../vendor/devicebasedauth/jose.js';
 import { verifyProof } from '../vendor/devicebasedauth/credential.js';
 import { executeAi } from './ai.js';
 import { PRICES } from '../utils/pricing.js';
-import { normalizeJobAccess } from './job-identity.js';
-import { jobTransportUrl } from './job-transport.js';
+import { normalizeJobAccess } from '../services/job-identity.js';
+import { jobTransportUrl } from '../services/job-transport.js';
 import { runResult } from '../services/run-result.js';
 
 // cronly B4 / devicebasedauth.org B17 VX10: the ai action calls DBA's model broker with the job's

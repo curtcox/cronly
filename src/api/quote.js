@@ -1,6 +1,6 @@
-import { isDbaKeyId } from '../durable-objects/dba-account.js';
+import { isDbaKeyId } from '../services/dba-account-policy.js';
 import { quoteView } from '../auth/dba-online.js';
-import { visibleJobs } from '../auth/job-patterns.js';
+import { visibleJobs } from '../services/job-patterns.js';
 import { authenticate } from '../auth/middleware.js';
 import { assert } from '../utils/errors.js';
 import { operationRule } from '../utils/operation-registry.js';

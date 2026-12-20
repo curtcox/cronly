@@ -1,7 +1,7 @@
 import { afterEach, it, expect, vi } from 'vitest';
 import { AccountDO } from './account-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { reports } from '../api/reporting.js';
 const setup = () => { const ns = namespace(AccountDO, { ENVIRONMENT: 'local' }); return (op, args) => rpc(ns, 'alice', op, args); };
 afterEach(() => vi.useRealTimers());

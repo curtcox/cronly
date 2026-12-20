@@ -1,8 +1,8 @@
-import { render } from './templates.js';
-import { redact } from './secrets.js';
+import { render } from '../services/templates.js';
+import { redact } from '../services/secrets.js';
 import { guardedFetch } from './http.js';
 import { jobHttpSigner } from './job-http.js';
-import { dbaIssuer } from '../auth/dba.js';
+import { dbaIssuer } from '../services/dba-issuer.js';
 import { AI_AUDIENCE, AI_PROVIDERS, aiOutput, aiRequestBody, schemaProblem } from '../services/ai-action.js';
 
 // max_tokens ≤ 8192 keeps real answers far below this; the run's CPU budget assumes it (cost-policy.js).

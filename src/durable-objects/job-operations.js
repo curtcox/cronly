@@ -1,7 +1,7 @@
 import { assert } from '../utils/errors.js';
 import { lazyOperationMap } from '../utils/do-operation.js';
 import { doRpc } from '../rpc/rpc-client.js';
-import { digest } from '../auth/crypto.js';
+import { digest } from '../utils/crypto.js';
 import { nextFires } from '../services/cron.js';
 import { jobDefinition } from '../services/definitions.js';
 import { compareRuns, runCursor, parseRunCursor } from '../services/run-pagination.js';

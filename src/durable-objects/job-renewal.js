@@ -1,12 +1,12 @@
 import { assert } from '../utils/errors.js';
 import { requireJobAuthority } from './job-authority.js';
-import { openJobIdentity } from '../executor/job-identity.js';
-import { decryptSecret, encryptSecret } from '../executor/secrets.js';
+import { openJobIdentity } from '../services/job-identity.js';
+import { decryptSecret, encryptSecret } from '../services/secrets.js';
 import { createProof } from '../vendor/devicebasedauth/credential.js';
 import { retainJobCredential } from './job-retention.js';
-import { digest } from '../auth/crypto.js';
-import { dbaIssuer } from '../auth/dba.js';
-import { isDbaKeyId } from './dba-account.js';
+import { digest } from '../utils/crypto.js';
+import { dbaIssuer } from '../services/dba-issuer.js';
+import { isDbaKeyId } from '../services/dba-account-policy.js';
 import { keyBudget } from './definitions.js';
 import { meterQuote } from '../utils/pricing.js';
 

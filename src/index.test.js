@@ -14,11 +14,11 @@ describe('Worker', () => {
 });
 
 import { API_ROUTES, matchRoute } from './index.js';
-import { PUBLIC, SESSION, ACCOUNT_SESSION, USER_SCOPES } from './auth/scopes.js';
+import { PUBLIC, SESSION, ACCOUNT_SESSION, USER_SCOPES } from './utils/scopes.js';
 import { AccountDO } from './durable-objects/account-do.js';
 import { JobDO } from './durable-objects/job-do.js';
 import { namespace } from '../test-utils/storage.js';
-import { rpc } from './utils/rpc.js';
+import { rpc } from './rpc/rpc.js';
 it('declares access and a callable for every route', () => {
   expect(new Set(API_ROUTES.map(r => `${r.method} ${r.path}`)).size).toBe(API_ROUTES.length);
   for (const route of API_ROUTES) {

@@ -3,8 +3,8 @@ import { it, expect, vi } from 'vitest';
 import worker from '../index.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { rpc } from '../utils/rpc.js';
-import { decryptSecret, encryptSecret } from './secrets.js';
+import { rpc } from '../rpc/rpc.js';
+import { decryptSecret, encryptSecret } from '../services/secrets.js';
 
 async function setup(balance = 10000) {
   const env = { ENVIRONMENT: 'local', TOKEN_SIGNING_KEY: 'signing', SECRETS_MASTER_KEY: 'old-master' };

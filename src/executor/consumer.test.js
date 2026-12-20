@@ -5,7 +5,7 @@ import worker from '../index.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { consume } from './consumer.js';
 afterEach(() => vi.useRealTimers());
 async function setup(balance = 2000) {

@@ -1,5 +1,5 @@
-import { dbaIssuer } from '../auth/dba.js';
-import { topupUrl } from '../durable-objects/tally.js';
+import { dbaIssuer } from '../services/dba-issuer.js';
+import { topupUrl } from '../services/tally-client.js';
 import { worstCaseCost } from '../utils/cost-policy.js';
 import { OPERATIONS } from '../utils/operation-registry.js';
 import { PRICES } from '../utils/pricing.js';

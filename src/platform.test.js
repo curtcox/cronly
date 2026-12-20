@@ -2,8 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { OutboundGateway } from './platform.js';
 import { AccountDO } from './durable-objects/account-do.js';
 import { namespace } from '../test-utils/storage.js';
-import { rpc } from './utils/rpc.js';
-import { signToken } from './auth/crypto.js';
+import { rpc } from './rpc/rpc.js';
+import { signToken } from './utils/crypto.js';
 import { guardedFetch } from './executor/http.js';
 
 vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {} }));

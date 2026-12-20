@@ -3,7 +3,7 @@ import { SafetyDO } from '../durable-objects/safety-do.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { measuredCost, runCostMonitor } from './cost-monitor.js';
 afterEach(() => vi.useRealTimers());
 it('fails closed on missing or stale analytics and missing credentials', async () => {

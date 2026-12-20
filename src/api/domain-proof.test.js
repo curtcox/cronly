@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import worker from '../index.js';
-import { DomainProofDO } from './domain-proof.js';
+import { DomainProofDO } from '../durable-objects/domain-proof-do.js';
 
 const ORIGIN = 'https://publisher.example.org';
 const PUBLIC = '/.well-known/devicebasedauth.json';

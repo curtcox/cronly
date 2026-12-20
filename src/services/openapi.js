@@ -1,4 +1,4 @@
-import { PUBLIC, SESSION, ACCOUNT_SESSION } from '../auth/scopes.js';
+import { PUBLIC, SESSION, ACCOUNT_SESSION } from '../utils/scopes.js';
 const integerMoney = { type: 'integer', minimum: 0, description: 'Integer micro-dollars (1 USD = 1,000,000).' };
 const short = description => ({ type: ['string', 'null'], maxLength: 256, ...(description ? { description } : {}) });
 const epochMs = { type: ['integer', 'null'], description: 'Milliseconds since the Unix epoch.' };

@@ -1,7 +1,7 @@
 import { verifyToken as verifyClerkToken } from '@clerk/backend';
 import { assert } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
-import { digest, verifyToken } from './crypto.js';
+import { digest, verifyToken } from '../utils/crypto.js';
 import { authenticateDba } from './dba.js';
 import { agentOf } from '../services/agent-traffic.js';
 // Identities already verified for in-process requests (MCP tool calls). Only code holding the

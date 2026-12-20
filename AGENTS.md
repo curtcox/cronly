@@ -74,6 +74,27 @@ Cross-site response and discovery conventions: [DBA spec/conventions.md](../devi
 - **Errors** are JSON `{ error, code, ... }` with the right HTTP status; `402` for balance or
   budget refusals.
 
+## Import layers
+
+Production modules in `src/` may import within their own layer and from the layers below.
+
+| Layer | May import |
+|---|---|
+| Worker entry points (`index.js`, `platform.js`) | API, auth, executor, Durable Objects, services, RPC, utils, vendor |
+| `api/` (HTTP and MCP routing) | Auth, executor, services, RPC, utils, vendor |
+| `auth/` (request identity and access checks) | Services, RPC, utils, vendor |
+| `executor/` (runs and external work) | Services, RPC, utils, vendor |
+| `durable-objects/` (persistent state and transactions) | Services, RPC, utils, vendor |
+| `services/` (shared domain logic and service adapters) | RPC, utils, vendor |
+| `rpc/` (checked client and wire contract) | Utils |
+| `utils/` (shared primitives and policies) | Vendor |
+| `vendor/` (upstream libraries) | Other vendored modules |
+
+Use the checked RPC client for JSON calls into account and job state. The generator reads the
+Durable Object maps at build time. The Worker loads their operation names from the generated
+contract. The docs search adapter in `services/docs-mcp.js` also uses the shared vendored Docs Kit
+module at `frontend/docs-kit/docs-mcp.js`. Tests and repository scripts can import any layer.
+
 ## Work tracking
 
 Work is tracked in [TASKS.md](TASKS.md), a

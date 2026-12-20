@@ -1,4 +1,4 @@
-import { base64url, unbase64url, digest } from '../auth/crypto.js';
+import { base64url, unbase64url, digest } from '../utils/crypto.js';
 import { secretKeyring, secretMaster } from './secret-keys.js';
 import { assert } from '../utils/errors.js';
 import { createRedactor } from './redaction.js';

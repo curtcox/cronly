@@ -1,5 +1,5 @@
-import { render } from './templates.js';
-import { redact } from './secrets.js';
+import { render } from '../services/templates.js';
+import { redact } from '../services/secrets.js';
 import { guardedFetch } from './http.js';
 import { jobHttpSigner } from './job-http.js';
 import { readCapped } from './ai.js';

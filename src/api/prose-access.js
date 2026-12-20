@@ -10,13 +10,12 @@
 //   DELETE /api/prose/access          remove it and revoke the credential
 import { ApiError, assert, readJson } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
-import { dbaIssuer } from '../auth/dba.js';
+import { dbaIssuer } from '../services/dba-issuer.js';
 import { LLM_POLICY } from '../utils/llm-policy.js';
-import { normalizeJobAccess, openJobIdentity, PROSE_IDENTITY } from '../executor/job-identity.js';
+import { normalizeJobAccess, openJobIdentity, PROSE_IDENTITY, PROSE_STATE } from '../services/job-identity.js';
 import { startJobEnrollment, pollJobEnrollment, verifyJobCredential, renewJobCredential, revokeJobCredential } from '../executor/job-issuer.js';
-import { decryptSecret } from '../executor/secrets.js';
+import { decryptSecret } from '../services/secrets.js';
 import { createProof } from '../vendor/devicebasedauth/credential.js';
-import { PROSE_STATE } from '../durable-objects/prose-access.js';
 
 /** The read-only account tools "ask" may call; the grant must list them for DBA to forward them. */
 export const PROSE_TOOLS = ['list_jobs', 'recent_runs', 'projection'];

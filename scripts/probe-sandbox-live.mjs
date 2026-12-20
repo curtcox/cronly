@@ -62,7 +62,7 @@ export async function probeSandbox() {
   const expires = Date.now() + 10 * 60000;
   await writeFile(config, `name = ${JSON.stringify(name)}\nmain = ${JSON.stringify(main)}\ncompatibility_date = "2026-10-30"\ncompatibility_flags = ["nodejs_compat"]\nworkers_dev = true\npreview_urls = false\n[vars]\nPROBE_EXPIRES_AT = "${expires}"\n[limits]\ncpu_ms = 1000\n[[worker_loaders]]\nbinding = "LOADER"\n[[ratelimits]]\nname = "PROBE_LIMITER"\nnamespace_id = "${parseInt(crypto.randomUUID().slice(0, 8), 16)}"\nsimple = { limit = 12, period = 60 }\n[observability]\nenabled = false\n`);
   const token = crypto.randomUUID() + crypto.randomUUID();
-  const sources = ['scripts/sandbox-probe-worker.js', 'src/executor/javascript.js', 'src/executor/redaction.js'];
+  const sources = ['scripts/sandbox-probe-worker.js', 'src/executor/javascript.js', 'src/services/javascript-package.js', 'src/services/redaction.js'];
   const source_sha256 = Object.fromEntries(await Promise.all(sources.map(async path => [path, createHash('sha256').update(await readFile(new URL(`../${path}`, import.meta.url))).digest('hex')])));
   const report = { worker: name, checked_at: new Date().toISOString(), source_sha256, cases: [], errors: [], cleaned_up: false };
   let deployed = false;

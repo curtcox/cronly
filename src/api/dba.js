@@ -1,8 +1,8 @@
 import { assert, readJson, ApiError } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
-import { dbaIssuer, dbaOidc } from '../auth/dba.js';
+import { dbaIssuer, dbaOidc } from '../services/dba-issuer.js';
 import { meterQuote } from '../utils/pricing.js';
-import { linkApprovalSeconds } from '../durable-objects/dba-account.js';
+import { linkApprovalSeconds } from '../services/dba-account-policy.js';
 
 const DBA_ACCOUNT = /^[A-Za-z0-9_-]{1,128}$/;
 const free = { quote_microdollars: 0, cost_microdollars: 0 };

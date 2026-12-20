@@ -1,4 +1,4 @@
-import { secretKeyring } from '../src/executor/secret-keys.js';
+import { secretKeyring } from '../src/services/secret-keys.js';
 import { siteEventJwks } from '../src/services/site-events.js';
 const required = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_ANALYTICS_TOKEN', 'CLERK_SECRET_KEY', 'CLERK_PUBLISHABLE_KEY', 'CLERK_WEBHOOK_SECRET', 'TOKEN_SIGNING_KEY'];
 // Deterministic scheduling can launch before optional prose.

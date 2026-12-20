@@ -1,4 +1,4 @@
-import { ApiError } from './errors.js';
+import { ApiError } from '../utils/errors.js';
 /** Send an internal JSON RPC. Production callers use the checked doRpc client. */
 export async function rpc(namespace, id, op, args = {}) {
   const response = await namespace.get(namespace.idFromName(id)).fetch(new Request('https://internal/', {

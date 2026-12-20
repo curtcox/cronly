@@ -7,12 +7,12 @@
  * held from the caller (under the credential's monthly cap) before DBA is asked, charged once DBA
  * has decided, and released when it could not.
  */
-import { PUBLIC, SESSION, ACCOUNT_SESSION, USER_SCOPES, canAccess } from './scopes.js';
-import { DBA_NAMESPACE, dbaVerifier } from './dba.js';
+import { PUBLIC, SESSION, ACCOUNT_SESSION, USER_SCOPES, canAccess } from '../utils/scopes.js';
+import { DBA_NAMESPACE, dbaVerifier } from '../services/dba-issuer.js';
 import { ApiError, readText } from '../utils/errors.js';
-import { references } from '../executor/templates.js';
+import { references } from '../services/templates.js';
 import { doRpc } from '../rpc/rpc-client.js';
-import { JOB_PREFIX } from './job-patterns.js';
+import { JOB_PREFIX } from '../services/job-patterns.js';
 
 /** The scope a route needs that this credential could get only online, or null. */
 export function onlineScopeFor(auth, access) {

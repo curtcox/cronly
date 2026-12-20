@@ -3,7 +3,7 @@ import { doRpc } from '../rpc/rpc-client.js';
 import { callProse, proseQuote } from '../services/llm.js';
 import { cron, explainCron } from '../services/cron.js';
 import { proseBroker, proseCredential } from './prose-access.js';
-import { digest } from '../auth/crypto.js';
+import { digest } from '../utils/crypto.js';
 import { retainedRuns } from './reporting.js';
 import { projection } from '../services/reporting.js';
 import { compareRuns } from '../services/run-pagination.js';

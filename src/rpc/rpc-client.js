@@ -1,5 +1,5 @@
 import { assert } from '../utils/errors.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from './rpc.js';
 import { RPC_OPERATION_NAMES } from './operation-names.js';
 
 const operations = new Map(Object.entries(RPC_OPERATION_NAMES)

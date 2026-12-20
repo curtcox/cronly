@@ -17,7 +17,7 @@ import { proseAccess } from './prose-access.js';
 import { quote } from './quote.js';
 import { reports } from './reporting.js';
 import { clerkWebhook } from '../auth/clerk-webhook.js';
-import { ACCOUNT_SESSION, PUBLIC, SESSION, USER_SCOPES } from '../auth/scopes.js';
+import { ACCOUNT_SESSION, PUBLIC, SESSION, USER_SCOPES } from '../utils/scopes.js';
 import { hook, triggers } from '../auth/triggers.js';
 import { rotateSecret } from '../executor/rotate-secret.js';
 import { openapi } from '../services/openapi.js';

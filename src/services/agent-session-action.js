@@ -1,5 +1,5 @@
 import { assert } from '../utils/errors.js';
-import { references } from '../executor/templates.js';
+import { references } from './templates.js';
 import { DATA_LABEL } from './ai-action.js';
 
 /**

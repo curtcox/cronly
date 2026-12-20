@@ -1,5 +1,5 @@
 import { assert } from '../utils/errors.js';
-import { references } from '../executor/templates.js';
+import { references } from './templates.js';
 
 /**
  * The `ai` action (devicebasedauth.org B17 VX10; cronly task B4): one model call through DBA's

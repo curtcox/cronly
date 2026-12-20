@@ -1,8 +1,8 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
-import { verifyToken } from './auth/crypto.js';
+import { verifyToken } from './utils/crypto.js';
 import { doRpc } from './rpc/rpc-client.js';
 import { assert, errorResponse } from './utils/errors.js';
-import { destinationHostname, validateDestination } from './executor/destinations.js';
+import { destinationHostname, validateDestination } from './services/destinations.js';
 export { default } from './index.js';
 export { AccountDO, JobDO, SafetyDO, DbaLinkDO, DomainProofDO, DbaRevocationsDO, DbaReplayCacheDO, API_ROUTES } from './index.js';
 

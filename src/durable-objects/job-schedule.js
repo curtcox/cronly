@@ -1,7 +1,7 @@
 // A bounded account schedule holds active jobs only. Encrypted historical keys use their
 // separate expiry index; deleting many jobs cannot make every run alarm scan that history.
 import { assert } from '../utils/errors.js';
-import { digest } from '../auth/crypto.js';
+import { digest } from '../utils/crypto.js';
 const SCHEDULE = 'dba-job-schedule';
 const OUTBOX = 'dba-job-outbox:';
 const RETIRE_WATCHDOG = 'dba-job-watchdog:';

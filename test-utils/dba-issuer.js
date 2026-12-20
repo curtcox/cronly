@@ -3,7 +3,7 @@ import { createProof } from '../src/vendor/devicebasedauth/credential.js';
 import { generateKeyPair, exportPublicJwk, jwkThumbprint, signJws, b64u } from '../src/vendor/devicebasedauth/jose.js';
 import { ReplayCacheDO } from '../src/vendor/devicebasedauth/replay-do.js';
 import { DbaRevocationsDO } from '../src/durable-objects/dba-revocations-do.js';
-import { forgetPushedDbaRevocations } from '../src/auth/dba.js';
+import { forgetPushedDbaRevocations } from '../src/services/dba-issuer.js';
 import { namespace } from './storage.js';
 import { setBit } from '../src/vendor/devicebasedauth/status-list.js';
 import { grantsNeedVersion2 } from '../src/vendor/devicebasedauth/grants.js';

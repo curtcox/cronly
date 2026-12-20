@@ -1,11 +1,11 @@
 // Worker/queue orchestration only: no issuer HTTP runs inside an AccountDO turn.
-import { dbaStatusRevoked } from '../auth/dba.js';
-import { isDbaKeyId } from '../durable-objects/dba-account.js';
+import { dbaStatusRevoked } from '../services/dba-issuer.js';
+import { isDbaKeyId } from '../services/dba-account-policy.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { assert } from '../utils/errors.js';
 import { validateName } from '../services/definitions.js';
-import { validateDestination } from './destinations.js';
-import { normalizeJobAccess } from './job-identity.js';
+import { validateDestination } from '../services/destinations.js';
+import { normalizeJobAccess } from '../services/job-identity.js';
 import { startJobEnrollment, pollJobEnrollment, verifyJobCredential, revokeJobCredential, renewJobCredential } from './job-issuer.js';
 
 // Deliberately select public fields: private RPC results include poll tokens and signed requests.

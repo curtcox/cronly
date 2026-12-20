@@ -2,7 +2,7 @@ import { it, expect } from 'vitest';
 import worker from '../index.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
-import { rpc } from '../utils/rpc.js';
+import { rpc } from '../rpc/rpc.js';
 import { namespace } from '../../test-utils/storage.js';
 import { subethaSignatureValid, subethaTriggerSecret } from './subetha-hooks.js';
 async function signature(secret, body, t = Math.floor(Date.now() / 1000)) {

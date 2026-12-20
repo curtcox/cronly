@@ -2,10 +2,10 @@ import { beforeEach, expect, it } from 'vitest';
 import worker from './index.js';
 import { AccountDO } from './durable-objects/account-do.js';
 import { namespace } from '../test-utils/storage.js';
-import { rpc } from './utils/rpc.js';
-import { signToken, digest } from './auth/crypto.js';
+import { rpc } from './rpc/rpc.js';
+import { signToken, digest } from './utils/crypto.js';
 import { price } from './utils/pricing.js';
-import { topupUrl } from './durable-objects/tally.js';
+import { topupUrl } from './services/tally-client.js';
 let env;
 const account = (op, args = {}) => rpc(env.ACCOUNTS, 'alice', op, args);
 async function api(path, { method = 'GET', body, auth = 'LocalDev alice', id } = {}) {

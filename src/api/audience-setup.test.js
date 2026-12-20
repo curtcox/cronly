@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import worker from '../index.js';
 import { DBA_CATALOG } from './audience-setup.js';
-import { USER_SCOPES } from '../auth/scopes.js';
+import { USER_SCOPES } from '../utils/scopes.js';
 
 const PATH = '/.well-known/dba-audience.json';
 const env = { ENVIRONMENT: 'production', APP_ORIGIN: 'https://cronly.org', DBA_AUDIENCE_ACCOUNTS: 'acct_a, acct_b' };

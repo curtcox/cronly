@@ -5,8 +5,8 @@
  * stored digest matches, or a `tk_` trigger token naming a trigger of its job, is revoked (free)
  * and labelled `true_positive`; anything else `false_positive`. Tokens are never logged or stored.
  */
-import { dbaVerifier } from '../auth/dba.js';
-import { verifyToken, digest } from '../auth/crypto.js';
+import { dbaVerifier } from '../services/dba-issuer.js';
+import { verifyToken, digest } from '../utils/crypto.js';
 import { ApiError } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { verifyLeakedKeys, LEAKED_KEYS_MAX_LENGTH } from '../vendor/devicebasedauth/index.js';

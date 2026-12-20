@@ -2,8 +2,8 @@ import { expect, it, vi } from 'vitest';
 import worker from '../src/index.js';
 import { AccountDO } from '../src/durable-objects/account-do.js';
 import { namespace } from '../test-utils/storage.js';
-import { rpc } from '../src/utils/rpc.js';
-import { decryptSecret } from '../src/executor/secrets.js';
+import { rpc } from '../src/rpc/rpc.js';
+import { decryptSecret } from '../src/services/secrets.js';
 import { PRICES } from '../src/utils/pricing.js';
 import { rotateAccountSecrets } from './rotate-secrets.mjs';
 

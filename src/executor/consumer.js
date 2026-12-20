@@ -1,6 +1,6 @@
 import { boundLog } from './logs.js';
 import { doRpc } from '../rpc/rpc-client.js';
-import { decryptSecret } from './secrets.js';
+import { decryptSecret } from '../services/secrets.js';
 import { executeHttp } from './http.js';
 /** Claim a prepaid run once; queue redelivery may retry reporting but never the external call. */
 export async function consume(message, env, ctx) {

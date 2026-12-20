@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { base64url } from '../auth/crypto.js';
+import { base64url } from '../utils/crypto.js';
 import { decryptSecret, encryptSecret, secretMetadata, redact } from './secrets.js';
 import { secretKeyring } from './secret-keys.js';
 

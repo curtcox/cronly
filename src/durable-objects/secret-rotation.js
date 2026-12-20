@@ -1,5 +1,5 @@
-import { digest } from '../auth/crypto.js';
-import { secretKeyring, secretMaster } from '../executor/secret-keys.js';
+import { digest } from '../utils/crypto.js';
+import { secretKeyring, secretMaster } from '../services/secret-keys.js';
 import { validateName } from '../services/definitions.js';
 import { assert } from '../utils/errors.js';
 import { keyBudget } from './definitions.js';

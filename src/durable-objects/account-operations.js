@@ -1,8 +1,8 @@
-import { digest } from '../auth/crypto.js';
-import { parseScopes } from '../auth/scopes.js';
+import { digest } from '../utils/crypto.js';
+import { parseScopes } from '../utils/scopes.js';
 import { summaryCredentialIds } from '../services/summary-credentials.js';
-import { consentOp, queueRunEvent, queueAccountEvent, checkLowBalance, rearmLowBalance } from '../services/site-event-producer.js';
-import { visibleJobs } from '../auth/job-patterns.js';
+import { consentOp, queueRunEvent, queueAccountEvent, checkLowBalance, rearmLowBalance } from './site-event-outbox.js';
+import { visibleJobs } from '../services/job-patterns.js';
 import { assert } from '../utils/errors.js';
 import { lazyOperationMap } from '../utils/do-operation.js';
 import { meterQuote, price } from '../utils/pricing.js';
@@ -19,7 +19,8 @@ import { PROSE_ACCESS_OPERATIONS } from './prose-access.js';
 import { runActivity } from './run-activity.js';
 import { prepareRun, claimRun } from './runs.js';
 import { beginSecretRotation, finishSecretRotation } from './secret-rotation.js';
-import { tallyAccount, topupUrl, LOCAL_ACCOUNT } from './tally.js';
+import { tallyAccount, LOCAL_ACCOUNT } from './tally.js';
+import { topupUrl } from '../services/tally-client.js';
 
 /** Wake the account alarm by the requested time without delaying earlier work. */
 export async function alarmBy(tx, at) {
