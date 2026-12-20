@@ -4,8 +4,9 @@ import { summaryCredentialIds } from '../services/summary-credentials.js';
 import { consentOp, queueRunEvent, queueAccountEvent, checkLowBalance, rearmLowBalance } from '../services/site-event-producer.js';
 import { visibleJobs } from '../auth/job-patterns.js';
 import { assert } from '../utils/errors.js';
+import { lazyOperationMap } from '../utils/do-operation.js';
 import { meterQuote, price } from '../utils/pricing.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from './rpc-client.js';
 import { exportAccount, closeAccount } from './account-lifecycle.js';
 import { accountMoney, accountMetric } from './account-money.js';
 import { DBA_ACCOUNT_OPERATIONS } from './dba-account.js';
@@ -26,21 +27,21 @@ export async function alarmBy(tx, at) {
   if (alarm === null || alarm > at) await tx.setAlarm(at);
 }
 
-const credentialOperations = Object.fromEntries(
+const credentialOperations = () => Object.fromEntries(
   Object.entries({ ...JOB_CREDENTIAL_OPERATIONS, ...PROSE_ACCESS_OPERATIONS })
     .map(([name, handle]) => [name, (object, tx, args) => handle(tx, args, object.env)])
 );
 
-const dbaOperations = Object.fromEntries(Object.entries(DBA_ACCOUNT_OPERATIONS)
+const dbaOperations = () => Object.fromEntries(Object.entries(DBA_ACCOUNT_OPERATIONS)
   .map(([name, handle]) => [name, (object, tx, args) => handle(tx, args, prior => queueAccountEvent(tx, object.env, {
     type: 'account.link_removed', id: prior.dba_account + ':' + prior.linked_at,
     dbaAccount: prior.dba_account, alarmBy, data: {}
   }))]));
 
 /** Account operations callers can also invoke within an existing transaction. */
-export const ACCOUNT_TRANSACTION_OPERATIONS = Object.freeze({
-  ...dbaOperations,
-  ...credentialOperations,
+export const accountTransactionOperations = lazyOperationMap(() => ({
+  ...dbaOperations(),
+  ...credentialOperations(),
   async 'dba-summary'(object, tx, args) {
     const profile = await tx.get('profile');
     const { balance_microdollars, held_microdollars } = await funds(tx);
@@ -323,11 +324,11 @@ export const ACCOUNT_TRANSACTION_OPERATIONS = Object.freeze({
     assert(key && !key.revoked && key.hash === args.hash && key.expires_at > Date.now(), 'invalid_auth', 'Invalid API key', 401);
     return { scopes: key.scopes };
   }
-});
+}));
 
 /** All AccountDO RPCs. Cross-object and tally calls take place outside the transaction. */
-export const ACCOUNT_OPERATIONS = Object.freeze({
-  ...Object.fromEntries(Object.keys(ACCOUNT_TRANSACTION_OPERATIONS)
+export const accountOperations = lazyOperationMap(() => ({
+  ...Object.fromEntries(Object.keys(accountTransactionOperations())
     .map(name => [name, (object, args) => object.funded(tx => object.dispatch(tx, args))])),
   async init(object, args) {
     const result = await object.funded(async tx => {
@@ -341,7 +342,7 @@ export const ACCOUNT_OPERATIONS = Object.freeze({
       return { ...profile, needs_registration: !profile.platform_registered };
     });
     if (result.needs_registration && object.env.SAFETY) {
-      await rpc(object.env.SAFETY, 'global', 'register', { account: args.account });
+      await doRpc(object.env, 'SAFETY', 'global', 'register', { account: args.account });
       await object.storage.transaction(async tx => {
         const profile = await tx.get('profile');
         await tx.put('profile', { ...profile, platform_registered: true });
@@ -367,4 +368,4 @@ export const ACCOUNT_OPERATIONS = Object.freeze({
     });
     return { balance_microdollars: (await object.storage.transaction(tx => funds(tx))).balance_microdollars };
   }
-});
+}));

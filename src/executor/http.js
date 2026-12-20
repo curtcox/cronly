@@ -1,7 +1,7 @@
 import { destinationHostname, validateDestination } from './destinations.js';
 import { render } from './templates.js';
 import { redact } from './secrets.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 import { jobAudience } from '../utils/job-templates.js';
 import { jobHttpSigner } from './job-http.js';
 import { assert } from '../utils/errors.js';
@@ -30,7 +30,7 @@ export async function guardedFetch(request, env, account, signal, redirects = 0,
   for (let index = 0; ; index++) {
     const url = validateDestination(current.url);
     assert(index < maxRequests, 'subrequest_limit', 'Subrequest limit reached');
-    await rpc(env.ACCOUNTS, account, 'rate-limit', { id: `destination:${destinationHostname(url)}`, limit: 60 });
+    await doRpc(env, 'ACCOUNTS', account, 'rate-limit', { id: `destination:${destinationHostname(url)}`, limit: 60 });
     // Keep the canonical request for destination checks and retries. Only the broker
     // maps its signed outgoing copy to a configured local sibling transport.
     const replayBody = ['GET', 'HEAD'].includes(current.method) ? undefined : await current.clone().arrayBuffer();

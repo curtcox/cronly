@@ -1,23 +1,23 @@
 import { devFund } from '../durable-objects/tally.js';
 import { summaryCredentialIds } from '../services/summary-credentials.js';
 import { assert, readJson } from '../utils/errors.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 
 /** Return the signed-in account's balance and job runtime summary. */
 export function account(_route, _request, env, auth) {
-  return rpc(env.ACCOUNTS, auth.account, 'account');
+  return doRpc(env, 'ACCOUNTS', auth.account, 'account');
 }
 
 /** Read account money and requested credential spending without scanning jobs. */
 export function dbaSummary(_route, request, env, auth) {
   const credentials = summaryCredentialIds(new URL(request.url).searchParams.get('credentials'));
-  return rpc(env.ACCOUNTS, auth.account, 'dba-summary', { credentials });
+  return doRpc(env, 'ACCOUNTS', auth.account, 'dba-summary', { credentials });
 }
 
 /** Read a page of the account's most recent audit entries. */
 export function audit(_route, request, env, auth) {
   const cursor = new URL(request.url).searchParams.get('cursor');
-  return rpc(env.ACCOUNTS, auth.account, 'list', { prefix: 'audit:', reverse: true, cursor });
+  return doRpc(env, 'ACCOUNTS', auth.account, 'list', { prefix: 'audit:', reverse: true, cursor });
 }
 
 /** Fund the account in local tally for development. */
@@ -28,9 +28,9 @@ export async function devDeposit(_route, request, env, auth) {
   if (new URL(request.url).searchParams.get('dry_run') === '1') {
     return { quote_microdollars: 0, cost_microdollars: 0, development_credit_microdollars: amount };
   }
-  const { tally_account: account } = await rpc(env.ACCOUNTS, auth.account, 'account');
+  const { tally_account: account } = await doRpc(env, 'ACCOUNTS', auth.account, 'account');
   assert(account, 'dba_link_required', 'Link a devicebasedauth.org account to pay for cronly', 402);
   await devFund(env, account, amount, request.headers.get('Idempotency-Key') || crypto.randomUUID());
-  const { balance_microdollars } = await rpc(env.ACCOUNTS, auth.account, 'tally-refresh');
+  const { balance_microdollars } = await doRpc(env, 'ACCOUNTS', auth.account, 'tally-refresh');
   return { development_credit_microdollars: amount, balance_microdollars, cost_microdollars: 0 };
 }

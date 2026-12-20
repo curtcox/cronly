@@ -1,9 +1,9 @@
-import { ACCOUNT_OPERATIONS, ACCOUNT_TRANSACTION_OPERATIONS, alarmBy } from './account-operations.js';
+import { accountOperations, accountTransactionOperations, alarmBy } from './account-operations.js';
 import { runDueJobTask, flushJobTask, nextRetirementWatchdog, runRetirementWatchdog } from './job-schedule.js';
 import { pruneJobCredentials } from './job-retention.js';
 import { errorResponse } from '../utils/errors.js';
 import { operationHandler } from '../utils/do-operation.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from './rpc-client.js';
 import { settle } from './ledger.js';
 import { tallyMeter, refusalError } from './tally.js';
 import { listHolds } from './hold-storage.js';
@@ -15,12 +15,12 @@ export class AccountDO {
   async fetch(request) {
     try {
       const args = await request.json();
-      const handler = operationHandler(ACCOUNT_OPERATIONS, args.op);
+      const handler = operationHandler(accountOperations(), args.op);
       return Response.json((await handler(this, args)) ?? {});
     } catch (error) { return errorResponse(error); }
   }
   async dispatch(tx, args) {
-    return operationHandler(ACCOUNT_TRANSACTION_OPERATIONS, args.op)(this, tx, args);
+    return operationHandler(accountTransactionOperations(), args.op)(this, tx, args);
   }
   /** tally's meter for this object (settlement and lease renewal); created once. */
   meter() { return (this.tallyMeter ||= tallyMeter(this.env, this.storage)); }
@@ -60,11 +60,11 @@ export class AccountDO {
   async syncJobs() {
     for (const [key, item] of await this.storage.list({ prefix: 'sync:' })) {
       const job = await this.storage.get(`def:jobs:${item.name}`);
-      await rpc(this.env.JOBS, `${item.account}:${item.name}`, 'configure', { account: item.account, name: item.name, job: job || null });
+      await doRpc(this.env, 'JOBS', `${item.account}:${item.name}`, 'configure', { account: item.account, name: item.name, job: job || null });
       await this.storage.transaction(async tx => { const current = await tx.get(key); if (current?.version === item.version) await tx.delete(key); });
     }
     for (const [key, item] of await this.storage.list({ prefix: 'wake:' })) {
-      for (const name of item.names) await rpc(this.env.JOBS, `${item.account}:${name}`, 'wake', { reason: item.reason });
+      for (const name of item.names) await doRpc(this.env, 'JOBS', `${item.account}:${name}`, 'wake', { reason: item.reason });
       // Partial delivery can replay safely. A concurrent deposit/recovery gets
       // a new version, so an older batch cannot acknowledge its wakeup.
       await this.storage.transaction(async tx => { const current = await tx.get(key); if (current?.version === item.version) await tx.delete(key); });

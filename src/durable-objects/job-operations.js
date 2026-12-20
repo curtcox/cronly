@@ -1,5 +1,6 @@
 import { assert } from '../utils/errors.js';
-import { rpc } from '../utils/rpc.js';
+import { lazyOperationMap } from '../utils/do-operation.js';
+import { doRpc } from './rpc-client.js';
 import { digest } from '../auth/crypto.js';
 import { nextFires } from '../services/cron.js';
 import { jobDefinition } from '../services/definitions.js';
@@ -9,7 +10,7 @@ import { hasJobAuthority } from './job-authority.js';
 import { ONE_SHOT_OPERATIONS } from './one-shots.js';
 
 /** Job RPCs execute under JobDO's orchestration lock. */
-export const JOB_OPERATIONS = Object.freeze({
+export const jobOperations = lazyOperationMap(() => ({
   ...ONE_SHOT_OPERATIONS,
   async 'configure'(object, args) {
     const prior = await object.storage.get('settings');
@@ -35,7 +36,7 @@ export const JOB_OPERATIONS = Object.freeze({
     else if (!args.dry_run) assert(!prior || (prior.rate === args.rate && prior.verify === args.verify), 'idempotency_conflict', 'Trigger id already used', 409);
     assert(prior || (await object.storage.list({ prefix: 'trigger:' })).size < 100, 'trigger_limit', 'Maximum 100 triggers per job');
     const request_hash = await digest(JSON.stringify({ job: settings.name, id: args.id, revoke: !!args.revoke, ...(!args.revoke ? { rate: args.rate, ...(args.verify ? { verify: args.verify } : {}) } : {}) }));
-    const result = await rpc(object.env.ACCOUNTS, settings.account, 'bill-change', { id: `trigger:${settings.name}:${args.id}:${args.revoke ? 'revoke' : 'create'}`, request_hash, key_id: args.key_id, dry_run: args.dry_run });
+    const result = await doRpc(object.env, 'ACCOUNTS', settings.account, 'bill-change', { id: `trigger:${settings.name}:${args.id}:${args.revoke ? 'revoke' : 'create'}`, request_hash, key_id: args.key_id, dry_run: args.dry_run });
     // Revocation must preserve the creation settings: a later create replay
     // returns its original token without restoring access or rewriting state.
     const verify = args.revoke ? prior.verify : args.verify;
@@ -50,7 +51,7 @@ export const JOB_OPERATIONS = Object.freeze({
     assert((trigger.verify ?? null) === (args.verify ?? null), 'invalid_trigger', 'Invalid trigger token', 401);
     // Validate current definitions and input without consuming a token attempt
     // or replaying a prior run that used the caller's idempotency key.
-    if (args.dry_run) return rpc(object.env.ACCOUNTS, settings.account, 'prepare-run', { id: 'preview', name: settings.name, input: args.input, trigger: 'webhook', dry_run: true });
+    if (args.dry_run) return doRpc(object.env, 'ACCOUNTS', settings.account, 'prepare-run', { id: 'preview', name: settings.name, input: args.input, trigger: 'webhook', dry_run: true });
     let bucket = await object.storage.get(`trigger-rate:${args.token_id}`); const now = Date.now();
     if (!bucket || bucket.reset <= now) bucket = { count: 0, reset: now + 60000 };
     const operation = await digest(args.id);
@@ -98,4 +99,4 @@ export const JOB_OPERATIONS = Object.freeze({
   async 'run'(object, args) {
     return (await object.readRun(args.id)) || {};
   }
-});
+}));

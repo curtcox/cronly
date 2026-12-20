@@ -5,7 +5,7 @@ import { authenticate } from '../auth/middleware.js';
 import { assert } from '../utils/errors.js';
 import { operationRule } from '../utils/operation-registry.js';
 import { meterQuote } from '../utils/pricing.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 
 /** Quote an operation, applying the caller's job visibility when pricing saved work. */
 export async function quote(_route, request, env) {
@@ -20,12 +20,12 @@ export async function quote(_route, request, env) {
   if (rule.quote === 'read' && params.get('resource') === 'runs') {
     const caller = await authenticate(request, env);
     const view = quoteView(caller, ['read'], { job, prefix: params.get('prefix') || undefined });
-    action.job_count = job ? 1 : visibleJobs((await rpc(env.ACCOUNTS, caller.account, 'read-plan')).names, view).length;
+    action.job_count = job ? 1 : visibleJobs((await doRpc(env, 'ACCOUNTS', caller.account, 'read-plan')).names, view).length;
   }
   if (job && rule.quote === 'job') {
     const caller = await authenticate(request, env);
     quoteView(caller, ['read', 'run'], { job });
-    const config = await rpc(env.ACCOUNTS, caller.account, 'config');
+    const config = await doRpc(env, 'ACCOUNTS', caller.account, 'config');
     assert(Object.hasOwn(config.jobs, job), 'not_found', 'Job not found', 404);
     const savedJob = config.jobs[job];
     action = config.actions[savedJob.action];

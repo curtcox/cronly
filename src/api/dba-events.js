@@ -1,6 +1,6 @@
 import { dbaVerifier, forgetPushedDbaRevocations } from '../auth/dba.js';
 import { ApiError } from '../utils/errors.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 
 const MAX_EVENT_BYTES = 64 * 1024;
 const MAX_STATUS_URI = 2048;
@@ -31,7 +31,7 @@ export async function dbaEvent(request, env) {
     // rather than failing the delivery forever; DBA's status list still revokes that credential.
     const credentials = result.payload.credentials.filter(c => c.status.uri.length <= MAX_STATUS_URI).map(({ cid, exp, status }) => ({ cid, exp, status }));
     try {
-      for (let i = 0; i < credentials.length; i += 100) await rpc(env.DBA_REVOCATIONS, 'global', 'revoke', { credentials: credentials.slice(i, i + 100) });
+      for (let i = 0; i < credentials.length; i += 100) await doRpc(env, 'DBA_REVOCATIONS', 'global', 'revoke', { credentials: credentials.slice(i, i + 100) });
     } catch { throw new ApiError(503, 'unavailable', 'Could not record the revocation; retry'); }
     forgetPushedDbaRevocations();
   }
@@ -39,8 +39,8 @@ export async function dbaEvent(request, env) {
   if (result.type === 'events.consent') {
     const { account: dbaAccount, types, version } = result.payload;
     try {
-      const { account } = await rpc(env.DBA_LINKS, dbaAccount, 'get');
-      if (account) await rpc(env.ACCOUNTS, account, 'site-events-consent', { dba_account: dbaAccount, types, version });
+      const { account } = await doRpc(env, 'DBA_LINKS', dbaAccount, 'get');
+      if (account) await doRpc(env, 'ACCOUNTS', account, 'site-events-consent', { dba_account: dbaAccount, types, version });
     } catch { throw new ApiError(503, 'unavailable', 'Could not record the consent; retry'); }
   }
   return new Response(null, { status: 204 });

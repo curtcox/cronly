@@ -2,7 +2,7 @@
 // a prepaid event queued in the same transaction as the run's settlement, and bounded delivery
 // through a short-lived subetha publish token from DBA.
 import { assert } from '../utils/errors.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 import { price } from '../utils/pricing.js';
 import { funds } from '../durable-objects/ledger.js';
 import { metered } from '../durable-objects/metered.js';
@@ -162,7 +162,7 @@ export async function deliverSiteEvent(message, env) {
   const { account, dba_account: dbaAccount, type, jti, data } = message.body;
   try {
     const grant = await eventToken(env, dbaAccount);
-    if (grant.refused) { await rpc(env.ACCOUNTS, account, 'site-events-consent', { dba_account: dbaAccount, refused: true }); message.ack(); return; }
+    if (grant.refused) { await doRpc(env, 'ACCOUNTS', account, 'site-events-consent', { dba_account: dbaAccount, refused: true }); message.ack(); return; }
     if (!grant.types.includes(type)) { message.ack(); return; }
     const event = await signCronlyEvent(env, { acct: dbaAccount, jti, type, data });
     const response = await (env.SUBETHA_FETCH || fetch)(jobTransportUrl(env, `https://subetha.us/${grant.topic}`), {

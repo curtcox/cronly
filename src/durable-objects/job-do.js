@@ -1,11 +1,11 @@
 import { price } from '../utils/pricing.js';
 import { assert, errorResponse } from '../utils/errors.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from './rpc-client.js';
 import { nextFires } from '../services/cron.js';
 import { isDbaKeyId } from './dba-account.js';
 import { dbaStatusRevoked } from '../auth/dba.js';
 import { dispatchOneShots, oneShotTimers } from './one-shots.js';
-import { JOB_OPERATIONS } from './job-operations.js';
+import { jobOperations } from './job-operations.js';
 import { operationHandler } from '../utils/do-operation.js';
 
 const DAY = 86400000;
@@ -22,7 +22,7 @@ export class JobDO {
     } catch (error) { return errorResponse(error); }
   }
   async dispatch(args) {
-    return operationHandler(JOB_OPERATIONS, args.op, 'Unknown job operation')(this, args);
+    return operationHandler(jobOperations(), args.op, 'Unknown job operation')(this, args);
   }
   async arm() {
     const settings = await this.storage.get('settings');
@@ -43,7 +43,7 @@ export class JobDO {
   }
   async reconcile() {
     const settings = await this.storage.get('settings'); if (!settings) return;
-    const config = await rpc(this.env.ACCOUNTS, settings.account, 'config', { include_run_prices: false });
+    const config = await doRpc(this.env, 'ACCOUNTS', settings.account, 'config', { include_run_prices: false });
     settings.paused = null; delete settings.resume_at;
     settings.job = Object.hasOwn(config.jobs, settings.name) ? config.jobs[settings.name] : null;
     if (!settings.job) { settings.next_fire = null; settings.paused = 'deleted'; }
@@ -60,7 +60,7 @@ export class JobDO {
    */
   async start(args, rearm = true, finalize = null) {
     assert(this.env.COST_SAFETY_HARD_STOP !== 'true', 'cost_brake', 'Runs are paused by the operator', 503);
-    if (this.env.SAFETY && (await rpc(this.env.SAFETY, 'global', 'status')).brake) {
+    if (this.env.SAFETY && (await doRpc(this.env, 'SAFETY', 'global', 'status')).brake) {
       const prior = await this.storage.get('settings');
       if (prior) {
         const settings = { ...prior, paused: 'cost_brake' }; delete settings.resume_at;
@@ -76,7 +76,7 @@ export class JobDO {
     const prior = await this.readRun(args.id); if (prior) return { run: prior, duplicate: true, cost_microdollars: 0 };
     let reservation;
     try {
-      reservation = await rpc(this.env.ACCOUNTS, settings.account, 'prepare-run', { ...args, name: settings.name, account: settings.account, test_action: settings.job.test_action });
+      reservation = await doRpc(this.env, 'ACCOUNTS', settings.account, 'prepare-run', { ...args, name: settings.name, account: settings.account, test_action: settings.job.test_action });
     } catch (error) {
       const moneyRefusal = error.status === 402 && ['insufficient_balance', 'budget_day', 'budget_month'].includes(error.code);
       const creatorRefusal = error.details?.creator_bound && ((error.status === 401 && error.code === 'invalid_auth') || (error.status === 402 && ['key_budget_day', 'key_budget_month'].includes(error.code)));
@@ -121,7 +121,7 @@ export class JobDO {
           const completed = await this.result({ id: run.id, result: { status: 'failure', error: 'Creating credential status could not be checked', charge_microdollars: price(args.trigger === 'webhook' ? 'hook' : 'run', {}, { dba: true, unattended: true }) } });
           return { run: completed, cost_microdollars: completed.cost_microdollars || 0 };
         }
-        await rpc(this.env.ACCOUNTS, settings.account, 'settle', { id: args.id, actual: 0 });
+        await doRpc(this.env, 'ACCOUNTS', settings.account, 'settle', { id: args.id, actual: 0 });
         if (reservation.job?.creator_key_id === reservation.pending.key_id) {
           settings.paused = 'invalid_auth'; delete settings.resume_at;
           await this.publish(settings); await this.storage.put('settings', settings);
@@ -167,8 +167,8 @@ export class JobDO {
     // Keep new runs' retry input with the pending outbox: settlement removes the
     // account's execution snapshot before this object's completion can commit.
     const shouldRetry = run.trigger !== 'once' && outcome.status === 'failure' && run.attempt < (settings.job?.retries || 0);
-    const retryData = shouldRetry ? (await this.storage.get(`history:${args.id}`))?.retry || await rpc(this.env.ACCOUNTS, settings.account, 'retry-data', { id: args.id }) : {};
-    const receipt = await rpc(this.env.ACCOUNTS, settings.account, 'settle', { id: args.id, actual: outcome.charge_microdollars ?? run.reserved_microdollars, runtime: this.runtime({ ...settings, last_outcome: outcome.status }) });
+    const retryData = shouldRetry ? (await this.storage.get(`history:${args.id}`))?.retry || await doRpc(this.env, 'ACCOUNTS', settings.account, 'retry-data', { id: args.id }) : {};
+    const receipt = await doRpc(this.env, 'ACCOUNTS', settings.account, 'settle', { id: args.id, actual: outcome.charge_microdollars ?? run.reserved_microdollars, runtime: this.runtime({ ...settings, last_outcome: outcome.status }) });
     const result = { ...run, ...outcome, id: run.id, job: run.job, cost_microdollars: receipt.charged, subrequests: receipt.gateway_count ?? outcome.subrequests ?? 0, finished_at: Date.now() };
     delete result.input; delete result.key_id;
     const changed = settings.last_outcome !== result.status;
@@ -234,11 +234,11 @@ export class JobDO {
    */
   async checkDbaCredential(credentialId) {
     const account = (await this.storage.get('settings'))?.account; if (!account) return;
-    const key = await rpc(this.env.ACCOUNTS, account, 'dba-key-status', { credential_id: credentialId });
+    const key = await doRpc(this.env, 'ACCOUNTS', account, 'dba-key-status', { credential_id: credentialId });
     // Missing, revoked and expired rows are already refused by the reservation itself.
     assert(key.found && !key.revoked && key.status && key.expires_at > Date.now(), 'invalid_auth', 'The creating credential needs reapproval', 401);
     if (await dbaStatusRevoked(this.env, key.status)) {
-      await rpc(this.env.ACCOUNTS, account, 'dba-key-revoked', { credential_id: credentialId });
+      await doRpc(this.env, 'ACCOUNTS', account, 'dba-key-revoked', { credential_id: credentialId });
       assert(false, 'invalid_auth', 'The creating credential was revoked', 401);
     }
   }
@@ -297,7 +297,7 @@ export class JobDO {
     return summary;
   }
   async publish(settings) {
-    await rpc(this.env.ACCOUNTS, settings.account, 'job-runtime', { name: settings.name, runtime: this.runtime(settings) });
+    await doRpc(this.env, 'ACCOUNTS', settings.account, 'job-runtime', { name: settings.name, runtime: this.runtime(settings) });
   }
   runtime(settings) { return { next_fire: settings.next_fire, paused: settings.paused, last_outcome: settings.last_outcome || null }; }
   async prune() {

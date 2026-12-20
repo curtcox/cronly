@@ -1,6 +1,6 @@
 import { operationHandler } from '../utils/do-operation.js';
 import { assert, errorResponse } from '../utils/errors.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from './rpc-client.js';
 import { validateName } from '../services/definitions.js';
 
 const PRUNE_EVERY_MS = 3600 * 1000;
@@ -20,7 +20,7 @@ export class DbaRevocationsDO {
       // Never call back while the storage transaction is held. Watch registration returns an
       // existing revocation, allowing the coordinator to mark its account without a deadlock.
       if (result.callbacks) {
-        const delivered = await Promise.allSettled(result.callbacks.map(watch => rpc(this.env.ACCOUNTS, watch.account, 'job-dba-revoked', { name: watch.name, cid: watch.cid })));
+        const delivered = await Promise.allSettled(result.callbacks.map(watch => doRpc(this.env, 'ACCOUNTS', watch.account, 'job-dba-revoked', { name: watch.name, cid: watch.cid })));
         assert(delivered.every(item => item.status === 'fulfilled'), 'unavailable', 'Could not notify every job; retry the signed event', 503);
         delete result.callbacks;
       }

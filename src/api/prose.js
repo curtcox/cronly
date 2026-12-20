@@ -1,5 +1,5 @@
 import { ApiError, assert, readJson } from '../utils/errors.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 import { callProse, proseQuote } from '../services/llm.js';
 import { cron, explainCron } from '../services/cron.js';
 import { proseBroker, proseCredential } from './prose-access.js';
@@ -33,7 +33,7 @@ export async function prose(route, request, env, auth) {
   // before any hold.
   const access = await proseCredential(env, auth.account);
   const id = `prose:${auth.key_id || 'session'}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`;
-  const started = await rpc(env.ACCOUNTS, auth.account, 'begin-prose', { id, mode, request_hash: await digest(JSON.stringify({ mode, input })), key_id: auth.key_id });
+  const started = await doRpc(env, 'ACCOUNTS', auth.account, 'begin-prose', { id, mode, request_hash: await digest(JSON.stringify({ mode, input })), key_id: auth.key_id });
   if (started.duplicate) { if (started.response?.failed) throw new ApiError(started.response.failure_status || 502, started.response.code, started.response.error, { cost_microdollars: started.response.cost_microdollars }); assert(started.response, 'request_in_progress', 'Request already started; retry later or inspect transactions', 409); return started.response; }
   const { config, base_hash, amount: quote } = started;
   // Reuse the history the model saw: retention or newer runs must not invalidate
@@ -43,7 +43,7 @@ export async function prose(route, request, env, auth) {
   const readTool = async name => {
     if (name === 'list_jobs') return config.jobs;
     if (name === 'recent_runs') return (await readRuns()).slice(0, 10);
-    return forecast ||= Promise.all([rpc(env.ACCOUNTS, auth.account, 'account'), rpc(env.ACCOUNTS, auth.account, 'activity')])
+    return forecast ||= Promise.all([doRpc(env, 'ACCOUNTS', auth.account, 'account'), doRpc(env, 'ACCOUNTS', auth.account, 'activity')])
       .then(([balance, activity]) => projection(config, balance, activity.counts));
   };
   let response;
@@ -63,7 +63,7 @@ export async function prose(route, request, env, auth) {
     if (mode === 'change') {
       assert(Array.isArray(value.operations), 'invalid_proposal', 'Invalid change proposal', 502);
       const operations = value.operations.map(op => { assert(['variables', 'actions', 'jobs'].includes(op.kind), 'invalid_proposal', 'Unsupported proposed change'); return { kind: op.kind, name: op.name, delete: op.delete, value: op.delete ? undefined : JSON.parse(op.value_json) }; });
-      const proposal = await rpc(env.ACCOUNTS, auth.account, 'save-proposal', { id, operations, base_hash, explanation: value.explanation });
+      const proposal = await doRpc(env, 'ACCOUNTS', auth.account, 'save-proposal', { id, operations, base_hash, explanation: value.explanation });
       value = { ...proposal, explanation: value.explanation, diff: proposalDiff(config, operations) };
     }
     response = { ...value, quote_microdollars: mode === 'change' ? value.quote_microdollars : quote, maximum_prose_microdollars: quote, dba_cost_microdollars: result.dba_cost_microdollars, cost_microdollars: quote };
@@ -76,7 +76,7 @@ export async function prose(route, request, env, auth) {
   }
   // Finalization failures must not reinterpret a successful provider result. Its
   // transaction may have committed even when the acknowledgement was lost.
-  const saved = await rpc(env.ACCOUNTS, auth.account, 'finish-prose', { id, actual: response.cost_microdollars, response });
+  const saved = await doRpc(env, 'ACCOUNTS', auth.account, 'finish-prose', { id, actual: response.cost_microdollars, response });
   if (saved.failed) throw new ApiError(saved.failure_status || 502, saved.code, saved.error, { cost_microdollars: saved.cost_microdollars, ...(saved.dba_code ? { dba_code: saved.dba_code } : {}) });
   return saved;
 }
@@ -84,9 +84,9 @@ export async function prose(route, request, env, auth) {
 export async function applyProposal(route, request, env, auth) {
   const input = await readJson(request);
   const dry_run = new URL(request.url).searchParams.get('dry_run') === '1';
-  const result = await rpc(env.ACCOUNTS, auth.account, 'apply-proposal', { id: route.params.id, account: auth.account, key_id: auth.key_id, via: auth.via, expected_quote: input.quote_microdollars, dry_run });
+  const result = await doRpc(env, 'ACCOUNTS', auth.account, 'apply-proposal', { id: route.params.id, account: auth.account, key_id: auth.key_id, via: auth.via, expected_quote: input.quote_microdollars, dry_run });
   if (!dry_run) {
-    try { await rpc(env.ACCOUNTS, auth.account, 'sync-jobs'); } catch { /* Durable outbox retries. */ }
+    try { await doRpc(env, 'ACCOUNTS', auth.account, 'sync-jobs'); } catch { /* Durable outbox retries. */ }
   }
   return result;
 }

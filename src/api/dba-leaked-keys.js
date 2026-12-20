@@ -8,7 +8,7 @@
 import { dbaVerifier } from '../auth/dba.js';
 import { verifyToken, digest } from '../auth/crypto.js';
 import { ApiError } from '../utils/errors.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 import { verifyLeakedKeys, LEAKED_KEYS_MAX_LENGTH } from '../vendor/devicebasedauth/index.js';
 
 async function judge(env, entry) {
@@ -16,12 +16,12 @@ async function judge(env, entry) {
     if (entry.token.startsWith('crk_')) {
       const key = await verifyToken(entry.token, 'crk_', env.TOKEN_SIGNING_KEY);
       if (!key || typeof key.account !== 'string' || typeof key.id !== 'string') return 'false_positive';
-      return (await rpc(env.ACCOUNTS, key.account, 'leaked-key', { id: key.id, hash: await digest(entry.token), url: entry.url })).label;
+      return (await doRpc(env, 'ACCOUNTS', key.account, 'leaked-key', { id: key.id, hash: await digest(entry.token), url: entry.url })).label;
     }
     if (entry.token.startsWith('tk_')) {
       const token = await verifyToken(entry.token, 'tk_', env.TOKEN_SIGNING_KEY);
       if (!token || typeof token.account !== 'string' || typeof token.job !== 'string' || typeof token.id !== 'string') return 'false_positive';
-      return (await rpc(env.JOBS, `${token.account}:${token.job}`, 'leaked-trigger', { id: token.id })).label;
+      return (await doRpc(env, 'JOBS', `${token.account}:${token.job}`, 'leaked-trigger', { id: token.id })).label;
     }
     return 'false_positive';
   } catch (error) {

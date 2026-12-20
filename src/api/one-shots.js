@@ -1,4 +1,4 @@
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 import { assert, readJson } from '../utils/errors.js';
 import { digest } from '../auth/crypto.js';
 import { validateName } from '../services/definitions.js';
@@ -8,8 +8,8 @@ export async function oneShotsApi(route, request, env, auth) {
   const name = validateName(route.params.name);
   const target = `${auth.account}:${name}`;
   const dry_run = new URL(request.url).searchParams.get('dry_run') === '1';
-  if (request.method === 'GET') return rpc(env.JOBS, target, route.params.id ? 'once-read' : 'once-list', { id: route.params.id });
-  if (request.method === 'DELETE') return rpc(env.JOBS, target, 'once-cancel', { id: route.params.id, key_id: auth.key_id, dry_run, dba: auth.dba?.verifications || !!auth.dba });
+  if (request.method === 'GET') return doRpc(env, 'JOBS', target, route.params.id ? 'once-read' : 'once-list', { id: route.params.id });
+  if (request.method === 'DELETE') return doRpc(env, 'JOBS', target, 'once-cancel', { id: route.params.id, key_id: auth.key_id, dry_run, dba: auth.dba?.verifications || !!auth.dba });
   const body = await readJson(request, 12000);
   assert(body && typeof body === 'object' && !Array.isArray(body), 'invalid_once', 'Send a JSON object');
   assert(Object.keys(body).every(k => ['at', 'input', 'definition_hash', 'execution_limit_microdollars'].includes(k)), 'invalid_once', 'Send at, optional input and the reviewed definition hash and execution limit');
@@ -19,5 +19,5 @@ export async function oneShotsApi(route, request, env, auth) {
   const token = request.headers.get('Idempotency-Key');
   assert(dry_run || typeof token === 'string' && /^[\x21-\x7e]{1,128}$/.test(token), 'idempotency_required', 'Send an Idempotency-Key of at most 128 visible ASCII characters');
   const id = await digest(`${auth.key_id || 'session'}:${token || 'preview'}`);
-  return rpc(env.JOBS, target, 'once-create', { id, at, input: body.input ?? {}, approved_definition: body.definition_hash, execution_limit: body.execution_limit_microdollars, key_id: auth.key_id, dry_run, dba: auth.dba?.verifications || !!auth.dba });
+  return doRpc(env, 'JOBS', target, 'once-create', { id, at, input: body.input ?? {}, approved_definition: body.definition_hash, execution_limit: body.execution_limit_microdollars, key_id: auth.key_id, dry_run, dba: auth.dba?.verifications || !!auth.dba });
 }

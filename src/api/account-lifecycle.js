@@ -1,5 +1,5 @@
 import { readJson } from '../utils/errors.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 
 const free = { quote_microdollars: 0, cost_microdollars: 0 };
 
@@ -9,11 +9,11 @@ const free = { quote_microdollars: 0, cost_microdollars: 0 };
  * and no running work; it then releases the devicebasedauth.org link claim (DBA B11 J8).
  */
 export async function accountLifecycle(route, request, env, auth) {
-  if (route.handler === 'account-export') return { ...await rpc(env.ACCOUNTS, auth.account, 'export-account'), cost_microdollars: 0 };
+  if (route.handler === 'account-export') return { ...await doRpc(env, 'ACCOUNTS', auth.account, 'export-account'), cost_microdollars: 0 };
   if (new URL(request.url).searchParams.get('dry_run') === '1') return free;
   const body = await readJson(request);
-  const result = await rpc(env.ACCOUNTS, auth.account, 'close-account', { confirm: body.confirm });
-  if (result.previous_dba_account) await rpc(env.DBA_LINKS, result.previous_dba_account, 'release', { account: auth.account });
+  const result = await doRpc(env, 'ACCOUNTS', auth.account, 'close-account', { confirm: body.confirm });
+  if (result.previous_dba_account) await doRpc(env, 'DBA_LINKS', result.previous_dba_account, 'release', { account: auth.account });
   const { previous_dba_account: _previous, ...closed } = result;
   return { ...closed, cost_microdollars: 0 };
 }

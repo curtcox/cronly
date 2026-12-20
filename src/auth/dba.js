@@ -18,7 +18,7 @@ import { createRttChallenger, rttChallengeNeeded } from '../vendor/devicebasedau
 import { DBA_MAX_VERIFICATIONS } from '../utils/cost-policy.js';
 import { USER_SCOPES } from './scopes.js';
 import { assert } from '../utils/errors.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 
 /** cronly's audience, action namespace and OIDC client id at devicebasedauth.org. */
 export const DBA_AUDIENCE = 'cronly.org';
@@ -170,7 +170,7 @@ export async function pushedDbaRevoked(env, status) {
   const cached = cache.keys.get(key);
   if (cached && cached.until > Date.now()) return cached.revoked;
   try {
-    const result = await rpc(env.DBA_REVOCATIONS, 'global', 'is-revoked', { status });
+    const result = await doRpc(env, 'DBA_REVOCATIONS', 'global', 'is-revoked', { status });
     if (cache.keys.size >= 10000) cache.keys.delete(cache.keys.keys().next().value);
     cache.keys.set(key, { revoked: result.revoked === true, until: Date.now() + PUSHED_TTL_MS });
     return result.revoked === true;
@@ -214,7 +214,7 @@ export async function authenticateDba(request, env) {
   assert(!await pushedDbaRevoked(env, status), 'revoked', 'This devicebasedauth.org credential was revoked', 401);
   const notLinked = [`Link devicebasedauth.org account ${payload.acct} to your cronly account first`, 403, { dba_account: payload.acct }];
   // The index names the account; the account's dba-authenticate must confirm it.
-  const account = env.DBA_LINKS ? (await rpc(env.DBA_LINKS, payload.acct, 'get')).account : null;
+  const account = env.DBA_LINKS ? (await doRpc(env, 'DBA_LINKS', payload.acct, 'get')).account : null;
   assert(account, 'account_not_linked', ...notLinked);
   // `net.client` address rules: CIDRs match CF-Connecting-IP inside decide; DNS names are
   // looked up first. Latency rules use the round trip a timed DPoP nonce measured (if any).
@@ -231,7 +231,7 @@ export async function authenticateDba(request, env) {
   assert(!service || (payload.svc === 'joined-view' && auth.kind === 'access' && payload.exp - payload.iat <= 300 && offline.every(s => s === 'account:read') && !online.length), 'invalid_service', 'Only read-only joined-view service tokens are supported', 403);
   // DBA never grants a connector cronly:session; should one carry it, it still opens no session.
   const session = !connector && offline.includes('session');
-  await rpc(env.ACCOUNTS, account, 'dba-authenticate', {
+  await doRpc(env, 'ACCOUNTS', account, 'dba-authenticate', {
     ...(service ? { service: payload.svc } : {}), ...(connector ? { connector: payload.client_id.slice(0, 512) } : {}),
     dba_account: payload.acct, credential_id: payload.cid, device_id: connector ? null : payload.sub,
     device_name: typeof payload.device?.name === 'string' ? payload.device.name.slice(0, 64) : null,

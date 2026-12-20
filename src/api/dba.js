@@ -1,5 +1,5 @@
 import { assert, readJson, ApiError } from '../utils/errors.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 import { dbaIssuer, dbaOidc } from '../auth/dba.js';
 import { meterQuote } from '../utils/pricing.js';
 import { linkApprovalSeconds } from '../durable-objects/dba-account.js';
@@ -23,37 +23,37 @@ export async function dbaLink(route, request, env, auth) {
       const input = request.body ? await readJson(request, 8192) : {};
       const approval_timeout_seconds = linkApprovalSeconds(input.approval_timeout_seconds);
       if (dryRun) return meterQuote('dba_link');
-      await rpc(env.ACCOUNTS, auth.account, 'rate-limit', { id: 'dba-link', limit: 10 });
+      await doRpc(env, 'ACCOUNTS', auth.account, 'rate-limit', { id: 'dba-link', limit: 10 });
       const { url, state } = await reach(() => dbaOidc(env).begin());
-      const { expires_at, cost_microdollars, charge_on_completion } = await rpc(env.ACCOUNTS, auth.account, 'dba-link-begin', { oidc: state, approval_timeout_seconds });
+      const { expires_at, cost_microdollars, charge_on_completion } = await doRpc(env, 'ACCOUNTS', auth.account, 'dba-link-begin', { oidc: state, approval_timeout_seconds });
       return { url, expires_at, cost_microdollars, charge_on_completion };
     }
     case 'dba-link-finish': {
       const body = await readJson(request, 8192);
       assert(typeof body.code === 'string' && body.code.length > 0 && body.code.length <= 2048, 'invalid_code', 'Expected the authorization code from devicebasedauth.org');
       assert(typeof body.state === 'string' && body.state.length > 0 && body.state.length <= 256, 'invalid_state', 'Expected the state from devicebasedauth.org');
-      if (dryRun) return rpc(env.ACCOUNTS, auth.account, 'dba-link-finish-quote', { state: body.state });
-      await rpc(env.ACCOUNTS, auth.account, 'rate-limit', { id: 'dba-link', limit: 10 });
-      const { oidc, charge_on_completion } = await rpc(env.ACCOUNTS, auth.account, 'dba-link-take', { state: body.state });
+      if (dryRun) return doRpc(env, 'ACCOUNTS', auth.account, 'dba-link-finish-quote', { state: body.state });
+      await doRpc(env, 'ACCOUNTS', auth.account, 'rate-limit', { id: 'dba-link', limit: 10 });
+      const { oidc, charge_on_completion } = await doRpc(env, 'ACCOUNTS', auth.account, 'dba-link-take', { state: body.state });
       const claims = await reach(() => dbaOidc(env).finish({ code: body.code, state: body.state }, oidc));
       const dbaAccount = claims.acct ?? claims.sub;
       assert(typeof dbaAccount === 'string' && DBA_ACCOUNT.test(dbaAccount), 'dba_link_failed', 'devicebasedauth.org did not name an account', 502);
       await claim(env, dbaAccount, auth.account);
       // The index claim comes first and the account row confirms it; until both agree the link
       // authorizes nothing, so an interruption here cannot let credentials in.
-      const { previous, cost_microdollars } = await rpc(env.ACCOUNTS, auth.account, 'dba-link-set', {
+      const { previous, cost_microdollars } = await doRpc(env, 'ACCOUNTS', auth.account, 'dba-link-set', {
         dba_account: dbaAccount, subject: claims.sub, issuer: dbaIssuer(env),
         ...(charge_on_completion ? { deferred_charge_state: body.state } : {})
       });
-      if (previous && previous !== dbaAccount) await rpc(env.DBA_LINKS, previous, 'release', { account: auth.account });
+      if (previous && previous !== dbaAccount) await doRpc(env, 'DBA_LINKS', previous, 'release', { account: auth.account });
       return { ...await status(env, auth.account), cost_microdollars };
     }
     case 'dba-link-delete': {
       if (dryRun) return free;
-      await rpc(env.ACCOUNTS, auth.account, 'rate-limit', { id: 'dba-link', limit: 10 });
+      await doRpc(env, 'ACCOUNTS', auth.account, 'rate-limit', { id: 'dba-link', limit: 10 });
       // Clear the confirming row first: credentials stop working even if the release fails.
-      const { previous } = await rpc(env.ACCOUNTS, auth.account, 'dba-unlink');
-      if (previous) await rpc(env.DBA_LINKS, previous, 'release', { account: auth.account });
+      const { previous } = await doRpc(env, 'ACCOUNTS', auth.account, 'dba-unlink');
+      if (previous) await doRpc(env, 'DBA_LINKS', previous, 'release', { account: auth.account });
       return status(env, auth.account);
     }
   }
@@ -61,18 +61,18 @@ export async function dbaLink(route, request, env, auth) {
 
 /** Claim the DBA account for this cronly account, taking over only a claim nobody confirms. */
 async function claim(env, dbaAccount, account) {
-  let result = await rpc(env.DBA_LINKS, dbaAccount, 'claim', { account });
+  let result = await doRpc(env, 'DBA_LINKS', dbaAccount, 'claim', { account });
   if (result.claimed) return;
-  const holder = await rpc(env.ACCOUNTS, result.account, 'dba-link-status');
+  const holder = await doRpc(env, 'ACCOUNTS', result.account, 'dba-link-status');
   assert(holder.dba_account !== dbaAccount, 'dba_account_linked', 'This devicebasedauth.org account is already linked to another cronly account; unlink it there first', 409);
-  result = await rpc(env.DBA_LINKS, dbaAccount, 'claim', { account, replace: result.account });
+  result = await doRpc(env, 'DBA_LINKS', dbaAccount, 'claim', { account, replace: result.account });
   assert(result.claimed, 'dba_account_linked', 'This devicebasedauth.org account is already linked to another cronly account; unlink it there first', 409);
 }
 
 /** The account's view, confirmed against the global index (a superseded link reads as unlinked). */
 async function status(env, account) {
-  const view = await rpc(env.ACCOUNTS, account, 'dba-link-status');
-  const active = view.linked && (await rpc(env.DBA_LINKS, view.dba_account, 'get')).account === account;
+  const view = await doRpc(env, 'ACCOUNTS', account, 'dba-link-status');
+  const active = view.linked && (await doRpc(env, 'DBA_LINKS', view.dba_account, 'get')).account === account;
   return { ...view, linked: active, superseded: view.linked && !active, issuer: dbaIssuer(env), ...free };
 }
 

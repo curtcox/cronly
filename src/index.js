@@ -12,7 +12,7 @@ import { runCostMonitor } from './services/cost-monitor.js';
 import { deliverSiteEvent } from './services/site-event-producer.js';
 import { assert, errorResponse } from './utils/errors.js';
 import { moneyHeaders, quoteAliases } from './utils/money-response.js';
-import { rpc } from './utils/rpc.js';
+import { doRpc } from './durable-objects/rpc-client.js';
 
 export { API_ROUTES, matchRoute } from './api/routes.js';
 export { DomainProofDO } from './api/domain-proof.js';
@@ -61,27 +61,27 @@ const worker = {
       assert(canAccess(auth, route.access), 'insufficient_scope', 'Credential does not allow this operation', 403);
       // Protocol routes own their responses. MCP tool requests reenter the ordinary metering path.
       if (route.rawResponse) return await route.dispatch(route, request, env, auth, context);
-      if (auth) await rpc(env.ACCOUNTS, auth.account, 'rate-limit', { id: 'api', limit: 120 });
+      if (auth) await doRpc(env, 'ACCOUNTS', auth.account, 'rate-limit', { id: 'api', limit: 120 });
       const readQuote = auth && request.method === 'GET' && new URL(request.url).searchParams.get('dry_run') === '1';
       let quotedRead = { quote_microdollars: 0, cost_microdollars: 0 };
       if (route.handler === 'dba-summary') {
-        const metered = await rpc(env.ACCOUNTS, auth.account, 'meter-summary', { id: `read:${crypto.randomUUID()}`, key_id: auth.key_id, service: auth.dba?.service === 'joined-view', dba: auth.dba?.verifications || !!auth.dba, dry_run: !!readQuote });
+        const metered = await doRpc(env, 'ACCOUNTS', auth.account, 'meter-summary', { id: `read:${crypto.randomUUID()}`, key_id: auth.key_id, service: auth.dba?.service === 'joined-view', dba: auth.dba?.verifications || !!auth.dba, dry_run: !!readQuote });
         context.cost += metered.cost_microdollars; quotedRead = metered;
       } else if (auth?.key_id && request.method === 'GET') {
-        const metered = await rpc(env.ACCOUNTS, auth.account, 'meter-read', { id: `read:${crypto.randomUUID()}`, key_id: auth.key_id, resource: route.handler === 'runs' ? 'runs' : null, job: new URL(request.url).searchParams.get('job'), prefix: new URL(request.url).searchParams.get('prefix') || undefined, patterns: auth.job_patterns, dry_run: !!readQuote, ...(auth.dba ? { dba: auth.dba.verifications || true } : {}) }); context.cost += metered.cost_microdollars; auth.read_names = metered.names; quotedRead = metered;
+        const metered = await doRpc(env, 'ACCOUNTS', auth.account, 'meter-read', { id: `read:${crypto.randomUUID()}`, key_id: auth.key_id, resource: route.handler === 'runs' ? 'runs' : null, job: new URL(request.url).searchParams.get('job'), prefix: new URL(request.url).searchParams.get('prefix') || undefined, patterns: auth.job_patterns, dry_run: !!readQuote, ...(auth.dba ? { dba: auth.dba.verifications || true } : {}) }); context.cost += metered.cost_microdollars; auth.read_names = metered.names; quotedRead = metered;
       }
       if (readQuote) {
-        const balance = await rpc(env.ACCOUNTS, auth.account, 'dba-summary');
+        const balance = await doRpc(env, 'ACCOUNTS', auth.account, 'dba-summary');
         const result = { dry_run: true, ...quotedRead, ...quoteAliases(quotedRead, route.handler, balance) };
         return Response.json(result, { headers: moneyHeaders(result) });
       }
       const data = await route.dispatch(route, request, env, auth);
-      const balance = route.handler === 'dba-summary' ? data : auth ? await rpc(env.ACCOUNTS, auth.account, 'account') : {};
+      const balance = route.handler === 'dba-summary' ? data : auth ? await doRpc(env, 'ACCOUNTS', auth.account, 'account') : {};
       if (route.handler === 'runs' && new URL(request.url).searchParams.get('format') === 'ndjson') return new Response(data.items.map(item => JSON.stringify(item)).join('\n') + '\n', { headers: { 'content-type': 'application/x-ndjson', 'X-Next-Before': String(data.next_before || ''), 'X-Next-Cursor': data.next_cursor || '', 'X-Cost-Microdollars': String(context.cost), 'X-Balance-Microdollars': String(balance.balance_microdollars) } });
       const result = { balance_microdollars: balance.balance_microdollars, ...data, cost_microdollars: context.cost + (Number.isSafeInteger(data?.cost_microdollars) ? data.cost_microdollars : 0), ...((new URL(request.url).searchParams.get('dry_run') === '1' || route.handler === 'quote') ? quoteAliases(data, urlOperation(request, route), auth ? balance : undefined) : {}) };
       return Response.json(result, { headers: { ...moneyHeaders(result), ...(path.startsWith('/hook/') ? { 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'X-Cost-Microdollars, X-Balance-Microdollars' } : {}) } });
     } catch (error) {
-      let balance; if (auth) { try { balance = (await rpc(env.ACCOUNTS, auth.account, path === '/api/dba/summary' ? 'dba-summary' : 'account')).balance_microdollars; } catch { /* Preserve the original failure. */ } }
+      let balance; if (auth) { try { balance = (await doRpc(env, 'ACCOUNTS', auth.account, path === '/api/dba/summary' ? 'dba-summary' : 'account')).balance_microdollars; } catch { /* Preserve the original failure. */ } }
       error.details = { ...error.details, cost_microdollars: context.cost + (Number.isSafeInteger(error.details?.cost_microdollars) ? error.details.cost_microdollars : 0), balance_microdollars: error.details?.balance_microdollars ?? balance };
       // Money is added in tally; deposit_url stays as an alias of topup_url (DBA spec/conventions.md).
       if (['insufficient_balance', 'dba_link_required'].includes(error.code)) { error.details.topup_url = topupUrl(env); error.details.deposit_url = error.details.topup_url; }

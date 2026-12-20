@@ -1,27 +1,27 @@
 import { boundLog } from './logs.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 import { decryptSecret } from './secrets.js';
 import { executeHttp } from './http.js';
 /** Claim a prepaid run once; queue redelivery may retry reporting but never the external call. */
 export async function consume(message, env, ctx) {
   const { account, name, id } = message.body;
   let execution;
-  try { execution = await rpc(env.ACCOUNTS, account, 'claim-run', { id }); }
+  try { execution = await doRpc(env, 'ACCOUNTS', account, 'claim-run', { id }); }
   catch (error) {
     if (error.code === 'expired_run') {
       // Settlement can remove the hold before outcome publication/cleanup finishes.
-      await rpc(env.JOBS, `${account}:${name}`, 'recover-result', { id });
+      await doRpc(env, 'JOBS', `${account}:${name}`, 'recover-result', { id });
       message.ack(); return;
     }
     throw error;
   }
   if (execution.duplicate) {
-    await rpc(env.JOBS, `${account}:${name}`, 'recover-result', { id });
+    await doRpc(env, 'JOBS', `${account}:${name}`, 'recover-result', { id });
     message.ack(); return;
   }
   let result;
   try {
-    if (env.COST_SAFETY_HARD_STOP === 'true' || (env.SAFETY && (await rpc(env.SAFETY, 'global', 'status')).brake)) {
+    if (env.COST_SAFETY_HARD_STOP === 'true' || (env.SAFETY && (await doRpc(env, 'SAFETY', 'global', 'status')).brake)) {
       result = { status: 'failure', error: 'Paused by cost safety brake', charge_microdollars: 0 };
     } else {
       const secrets = {};
@@ -39,6 +39,6 @@ export async function consume(message, env, ctx) {
     }
   } catch { result = { status: 'failure', error: 'Action failed or exceeded its limits' }; }
   // Store the outcome before acknowledging. On reporting failure, the hold still bounds cost.
-  await rpc(env.JOBS, `${account}:${name}`, 'result', { id, result: boundLog(result) });
+  await doRpc(env, 'JOBS', `${account}:${name}`, 'result', { id, result: boundLog(result) });
   message.ack();
 }

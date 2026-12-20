@@ -1,5 +1,5 @@
 import { ApiError } from './errors.js';
-/** Invoke an internal DO operation through its private namespace binding. */
+/** Send an internal JSON RPC. Production callers use the checked doRpc client. */
 export async function rpc(namespace, id, op, args = {}) {
   const response = await namespace.get(namespace.idFromName(id)).fetch(new Request('https://internal/', {
     method: 'POST', body: JSON.stringify({ ...args, op })

@@ -1,13 +1,13 @@
 import { subethaTriggerSecret, subethaHook } from './subetha-hooks.js';
 import { signToken, verifyToken, digest } from './crypto.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 import { assert, readJson, readText } from '../utils/errors.js';
 import { githubTriggerSecret, githubSignatureValid, githubSummary, GITHUB_HOOK_BYTES } from './github-hooks.js';
 /** Manage signed job-only credentials; revocation state stays with the job. */
 export async function triggers(route, request, env, auth) {
-  const name = route.params.name; const config = await rpc(env.ACCOUNTS, auth.account, 'config');
+  const name = route.params.name; const config = await doRpc(env, 'ACCOUNTS', auth.account, 'config');
   assert(Object.hasOwn(config.jobs, name), 'not_found', 'Job not found', 404);
-  if (request.method === 'GET') return rpc(env.JOBS, `${auth.account}:${name}`, 'triggers');
+  if (request.method === 'GET') return doRpc(env, 'JOBS', `${auth.account}:${name}`, 'triggers');
   const idempotency = request.headers.get('Idempotency-Key') || crypto.randomUUID();
   const id = route.params.id || (await digest(`${auth.account}:${name}:${idempotency}`)).slice(0, 32);
   const body = request.method === 'DELETE' ? {} : await readJson(request);
@@ -15,7 +15,7 @@ export async function triggers(route, request, env, auth) {
   assert(Number.isInteger(rate) && rate >= 1 && rate <= 60, 'invalid_rate', 'Trigger rate must be 1–60 per minute');
   assert(body.verify === undefined || (body.verify && typeof body.verify === 'object' && Object.keys(body.verify).length === 1 && (body.verify.github === true || body.verify.subetha === true)), 'invalid_verify', 'verify may only be { "github": true } or { "subetha": true }');
   const verify = body.verify?.github ? 'github' : body.verify?.subetha ? 'subetha' : undefined;
-  const result = await rpc(env.JOBS, `${auth.account}:${name}`, 'change-trigger', { id, rate, ...(verify ? { verify } : {}), revoke: request.method === 'DELETE', key_id: auth.key_id, dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
+  const result = await doRpc(env, 'JOBS', `${auth.account}:${name}`, 'change-trigger', { id, rate, ...(verify ? { verify } : {}), revoke: request.method === 'DELETE', key_id: auth.key_id, dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
   const token = request.method === 'DELETE' || new URL(request.url).searchParams.get('dry_run') === '1' ? undefined : await signToken('tk_', { account: auth.account, job: name, id, ...(verify ? { v: verify } : {}) }, env.TOKEN_SIGNING_KEY);
   // The transport secret is shown only with the create receipt, never in trigger listings.
   const secret = token && verify ? await (verify === 'github' ? githubTriggerSecret : subethaTriggerSecret)(env, auth.account, name, id) : undefined;
@@ -28,7 +28,7 @@ export async function hook(route, request, env) {
   if (token.v === 'github') return githubHook(token, request, env);
   if (token.v === 'subetha') return subethaHook(token, request, env);
   const input = request.method === 'POST' ? await readJson(request, 8192) : {};
-  return rpc(env.JOBS, `${token.account}:${token.job}`, 'hook', { token_id: token.id, id: `${token.account}:${token.job}:webhook:${token.id}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`, input, dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
+  return doRpc(env, 'JOBS', `${token.account}:${token.job}`, 'hook', { token_id: token.id, id: `${token.account}:${token.job}:webhook:${token.id}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`, input, dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
 }
 /** A GitHub-verified trigger: signature first, then the delivery id as the idempotency key. */
 async function githubHook(token, request, env) {
@@ -42,5 +42,5 @@ async function githubHook(token, request, env) {
   if (event === 'ping') return { ok: true, ping: true };
   let payload;
   try { payload = JSON.parse(body); } catch { assert(false, 'invalid_json', 'Set the webhook\'s content type to application/json'); }
-  return rpc(env.JOBS, `${token.account}:${token.job}`, 'hook', { token_id: token.id, verify: 'github', id: `${token.account}:${token.job}:webhook:${token.id}:gh:${delivery}`, input: Object.fromEntries(Object.entries(githubSummary(event, delivery, payload)).map(([k, v]) => [`github_${k}`, v])), dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
+  return doRpc(env, 'JOBS', `${token.account}:${token.job}`, 'hook', { token_id: token.id, verify: 'github', id: `${token.account}:${token.job}:webhook:${token.id}:gh:${delivery}`, input: Object.fromEntries(Object.entries(githubSummary(event, delivery, payload)).map(([k, v]) => [`github_${k}`, v])), dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
 }

@@ -11,7 +11,7 @@ import { PUBLIC, SESSION, ACCOUNT_SESSION, USER_SCOPES, canAccess } from './scop
 import { DBA_NAMESPACE, dbaVerifier } from './dba.js';
 import { ApiError, readText } from '../utils/errors.js';
 import { references } from '../executor/templates.js';
-import { rpc } from '../utils/rpc.js';
+import { doRpc } from '../durable-objects/rpc-client.js';
 import { JOB_PREFIX } from './job-patterns.js';
 
 /** The scope a route needs that this credential could get only online, or null. */
@@ -68,7 +68,7 @@ const historyResource = job => typeof job === 'string' && job.startsWith('_test:
 async function dbaResources(request, env, auth, route) {
   if (route.handler === 'run-detail') {
     let job;
-    try { ({ job } = await rpc(env.ACCOUNTS, auth.account, 'run-route', { id: route.params.id })); } catch (error) { if (error.code === 'not_found') return []; throw error; }
+    try { ({ job } = await doRpc(env, 'ACCOUNTS', auth.account, 'run-route', { id: route.params.id })); } catch (error) { if (error.code === 'not_found') return []; throw error; }
     const resource = historyResource(job);
     return resource ? [resource] : [];
   }
@@ -208,17 +208,17 @@ async function decideOnline(request, env, auth, scope, resource) {
   if (new URL(request.url).searchParams.get('dry_run') === '1') throw new ApiError(403, 'online_decision_required', `${action} needs a devicebasedauth.org decision, which dry runs do not make; send the request without dry_run`);
   if (!env.DBA_API_KEY) throw new ApiError(403, 'online_required', `This devicebasedauth.org grant for ${action} needs an online check, which cronly.org has not enabled`);
   const id = `dba-decision:${crypto.randomUUID()}`;
-  const { amount } = await rpc(env.ACCOUNTS, auth.account, 'reserve-dba-decision', { id, key_id: auth.key_id });
+  const { amount } = await doRpc(env, 'ACCOUNTS', auth.account, 'reserve-dba-decision', { id, key_id: auth.key_id });
   let result;
   try { result = await dbaVerifier(env).verifyOnline(request, { action, ...(resource ? { resource } : {}) }); }
   catch {
-    await rpc(env.ACCOUNTS, auth.account, 'settle', { id, actual: 0 });
+    await doRpc(env, 'ACCOUNTS', auth.account, 'settle', { id, actual: 0 });
     throw new ApiError(503, 'dba_unavailable', 'Could not reach devicebasedauth.org for an online check');
   }
   // DBA decided (and billed cronly) only when it allowed (200), refused the action (403) or the
   // credential (401). Anything else, including 429, 5xx and its 402 (reported as 503), is no decision.
   const decided = [200, 401, 403].includes(result.status);
-  const charged = (await rpc(env.ACCOUNTS, auth.account, 'settle', { id, actual: decided ? amount : 0 })).charged;
+  const charged = (await doRpc(env, 'ACCOUNTS', auth.account, 'settle', { id, actual: decided ? amount : 0 })).charged;
   const details = { cost_microdollars: charged };
   if (result.allow) return charged;
   if (result.code === 'gate_pending') throw new ApiError(403, 'gate_pending', 'Waiting for this grant\'s gates to approve; retry with a fresh proof', { ...details, gate_request: result.gate_request });
