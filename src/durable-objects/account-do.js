@@ -1,4 +1,5 @@
-import { accountOperations, accountTransactionOperations, alarmBy } from './account-operations.js';
+import { accountOperations, accountTransactionOperations } from './account-operations.js';
+import { alarmBy } from './account-alarm.js';
 import { runDueJobTask, flushJobTask, nextRetirementWatchdog, runRetirementWatchdog } from './job-schedule.js';
 import { pruneJobCredentials } from './job-retention.js';
 import { errorResponse } from '../utils/errors.js';
