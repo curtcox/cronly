@@ -222,7 +222,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
     src/api and src/auth import src/durable-objects 68 times. Write the allowed graph (api/auth -> services -> durable-objects -> utils, or as decided) in AGENTS.md.
   - [ ] Split dense files and lines instead of packing them under the size limit ^dense-code needs:js
     74 non-vendor lines are over 300 characters; index.js (25.8 KiB) and job-do.js (30.8 KiB) near the 32 KiB limit.
-  - [ ] AGENTS.md: new per-operation rules go into the registry, never a call site ^arch-rules needs:docs after:op-registry,metered-helper
+  - [/] AGENTS.md: new per-operation rules go into the registry, never a call site ^arch-rules needs:docs after:op-registry,metered-helper who:claude
 - [ ] Tools in the build and release process that flag duplication and boundary bypasses ^arch-tools
   Each tool runs in npm test or npm run lint (and so before deploy in .github/workflows/deploy.yml), with a baseline that may only shrink, as check-file-sizes does.
   - [ ] Survey tools that would have flagged the 2026-12-20 review findings ^tool-survey needs:js
