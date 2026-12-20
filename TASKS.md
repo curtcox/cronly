@@ -211,7 +211,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] One operation registry for cost, price, surcharges and quoting ^op-registry needs:js who:claude done:2026-12-20
     operationCost() and operationPrice() branch on the same ops in parallel if-chains; surcharge op lists are repeated in pricing.js:12-13, cost-policy.js:51, index.js:155,158,166. One entry per op; price, worstCaseCost, /api/quote, /api/public/config and the floor test read it. Prepares ^price-generator.
     Centralized operation cost, price, surcharge, quote and public cost rules. Floors cover all registered operations; 49,050 cases match the prior rates exactly. Evidence: docs/acceptance/2026-12-20.md.
-  - [ ] One metered helper for quote, dry run, hold and charge ^metered-helper needs:js after:op-registry
+  - [/] One metered helper for quote, dry run, hold and charge ^metered-helper needs:js after:op-registry who:claude
     About 30 sites call price(op), check dry_run and call charge() by hand (account-do.js, job-credentials.js, dba-account.js, prose-access.js, one-shots.js, ...). Add metered(tx, op, args, work) and a test that charge() is called only from it and the ledger.
   - [ ] Routes point at handler functions; remove the handle() switch ^route-handlers needs:js
     index.js handle() lists every API_ROUTES handler name a second time; inline handlers (quote, public-config, dev-deposit, site-discovery) move to modules.
