@@ -203,6 +203,37 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Provide operator-authorized REST operations to publish, inspect and remove a DBA proof at /.well-known/devicebasedauth.json on configured cronly hostnames. Bind permissions to the exact hostname and environment so staging credentials cannot publish on production. Evaluate a thin MCP wrapper using the same authorization. Coordinate the contract with curtcox/device-based-auth ^dba-domain-proof.
   Update OpenAPI, the API reference, docs/devicebasedauth.md and the deployment runbook, plus MCP tool docs if exposed. Add an executable DBA verification example and tests for unauthorized writes, host isolation, idempotent retries and cleanup.
   Operator PUT/GET/DELETE publisher + public well-known document; unit tests pass, and DBA's joined check verified REST and MCP publish/cleanup on the local Worker
+- [ ] Keep constants and per-operation rules in one declarative place (architecture review 2026-12-20) ^arch
+  Each operation, route and DO operation is defined once in a table that tests read; call sites never repeat its rules. The review found drift already (^max-run-price).
+  - [ ] Compute a job's max run price in one place, and stop storing it ^max-run-price needs:js
+    Bug: services/definitions.js:71 prices without unattended:true, durable-objects/definitions.js:19 with it, so DBA-created jobs differ by dbaUnattendedCheck (11 µ$) between validation and reads. The derived field is then deleted by hand in services/config.js:19 and api/prose.js:20. Derive it in one function on read only.
+  - [ ] One operation registry for cost, price, surcharges and quoting ^op-registry needs:js
+    operationCost() and operationPrice() branch on the same ops in parallel if-chains; surcharge op lists are repeated in pricing.js:12-13, cost-policy.js:51, index.js:155,158,166. One entry per op; price, worstCaseCost, /api/quote, /api/public/config and the floor test read it. Prepares ^price-generator.
+  - [ ] One metered helper for quote, dry run, hold and charge ^metered-helper needs:js after:op-registry
+    About 30 sites call price(op), check dry_run and call charge() by hand (account-do.js, job-credentials.js, dba-account.js, prose-access.js, one-shots.js, ...). Add metered(tx, op, args, work) and a test that charge() is called only from it and the ledger.
+  - [ ] Routes point at handler functions; remove the handle() switch ^route-handlers needs:js
+    index.js handle() lists every API_ROUTES handler name a second time; inline handlers (quote, public-config, dev-deposit, site-discovery) move to modules.
+  - [ ] Declared Durable Object operation maps with a checked RPC client ^do-ops needs:js
+    About 84 bare operation strings go through rpc(); account-do.js dispatches 43 cases in a switch. Declare name -> handler per DO and derive the caller's names from it, so a typo fails a test.
+  - [ ] Declare which layers may import which, and fix the violations ^layering needs:js,docs
+    src/api and src/auth import src/durable-objects 68 times. Write the allowed graph (api/auth -> services -> durable-objects -> utils, or as decided) in AGENTS.md.
+  - [ ] Split dense files and lines instead of packing them under the size limit ^dense-code needs:js
+    74 non-vendor lines are over 300 characters; index.js (25.8 KiB) and job-do.js (30.8 KiB) near the 32 KiB limit.
+  - [ ] AGENTS.md: new per-operation rules go into the registry, never a call site ^arch-rules needs:docs after:op-registry,metered-helper
+- [ ] Tools in the build and release process that flag duplication and boundary bypasses ^arch-tools
+  Each tool runs in npm test or npm run lint (and so before deploy in .github/workflows/deploy.yml), with a baseline that may only shrink, as check-file-sizes does.
+  - [ ] Survey tools that would have flagged the 2026-12-20 review findings ^tool-survey needs:js
+    Try each on the current tree and record what it finds against ^arch's findings: jscpd (duplication), dependency-cruiser (layers), ESLint rules (max-len, complexity, max-statements-per-line, no-restricted-syntax), tsc --checkJs with JSDoc types, knip (dead code), semgrep or repo tests for custom rules. Pick the ones worth their noise.
+  - [ ] Duplicate-code detection in CI ^tool-duplication needs:js after:tool-survey
+  - [ ] Enforce the declared import layers in CI ^tool-layers needs:js after:tool-survey,layering
+  - [ ] Stricter ESLint rules for density, complexity and repeated literals ^tool-lint needs:js after:tool-survey
+    e.g. max-len, max-statements-per-line, complexity, and no-restricted-syntax for inline op-name arrays outside the registry.
+  - [ ] Type-check JSDoc so operation and RPC names are checked ^tool-types needs:js after:tool-survey
+    tsc --noEmit --checkJs with string-literal union types for op names (^op-registry) and DO operations (^do-ops).
+  - [ ] Architecture tests for this repo's own rules ^tool-arch-tests needs:js,tests after:tool-survey
+    Like the API_ROUTES test: charge() only via the metered helper, price/op literals only in the registry, no derived money fields stored. Semgrep or Vitest source scans.
+  - [ ] Run the new checks before deploy and report their trend ^tool-release-gate needs:js after:tool-duplication,tool-layers,tool-lint,tool-types,tool-arch-tests
+    deploy.yml gates on them; a scheduled job reports duplication and baseline counts so drift shows up between reviews.
 
 ## Ecosystem principles
 
