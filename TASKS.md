@@ -217,7 +217,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] Routes point at handler functions; remove the handle() switch ^route-handlers needs:js who:claude done:2026-12-20
     index.js handle() lists every API_ROUTES handler name a second time; inline handlers (quote, public-config, dev-deposit, site-discovery) move to modules.
     All 81 routes dispatch their declared functions after access checks. Removed the Worker handler switch and moved inline endpoints into API modules. OpenAPI is unchanged. Evidence: docs/acceptance/2026-12-20.md.
-  - [ ] Declared Durable Object operation maps with a checked RPC client ^do-ops needs:js
+  - [/] Declared Durable Object operation maps with a checked RPC client ^do-ops needs:js who:claude
     About 84 bare operation strings go through rpc(); account-do.js dispatches 43 cases in a switch. Declare name -> handler per DO and derive the caller's names from it, so a typo fails a test.
   - [ ] Declare which layers may import which, and fix the violations ^layering needs:js,docs
     src/api and src/auth import src/durable-objects 68 times. Write the allowed graph (api/auth -> services -> durable-objects -> utils, or as decided) in AGENTS.md.
