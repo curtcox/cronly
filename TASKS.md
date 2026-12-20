@@ -261,7 +261,7 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   Owner approved a bounded first-link bootstrap exception on 2026-12-13: identify the payer through OIDC, then charge and activate atomically; failed or abandoned first links are free. Include these bounded authentication costs in the comparison.
 - [ ] Generate prices from the cost model, with a ceiling warning ^price-generator
   §4.2.3. Prices are hand-set "approved launch defaults, corrected upward". The CI floor test exists (src/utils/pricing.test.js); nothing warns above the ceiling.
-- [ ] Serve the SDK at exact-version paths and pin the released hash in a test ^sdk-versions
+- [/] Serve the SDK at exact-version paths and pin the released hash in a test ^sdk-versions who:claude
   §8.3.2. The only versioned path is the major-only /sdk/v1/cronly.js, and npm run docs:generate rewrites its SRI for whatever bytes are there. Plan: /sdk/v1.0.0/.
 - [ ] Protocol spec with conformance vectors, and a fork and self-host guide ^protocol-spec
   §3.3.1, §3.3.3. There is only the generated frontend/openapi.json; docs/ops/launch.md is the owner's runbook, not a self-hosting guide.
