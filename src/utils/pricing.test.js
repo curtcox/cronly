@@ -1,11 +1,15 @@
 import { it, expect } from 'vitest';
 import { price, passesFloor, PRICES } from './pricing.js';
 import { COST_POLICY, worstCaseCost, DBA_MAX_VERIFICATIONS, dbaVerifications } from './cost-policy.js';
+import { OPERATIONS } from './operation-registry.js';
 it('keeps every price above the cost floor, including JS extremes', () => {
-  for (const op of ['run', 'hook', 'change', 'read']) {
+  for (const [op, rule] of Object.entries(OPERATIONS)) {
     for (const action of [{ type: 'http' }, { type: 'ai', provider: 'anthropic' }, { type: 'javascript', cpu_ms: 10, subrequests: 0 }, { type: 'javascript', cpu_ms: 30000, subrequests: 50 }]) {
       expect(Number.isSafeInteger(price(op, action))).toBe(true);
       expect(passesFloor(op, action), `${op}: ${JSON.stringify(action)}`).toBe(true);
+      if (rule.unattendedCheck) {
+        expect(passesFloor(op, action, { dba: true, unattended: true }), `${op} unattended: ${JSON.stringify(action)}`).toBe(true);
+      }
     }
   }
   for (let job_count = 0; job_count <= COST_POLICY.maxJobs; job_count++) {
