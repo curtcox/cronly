@@ -7,7 +7,7 @@ import { digest } from '../auth/crypto.js';
 import { retainedRuns } from './reporting.js';
 import { projection } from '../services/reporting.js';
 import { compareRuns } from '../services/run-pagination.js';
-import { normalize } from '../services/definitions.js';
+import { jobDefinition, normalize } from '../services/definitions.js';
 
 // Review the same frozen definitions the model saw, including normalized defaults.
 // Apply still checks the snapshot hash; a later edit cannot silently change this diff.
@@ -15,9 +15,8 @@ function proposalDiff(config, operations) {
   const definitions = Object.fromEntries(['variables', 'actions', 'jobs'].map(kind => [kind, { ...config[kind] }]));
   return operations.map(({ kind, name, delete: deleting, value }) => {
     const exists = Object.hasOwn(definitions[kind], name);
-    let before = exists ? definitions[kind][name] : null;
-    // Run prices are derived from actions, rather than saved job settings.
-    if (kind === 'jobs' && before) { before = { ...before }; delete before.max_run_microdollars; }
+    const current = exists ? definitions[kind][name] : null;
+    const before = kind === 'jobs' && current ? jobDefinition(current) : current;
     const after = deleting ? null : normalize(kind, value);
     if (deleting) delete definitions[kind][name]; else definitions[kind][name] = after;
     return { kind, name, operation: deleting ? 'delete' : exists ? 'update' : 'create', before, after };

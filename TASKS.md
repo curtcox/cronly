@@ -205,8 +205,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Operator PUT/GET/DELETE publisher + public well-known document; unit tests pass, and DBA's joined check verified REST and MCP publish/cleanup on the local Worker
 - [ ] Keep constants and per-operation rules in one declarative place (architecture review 2026-12-20) ^arch
   Each operation, route and DO operation is defined once in a table that tests read; call sites never repeat its rules. The review found drift already (^max-run-price).
-  - [/] Compute a job's max run price in one place, and stop storing it ^max-run-price needs:js who:claude
+  - [x] Compute a job's max run price in one place, and stop storing it ^max-run-price needs:js who:claude done:2026-12-20
     Bug: services/definitions.js:71 prices without unattended:true, durable-objects/definitions.js:19 with it, so DBA-created jobs differ by dbaUnattendedCheck (11 µ$) between validation and reads. The derived field is then deleted by hand in services/config.js:19 and api/prose.js:20. Derive it in one function on read only.
+    Derive current maxima for reads with the unattended DBA fee. New job and scheduler writes omit the derived field; legacy jobs and prepaid holds remain readable. Evidence: docs/acceptance/2026-12-20.md.
   - [ ] One operation registry for cost, price, surcharges and quoting ^op-registry needs:js
     operationCost() and operationPrice() branch on the same ops in parallel if-chains; surcharge op lists are repeated in pricing.js:12-13, cost-policy.js:51, index.js:155,158,166. One entry per op; price, worstCaseCost, /api/quote, /api/public/config and the floor test read it. Prepares ^price-generator.
   - [ ] One metered helper for quote, dry run, hold and charge ^metered-helper needs:js after:op-registry

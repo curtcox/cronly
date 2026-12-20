@@ -126,7 +126,7 @@ export class AccountDO {
       case 'prepare-run': return prepareRun(tx, args, this.env);
       case 'retry-data': { const hold = await getHold(tx, args.id); return { input: hold?.execution?.input || {} }; }
       case 'claim-run': return claimRun(tx, args.id);
-      case 'config': return loadConfig(tx, args.public_view !== false);
+      case 'config': return loadConfig(tx, { publicView: args.public_view !== false, includeRunPrices: args.include_run_prices !== false });
       case 'mutate': return mutate(tx, args, this.env);
       case 'adopt-job': return adoptJob(tx, args, this.env);
       case 'put-config': return putConfig(tx, args, this.env);
@@ -138,7 +138,7 @@ export class AccountDO {
         if (prior) { assert(prior.request_hash === args.request_hash, 'idempotency_conflict', 'Idempotency key reused', 409); return { duplicate: true, response: prior.response }; }
         // Read the frozen account view before holding credit. A failed read
         // cannot leave an unstarted provider request to expire at its maximum.
-        const config = args.mode === 'ask' || args.mode === 'change' ? await loadConfig(tx, true) : undefined;
+        const config = args.mode === 'ask' || args.mode === 'change' ? await loadConfig(tx, { publicView: true, includeRunPrices: true }) : undefined;
         const base_hash = args.mode === 'change' ? await digest(JSON.stringify(config)) : undefined;
         await reserve(tx, { id: args.id, amount: args.amount, kind: 'prose', ttl_ms: 240000, ...await keyBudget(tx, args.key_id) });
         await tx.put(`prose:${args.id}`, { request_hash: args.request_hash }); return { config, base_hash };
@@ -160,7 +160,7 @@ export class AccountDO {
         const proposal = await tx.get(`proposal:${args.id}`); assert(proposal, 'not_found', 'Proposal not found', 404);
         if (proposal.applied) return args.dry_run ? { changes: [], quote_microdollars: 0, cost_microdollars: 0, balance_microdollars: (await funds(tx)).balance_microdollars } : proposal.applied;
         assert(proposal.expires_at > Date.now(), 'proposal_expired', 'Proposal expired', 409);
-        assert(await digest(JSON.stringify(await loadConfig(tx, true))) === proposal.base_hash, 'stale_proposal', 'Account changed; request a new proposal', 409);
+        assert(await digest(JSON.stringify(await loadConfig(tx, { publicView: true, includeRunPrices: true }))) === proposal.base_hash, 'stale_proposal', 'Account changed; request a new proposal', 409);
         assert(args.expected_quote === undefined || args.expected_quote === proposal.quote_microdollars, 'quote_changed', 'Quote does not match proposal', 409);
         const response = proposal.operations.length ? await mutate(tx, { account: args.account, key_id: args.key_id, via: args.via, id: `apply:${args.id}`, operations: proposal.operations, dry_run: args.dry_run }, this.env) : { changes: [], quote_microdollars: 0, cost_microdollars: 0, balance_microdollars: (await funds(tx)).balance_microdollars };
         // Retain only the receipt after application; executable proposals expire,

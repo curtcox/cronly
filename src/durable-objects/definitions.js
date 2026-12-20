@@ -1,6 +1,6 @@
 import { stopJobBroker, syncJobSchedule } from './job-schedule.js';
 import { hasJobAuthority } from './job-authority.js';
-import { COLLECTIONS, normalize, validateConfig, validateName } from '../services/definitions.js';
+import { COLLECTIONS, jobDefinition, normalize, validateConfig, validateName } from '../services/definitions.js';
 import { assert } from '../utils/errors.js';
 import { encryptSecret, secretMetadata } from '../executor/secrets.js';
 import { digest } from '../auth/crypto.js';
@@ -9,14 +9,18 @@ import { price } from '../utils/pricing.js';
 import { configDiff } from '../services/config.js';
 import { isDbaKeyId, dbaKeyBudget } from './dba-account.js';
 /** Assemble the bounded account graph from individually stored definitions. */
-export async function loadConfig(tx, publicView = false) {
+export async function loadConfig(tx, { publicView = false, includeRunPrices = false } = {}) {
   const config = {};
   for (const kind of COLLECTIONS) {
     config[kind] = Object.fromEntries([...(await tx.list({ prefix: `def:${kind}:` }))].map(([key, value]) => [key.slice(`def:${kind}:`.length), kind === 'secrets' && publicView ? secretMetadata(value) : value]));
   }
   // Quotes follow current prices even when a definition predates a price change.
   // Queued executions keep their already-reserved amount in the hold instead.
-  for (const job of Object.values(config.jobs)) job.max_run_microdollars = price('run', config.actions[job.action], { dba: isDbaKeyId(job.creator_key_id), unattended: true });
+  for (const [name, job] of Object.entries(config.jobs)) {
+    config.jobs[name] = includeRunPrices
+      ? { ...job, max_run_microdollars: price('run', config.actions[job.action], { dba: isDbaKeyId(job.creator_key_id), unattended: true }) }
+      : jobDefinition(job);
+  }
   return config;
 }
 /** Apply the same budget restrictions to every operation delegated through a key. */
@@ -36,7 +40,7 @@ export async function putConfig(tx, args, env) {
     const prior = await tx.get(receiptKey);
     if (prior) { assert(prior.request_hash === requestHash, 'idempotency_conflict', 'Idempotency key used for a different import', 409); return prior.response; }
   }
-  const operations = configDiff(await loadConfig(tx, true), args.config);
+  const operations = configDiff(await loadConfig(tx, { publicView: true }), args.config);
   if (operations.some(op => op.kind === 'secrets')) assert(args.can_delete_secrets, 'insufficient_scope', 'secrets:write is required to remove secrets', 403);
   // Use the existing mutation receipt for paid imports: this keeps the ordinary
   // write allowance and commits the original response with billing and settings.
@@ -67,7 +71,7 @@ export async function mutate(tx, args, env, receipt = {}) {
   const prior = !args.dry_run && await tx.get(receiptKey);
   if (prior) { assert(prior.request_hash === requestHash, 'idempotency_conflict', 'Idempotency key used for a different request', 409); return prior.response; }
   const config = await loadConfig(tx);
-  if (args.expected_config_hash) assert(await digest(JSON.stringify(await loadConfig(tx, true))) === args.expected_config_hash, 'config_conflict', 'Configuration changed while preparing the import; retry its quote', 409);
+  if (args.expected_config_hash) assert(await digest(JSON.stringify(await loadConfig(tx, { publicView: true, includeRunPrices: true }))) === args.expected_config_hash, 'config_conflict', 'Configuration changed while preparing the import; retry its quote', 409);
   const changes = [];
   for (const operation of args.operations) {
     const { kind, name, delete: deleting, value } = operation;

@@ -21,7 +21,7 @@ export async function exportAccount(tx) {
     format: EXPORT_FORMAT, exported_at: new Date().toISOString(),
     account: { id: profile.id, created_at: profile.created_at, frozen: !!profile.frozen },
     ...money, holds: holds.map(({ id, amount, expires_at }) => ({ id, amount, expires_at })),
-    config: await loadConfig(tx, true), keys,
+    config: await loadConfig(tx, { publicView: true, includeRunPrices: true }), keys,
     dba_link: await dbaAccountOp(tx, { op: 'dba-link-status' }),
     // Payments, allowance and settlements are the user's tally statement.
     ledger: { items: [], statement: 'tally', more: null },

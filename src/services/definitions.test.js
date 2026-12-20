@@ -74,6 +74,9 @@ it('quotes current prices for persisted jobs while honoring an older queued hold
   // A hold above today's quote also keeps its original maximum.
   await rpc(env.ACCOUNTS, 'alice', 'reserve', { id: 'higher', amount: 100, kind: 'run', job: 'j' });
   expect(await rpc(env.ACCOUNTS, 'alice', 'settle', { id: 'higher', actual: 100 })).toMatchObject({ charged: 100 });
+  expect((await storage.get('def:jobs:j')).max_run_microdollars).toBe(60);
+  expect((await api('/api/jobs/j', 'PUT', { action: 'ping', cron: null })).status).toBe(200);
+  expect(await storage.get('def:jobs:j')).not.toHaveProperty('max_run_microdollars');
 });
 
 it('quotes current definitions on dry-run replay without returning an earlier paid charge', async () => {

@@ -3,6 +3,7 @@ import { hasJobAuthority } from './job-authority.js';
 import { assert, errorResponse } from '../utils/errors.js';
 import { rpc } from '../utils/rpc.js';
 import { nextFires } from '../services/cron.js';
+import { jobDefinition } from '../services/definitions.js';
 import { compareRuns, runCursor, parseRunCursor } from '../services/run-pagination.js';
 import { sameRecord } from '../utils/records.js';
 import { digest } from '../auth/crypto.js';
@@ -28,7 +29,7 @@ export class JobDO {
       case 'once-create': case 'once-cancel': case 'once-read': case 'once-list': return oneShots(this, args);
       case 'configure': {
         const prior = await this.storage.get('settings');
-        const settings = { account: args.account, name: args.name, job: args.job, paused: null, ...(prior?.last_outcome ? { last_outcome: prior.last_outcome } : {}) };
+        const settings = { account: args.account, name: args.name, job: args.job ? jobDefinition(args.job) : args.job, paused: null, ...(prior?.last_outcome ? { last_outcome: prior.last_outcome } : {}) };
         if (args.job && !args.job.test_action && !hasJobAuthority(args.job)) settings.paused = 'job_creator_unknown';
         settings.next_fire = args.job?.enabled && args.job.cron ? (prior?.job?.cron === args.job.cron && prior?.job?.timezone === args.job.timezone && prior.next_fire > Date.now() ? prior.next_fire : Date.parse(nextFires(args.job.cron, args.job.timezone, 1)[0])) : null;
         if (!sameRecord(prior, settings)) await this.storage.put('settings', settings);
@@ -124,7 +125,7 @@ export class JobDO {
   }
   async reconcile() {
     const settings = await this.storage.get('settings'); if (!settings) return;
-    const config = await rpc(this.env.ACCOUNTS, settings.account, 'config');
+    const config = await rpc(this.env.ACCOUNTS, settings.account, 'config', { include_run_prices: false });
     settings.paused = null; delete settings.resume_at;
     settings.job = Object.hasOwn(config.jobs, settings.name) ? config.jobs[settings.name] : null;
     if (!settings.job) { settings.next_fire = null; settings.paused = 'deleted'; }

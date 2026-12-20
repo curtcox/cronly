@@ -1,4 +1,3 @@
-import { isDbaKeyId } from '../durable-objects/dba-account.js';
 import { assert } from '../utils/errors.js';
 import { validateTemplates, references } from '../executor/templates.js';
 import { normalizeAiAction } from './ai-action.js';
@@ -6,10 +5,11 @@ import { normalizeProviderAction, PROVIDER_ACTION_TYPES } from './provider-actio
 import { normalizeAgentSessionAction } from './agent-session-action.js';
 import { validateDestination } from '../executor/destinations.js';
 import { cron } from './cron.js';
-import { price } from '../utils/pricing.js';
 import { money } from '../durable-objects/ledger.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 export const COLLECTIONS = ['variables', 'secrets', 'actions', 'jobs'];
+/** Return job settings without the read-time quote, including for legacy rows. */
+export function jobDefinition({ max_run_microdollars: _quote, ...definition }) { return definition; }
 /** Keep the same addressable name grammar across every definition. */
 export function validateName(name) { assert(typeof name === 'string' && /^[a-z0-9-]{1,64}$/.test(name), 'invalid_name', 'Names must contain 1–64 lowercase letters, numbers or hyphens'); return name; }
 /** Normalize definitions before atomic reference validation. */
@@ -68,6 +68,5 @@ export function validateConfig(config, profile, now = Date.now()) {
   }
   for (const job of Object.values(config.jobs)) {
     assert(Object.hasOwn(config.actions, job.action), 'unknown_action', `Unknown action: ${job.action}`);
-    job.max_run_microdollars = price('run', config.actions[job.action], { dba: isDbaKeyId(job.creator_key_id) });
   }
 }

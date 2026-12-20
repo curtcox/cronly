@@ -58,13 +58,19 @@ describe('recurring delegated work (B11 J5)', () => {
   it('quotes the saved creator fee and charges a provider outage without customer execution', async () => {
     const device = await creator();
     expect((await send('PUT', '/api/jobs/one', job, device)).status).toBe(200);
-    expect((await send('GET', '/api/quote?op=run&job=one')).body.quote_microdollars).toBe(price('run', {}, { dba: true, unattended: true }));
+    const maximum = price('run', {}, { dba: true, unattended: true });
+    const storage = env.ACCOUNTS.get('alice').storage;
+    expect(await storage.get('def:jobs:one')).not.toHaveProperty('max_run_microdollars');
+    await rpc(env.JOBS, 'alice:one', 'wake', { force: true });
+    expect((await rpc(env.JOBS, 'alice:one', 'status')).job).not.toHaveProperty('max_run_microdollars');
+    expect((await send('GET', '/api/jobs/one')).body.value.max_run_microdollars).toBe(maximum);
+    expect((await send('GET', '/api/quote?op=run&job=one')).body.quote_microdollars).toBe(maximum);
     vi.setSystemTime(Date.now() + 600000);
     vi.stubGlobal('fetch', async () => { throw new Error('provider unavailable'); });
     const before = (await account('account')).balance_microdollars;
     await launch('one', 'outage');
     expect(env.RUN_QUEUE.send).not.toHaveBeenCalled();
-    expect((await account('account')).balance_microdollars).toBe(before - price('run', {}, { dba: true, unattended: true }));
+    expect((await account('account')).balance_microdollars).toBe(before - maximum);
     expect((await rpc(env.JOBS, 'alice:one', 'run', { id: 'outage' })).status).toBe('failure');
   });
   it('stops a revoked creator before enqueueing and releases the refused hold', async () => {
