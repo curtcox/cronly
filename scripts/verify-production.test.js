@@ -19,7 +19,7 @@ it('verifies the release, public surfaces and access denials without a billed re
   await verifyProduction(release, { fetchImpl, wait });
   expect(wait).not.toHaveBeenCalled();
   expect(fetchImpl.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
-    '/health', '/api/public/config', '/openapi.json', '/', '/app.html', '/pricing.html', '/docs/index.html', '/docs/agents.html', '/llms.txt', '/sdk/v1/cronly.js', '/terms.html', '/privacy.html', '/api/account', '/api/account'
+    '/health', '/api/public/config', '/openapi.json', '/', '/app.html', '/pricing.html', '/docs/index.html', '/docs/agents.html', '/llms.txt', '/sdk/v1/cronly.js', '/sdk/v1.0.0/cronly.js', '/terms.html', '/privacy.html', '/api/account', '/api/account'
   ]);
   expect(fetchImpl.mock.calls.filter(([, options]) => options.headers.Authorization)).toHaveLength(1);
   for (const [url, options] of fetchImpl.mock.calls) {

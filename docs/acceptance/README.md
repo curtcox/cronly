@@ -16,6 +16,7 @@ status; these files hold the detail behind it.
 | [2026-11-28](2026-11-28.md) | L3/L8 itemized review and ledger-confirmed Checkout returns; L12/L14 deployment namespace coverage |
 | [2026-11-29](2026-11-29.md) | D7/L13 effective policies; L8/L14 production Clerk sign-in and Checkout launch |
 | [2026-12-06](2026-12-06.md) | L14 latest main deployed; automatic production deployments enabled |
+| [2026-12-20](2026-12-20.md) | Exact-version browser SDK |
 
 **Adding a record:** append a `## <IDs> <what> — <date>` section to that day's file (create
 `YYYY-MM-DD.md` and add it to the table if it is new). Link evidence under `docs/ops/evidence/`

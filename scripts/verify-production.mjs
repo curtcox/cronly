@@ -38,7 +38,7 @@ export async function verifyProduction(env = process.env, { fetchImpl = fetch, w
     assert(configuration?.local === false && /^pk_live_/.test(configuration.clerk_publishable_key), '/api/public/config: live Clerk configuration has not propagated');
     const contract = await request('/openapi.json', undefined, 200, true);
     assert(contract?.openapi === '3.1.0', '/openapi.json: expected OpenAPI 3.1.0');
-    for (const path of ['/', '/app.html', '/pricing.html', '/docs/index.html', '/docs/agents.html', '/llms.txt', '/sdk/v1/cronly.js', '/terms.html', '/privacy.html']) await request(path);
+    for (const path of ['/', '/app.html', '/pricing.html', '/docs/index.html', '/docs/agents.html', '/llms.txt', '/sdk/v1/cronly.js', '/sdk/v1.0.0/cronly.js', '/terms.html', '/privacy.html']) await request(path);
     await request('/api/account', undefined, 401);
     await request('/api/account', 'LocalDev production-check', 401);
   }

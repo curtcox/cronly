@@ -68,11 +68,11 @@ Use `?dry_run=1` to quote billable operations without charging. Read previews re
 
 Create a trigger token in a job editor. It can only run that job and may be revoked. Each token has a per-minute rate limit; the job also has a one-run-per-minute limit and its normal budgets. Never place an API key in a public page.
 
-The immutable SDK is `/sdk/v1/cronly.js`; get its SHA-384 SRI value from [integrity.json](/sdk/integrity.json). Load it as a classic script with that integrity attribute and `crossorigin="anonymous"`.
+Pin the exact SDK release and its SHA-384 integrity value when embedding the classic script. [integrity.json](/sdk/integrity.json) lists the current release. The existing `/sdk/v1/cronly.js` and `/sdk/cronly.js` paths continue to serve 1.0.0.
 
 ```html
-<script src="https://cronly.org/sdk/v1/cronly.js"
- integrity="COPY_FROM_INTEGRITY_JSON" crossorigin="anonymous"></script>
+<script src="https://cronly.org/sdk/v1.0.0/cronly.js"
+ integrity="sha384-ttAOsc8gZqEbck0nbPidgwrgFR87NwYuaWAAo6zouhkJezxzjlk+e72P3v+4U9t0" crossorigin="anonymous"></script>
 
 // Run from your page's own script:
 await cronly.trigger('tk_…', { message: 'hello' });

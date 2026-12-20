@@ -36,9 +36,9 @@ curl -X PUT &#39;https://cronly.org/api/variables/base-url&#39; \
 <p>Use <code>?dry_run=1</code> to quote billable operations without charging. Read previews return only a quote. Quotes retain <code>quote_microdollars</code> and add <code>operation</code>, <code>price_microdollars</code> and <code>sufficient</code>. Money responses expose <code>X-Cost-Microdollars</code> and, when a balance is returned in JSON, <code>X-Balance-Microdollars</code>. An insufficient-balance response includes the full <code>required_microdollars</code>, additional <code>needed_microdollars</code> and a <code>topup_url</code> (also <code>deposit_url</code>) where money and the cronly allowance are added at tally. The MCP balance tool accepts <code>account:read</code> or existing <code>read</code> keys, and retains its <code>id</code> account alias.</p>
 <h2 id="browser-triggers">Browser triggers</h2>
 <p>Create a trigger token in a job editor. It can only run that job and may be revoked. Each token has a per-minute rate limit; the job also has a one-run-per-minute limit and its normal budgets. Never place an API key in a public page.</p>
-<p>The immutable SDK is <code>/sdk/v1/cronly.js</code>; get its SHA-384 SRI value from <a href="/sdk/integrity.json">integrity.json</a>. Load it as a classic script with that integrity attribute and <code>crossorigin=&quot;anonymous&quot;</code>.</p>
-<pre data-language="html"><code>&lt;script src=&quot;https://cronly.org/sdk/v1/cronly.js&quot;
- integrity=&quot;COPY_FROM_INTEGRITY_JSON&quot; crossorigin=&quot;anonymous&quot;&gt;&lt;/script&gt;
+<p>Pin the exact SDK release and its SHA-384 integrity value when embedding the classic script. <a href="/sdk/integrity.json">integrity.json</a> lists the current release. The existing <code>/sdk/v1/cronly.js</code> and <code>/sdk/cronly.js</code> paths continue to serve 1.0.0.</p>
+<pre data-language="html"><code>&lt;script src=&quot;https://cronly.org/sdk/v1.0.0/cronly.js&quot;
+ integrity=&quot;sha384-ttAOsc8gZqEbck0nbPidgwrgFR87NwYuaWAAo6zouhkJezxzjlk+e72P3v+4U9t0&quot; crossorigin=&quot;anonymous&quot;&gt;&lt;/script&gt;
 
 // Run from your page&#39;s own script:
 await cronly.trigger(&#39;tk_…&#39;, { message: &#39;hello&#39; });</code></pre>

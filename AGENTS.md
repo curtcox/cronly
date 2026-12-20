@@ -148,9 +148,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.1.7** Meters are reconciled daily against Cloudflare analytics only. Reconciling against
   real bills has not started (task S3 in TASKS.md). Plan: reconcile against invoices monthly, and treat
   any gap as underpricing. Task: `^invoice-reconcile`.
-- **§8.3.2** The SDK's only versioned path is the major-only `/sdk/v1/cronly.js`, and
-  `npm run docs:generate` rewrites its SRI for whatever bytes are there. Plan: use exact-version
-  paths (`/sdk/v1.0.0/`) and pin the released hash in a test. Task: `^sdk-versions`.
 - **§3.3.1, §3.3.3** There is no written protocol spec or conformance vectors, only the generated
   frontend/openapi.json. There is also no self-hosting guide: docs/ops/launch.md is the owner's
   runbook. Plan: add spec/ with vectors (actions, triggers, quotes, holds) and a fork and
