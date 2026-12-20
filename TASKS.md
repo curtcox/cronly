@@ -208,7 +208,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] Compute a job's max run price in one place, and stop storing it ^max-run-price needs:js who:claude done:2026-12-20
     Bug: services/definitions.js:71 prices without unattended:true, durable-objects/definitions.js:19 with it, so DBA-created jobs differ by dbaUnattendedCheck (11 µ$) between validation and reads. The derived field is then deleted by hand in services/config.js:19 and api/prose.js:20. Derive it in one function on read only.
     Derive current maxima for reads with the unattended DBA fee. New job and scheduler writes omit the derived field; legacy jobs and prepaid holds remain readable. Evidence: docs/acceptance/2026-12-20.md.
-  - [ ] One operation registry for cost, price, surcharges and quoting ^op-registry needs:js
+  - [/] One operation registry for cost, price, surcharges and quoting ^op-registry needs:js who:claude
     operationCost() and operationPrice() branch on the same ops in parallel if-chains; surcharge op lists are repeated in pricing.js:12-13, cost-policy.js:51, index.js:155,158,166. One entry per op; price, worstCaseCost, /api/quote, /api/public/config and the floor test read it. Prepares ^price-generator.
   - [ ] One metered helper for quote, dry run, hold and charge ^metered-helper needs:js after:op-registry
     About 30 sites call price(op), check dry_run and call charge() by hand (account-do.js, job-credentials.js, dba-account.js, prose-access.js, one-shots.js, ...). Add metered(tx, op, args, work) and a test that charge() is called only from it and the ledger.
