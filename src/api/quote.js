@@ -5,7 +5,7 @@ import { authenticate } from '../auth/middleware.js';
 import { assert } from '../utils/errors.js';
 import { operationRule } from '../utils/operation-registry.js';
 import { meterQuote } from '../utils/pricing.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 
 /** Quote an operation, applying the caller's job visibility when pricing saved work. */
 export async function quote(_route, request, env) {

@@ -1,5 +1,5 @@
 import { readJson } from '../utils/errors.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 
 const free = { quote_microdollars: 0, cost_microdollars: 0 };
 

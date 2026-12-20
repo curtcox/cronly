@@ -1,5 +1,5 @@
 import { assert, readJson, ApiError } from '../utils/errors.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { dbaIssuer, dbaOidc } from '../auth/dba.js';
 import { meterQuote } from '../utils/pricing.js';
 import { linkApprovalSeconds } from '../durable-objects/dba-account.js';

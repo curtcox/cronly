@@ -18,7 +18,7 @@ import { createRttChallenger, rttChallengeNeeded } from '../vendor/devicebasedau
 import { DBA_MAX_VERIFICATIONS } from '../utils/cost-policy.js';
 import { USER_SCOPES } from './scopes.js';
 import { assert } from '../utils/errors.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 
 /** cronly's audience, action namespace and OIDC client id at devicebasedauth.org. */
 export const DBA_AUDIENCE = 'cronly.org';

@@ -1,5 +1,5 @@
 import { ApiError, assert, readJson } from '../utils/errors.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { callProse, proseQuote } from '../services/llm.js';
 import { cron, explainCron } from '../services/cron.js';
 import { proseBroker, proseCredential } from './prose-access.js';

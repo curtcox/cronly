@@ -1,4 +1,4 @@
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { ApiError, assert } from '../utils/errors.js';
 import { decryptSecret, encryptSecret } from './secrets.js';
 

@@ -9,7 +9,7 @@
 //   POST   /api/prose/access/renew    renew before it ends (renew_at)
 //   DELETE /api/prose/access          remove it and revoke the credential
 import { ApiError, assert, readJson } from '../utils/errors.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { dbaIssuer } from '../auth/dba.js';
 import { LLM_POLICY } from '../utils/llm-policy.js';
 import { normalizeJobAccess, openJobIdentity, PROSE_IDENTITY } from '../executor/job-identity.js';

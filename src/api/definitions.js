@@ -1,4 +1,4 @@
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { assert, readJson } from '../utils/errors.js';
 import { digest, signToken } from '../auth/crypto.js';
 import { validateName } from '../services/definitions.js';

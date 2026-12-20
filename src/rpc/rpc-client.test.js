@@ -3,7 +3,13 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Linter } from 'eslint';
 import { expect, it, vi } from 'vitest';
-import { doRpc, operationsForBinding } from './rpc-client.js';
+import { rpcOperationNames } from '../../scripts/generate-rpc-operations.mjs';
+import { RPC_OPERATION_NAMES } from './operation-names.js';
+import { doRpc } from './rpc-client.js';
+
+it('generates the checked wire contract from the receiving objects’ operation maps', () => {
+  expect(RPC_OPERATION_NAMES, 'Run npm run rpc:generate after changing a server operation map').toEqual(rpcOperationNames());
+});
 
 it('rejects undeclared bindings, operations from other objects, and inherited names before lookup', async () => {
   const idFromName = vi.fn();
@@ -59,8 +65,7 @@ it('checks every production RPC call against its server map, including unexecute
         CallExpression(node) {
           if (node.callee.type !== 'Identifier' || !clients.has(node.callee.name)) return;
           const binding = node.arguments[1];
-          const operations = binding?.type === 'Literal' && operationsForBinding(binding.value);
-          if (!operations) {
+          if (binding?.type !== 'Literal' || !Object.hasOwn(RPC_OPERATION_NAMES, binding.value)) {
             context.report({ node, message: 'Use a declared Durable Object binding name.' });
             return;
           }
@@ -70,7 +75,7 @@ it('checks every production RPC call against its server map, including unexecute
             return;
           }
           for (const name of names) {
-            if (!Object.hasOwn(operations, name)) context.report({ node, message: `${binding.value} does not declare ${name}.` });
+            if (!RPC_OPERATION_NAMES[binding.value].includes(name)) context.report({ node, message: `${binding.value} does not declare ${name}.` });
           }
         }
       };
@@ -83,7 +88,7 @@ it('checks every production RPC call against its server map, including unexecute
     if (!entry.isFile() || !entry.name.endsWith('.js') || entry.name.endsWith('.test.js')) continue;
     const path = join(entry.parentPath, entry.name);
     const file = relative(root, path);
-    if (file.startsWith('vendor/') || file === 'durable-objects/rpc-client.js') continue;
+    if (file.startsWith('vendor/') || file === 'rpc/rpc-client.js') continue;
     const config = {
       parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
       rules: {

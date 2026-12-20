@@ -1,7 +1,7 @@
 import { beginJobAccess, finishJobAccess, renewJobAccess, rotateJobAccess, retireJobAccess } from '../executor/job-coordinator.js';
 import { assert, readJson } from '../utils/errors.js';
 import { validateName } from '../services/definitions.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 
 /** Public broker routes select fixed RPC inputs; private keys, tokens and payloads stay private. */
 export async function jobAccess(route, request, env, auth) {

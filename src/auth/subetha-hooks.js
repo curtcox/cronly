@@ -1,6 +1,6 @@
 import { base64url } from './crypto.js';
 import { assert, readText } from '../utils/errors.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 const encoder = new TextEncoder();
 async function mac(secret, text) {
   const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);

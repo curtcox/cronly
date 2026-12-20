@@ -1,6 +1,6 @@
 import { verifyToken as verifyClerkToken } from '@clerk/backend';
 import { assert } from '../utils/errors.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { digest, verifyToken } from './crypto.js';
 import { authenticateDba } from './dba.js';
 import { agentOf } from '../services/agent-traffic.js';

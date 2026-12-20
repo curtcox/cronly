@@ -1,6 +1,6 @@
 import { price } from '../utils/pricing.js';
 import { assert, errorResponse } from '../utils/errors.js';
-import { doRpc } from './rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { nextFires } from '../services/cron.js';
 import { isDbaKeyId } from './dba-account.js';
 import { dbaStatusRevoked } from '../auth/dba.js';

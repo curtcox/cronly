@@ -1,5 +1,5 @@
 import { readJson } from '../utils/errors.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 /** Apply the complete account diff in one ledger/definition transaction. */
 export async function putConfig(request, env, auth) {
   const body = await readJson(request, 1048576); const dry_run = new URL(request.url).searchParams.get('dry_run') === '1';

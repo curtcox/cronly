@@ -8,7 +8,7 @@
 import { dbaVerifier } from '../auth/dba.js';
 import { verifyToken, digest } from '../auth/crypto.js';
 import { ApiError } from '../utils/errors.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { verifyLeakedKeys, LEAKED_KEYS_MAX_LENGTH } from '../vendor/devicebasedauth/index.js';
 
 async function judge(env, entry) {

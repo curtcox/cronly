@@ -3,7 +3,7 @@
  * Existing execution holds and the Queue claim prevent duplicate external side effects.
  */
 import { assert } from '../utils/errors.js';
-import { doRpc } from './rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { canonicalJson } from '../utils/records.js';
 import { digest } from '../auth/crypto.js';
 import { validateRunInput } from '../services/run-input.js';

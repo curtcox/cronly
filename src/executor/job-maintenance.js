@@ -1,4 +1,4 @@
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { renewJobAccess, retireJobAccess } from './job-coordinator.js';
 
 /** Queue redelivery shares durable attempt counters; no delivery invents a new paid id. */

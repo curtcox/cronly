@@ -1,5 +1,5 @@
 import { COST_POLICY as C } from '../utils/cost-policy.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { assert } from '../utils/errors.js';
 // Ported from hashbin's monitor: query total CPU, never percentiles; reject missing
 // or truncated datasets. Namespace filters are required in a shared Cloudflare account.

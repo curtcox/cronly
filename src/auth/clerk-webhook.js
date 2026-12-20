@@ -1,6 +1,6 @@
 import { verifyWebhook } from '@clerk/backend/webhooks';
 import { assert, readText } from '../utils/errors.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 /** Clerk verifies Svix signatures and timestamps before creating an account. */
 export async function clerkWebhook(request, env) {
   let event; const payload = await readText(request);

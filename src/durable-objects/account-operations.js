@@ -6,7 +6,7 @@ import { visibleJobs } from '../auth/job-patterns.js';
 import { assert } from '../utils/errors.js';
 import { lazyOperationMap } from '../utils/do-operation.js';
 import { meterQuote, price } from '../utils/pricing.js';
-import { doRpc } from './rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { exportAccount, closeAccount } from './account-lifecycle.js';
 import { accountMoney, accountMetric } from './account-money.js';
 import { DBA_ACCOUNT_OPERATIONS } from './dba-account.js';

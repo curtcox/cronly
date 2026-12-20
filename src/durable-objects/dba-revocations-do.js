@@ -1,6 +1,6 @@
 import { operationHandler } from '../utils/do-operation.js';
 import { assert, errorResponse } from '../utils/errors.js';
-import { doRpc } from './rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { validateName } from '../services/definitions.js';
 
 const PRUNE_EVERY_MS = 3600 * 1000;

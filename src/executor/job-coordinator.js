@@ -1,7 +1,7 @@
 // Worker/queue orchestration only: no issuer HTTP runs inside an AccountDO turn.
 import { dbaStatusRevoked } from '../auth/dba.js';
 import { isDbaKeyId } from '../durable-objects/dba-account.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { assert } from '../utils/errors.js';
 import { validateName } from '../services/definitions.js';
 import { validateDestination } from './destinations.js';

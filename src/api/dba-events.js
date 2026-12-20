@@ -1,6 +1,6 @@
 import { dbaVerifier, forgetPushedDbaRevocations } from '../auth/dba.js';
 import { ApiError } from '../utils/errors.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 
 const MAX_EVENT_BYTES = 64 * 1024;
 const MAX_STATUS_URI = 2048;

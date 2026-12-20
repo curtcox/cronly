@@ -12,7 +12,7 @@ import { runCostMonitor } from './services/cost-monitor.js';
 import { deliverSiteEvent } from './services/site-event-producer.js';
 import { assert, errorResponse } from './utils/errors.js';
 import { moneyHeaders, quoteAliases } from './utils/money-response.js';
-import { doRpc } from './durable-objects/rpc-client.js';
+import { doRpc } from './rpc/rpc-client.js';
 
 export { API_ROUTES, matchRoute } from './api/routes.js';
 export { DomainProofDO } from './api/domain-proof.js';

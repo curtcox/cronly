@@ -2,7 +2,7 @@
 // a prepaid event queued in the same transaction as the run's settlement, and bounded delivery
 // through a short-lived subetha publish token from DBA.
 import { assert } from '../utils/errors.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { price } from '../utils/pricing.js';
 import { funds } from '../durable-objects/ledger.js';
 import { metered } from '../durable-objects/metered.js';

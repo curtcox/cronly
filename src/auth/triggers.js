@@ -1,6 +1,6 @@
 import { subethaTriggerSecret, subethaHook } from './subetha-hooks.js';
 import { signToken, verifyToken, digest } from './crypto.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { assert, readJson, readText } from '../utils/errors.js';
 import { githubTriggerSecret, githubSignatureValid, githubSummary, GITHUB_HOOK_BYTES } from './github-hooks.js';
 /** Manage signed job-only credentials; revocation state stays with the job. */

@@ -11,7 +11,7 @@ import { PUBLIC, SESSION, ACCOUNT_SESSION, USER_SCOPES, canAccess } from './scop
 import { DBA_NAMESPACE, dbaVerifier } from './dba.js';
 import { ApiError, readText } from '../utils/errors.js';
 import { references } from '../executor/templates.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { JOB_PREFIX } from './job-patterns.js';
 
 /** The scope a route needs that this credential could get only online, or null. */

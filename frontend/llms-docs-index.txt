@@ -299,6 +299,7 @@
 - cronly:error/unknown_action: unknown_action https://cronly.org/docs/api/errors-2.html#unknown_action
 - cronly:error/unknown_binding: unknown_binding https://cronly.org/docs/api/errors-2.html#unknown_binding
 - cronly:error/unknown_hold: unknown_hold https://cronly.org/docs/api/errors-2.html#unknown_hold
+- cronly:error/unknown_operation: unknown_operation https://cronly.org/docs/api/errors-2.html#unknown_operation
 - cronly:error/unknown_template: unknown_template https://cronly.org/docs/api/errors-2.html#unknown_template
 - cronly:error/unsupported_protocol: unsupported_protocol https://cronly.org/docs/api/errors-2.html#unsupported_protocol
 - cronly:error/use_dpop_nonce: use_dpop_nonce https://cronly.org/docs/api/errors-2.html#use_dpop_nonce

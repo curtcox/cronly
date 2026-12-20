@@ -1,6 +1,6 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { verifyToken } from './auth/crypto.js';
-import { doRpc } from './durable-objects/rpc-client.js';
+import { doRpc } from './rpc/rpc-client.js';
 import { assert, errorResponse } from './utils/errors.js';
 import { destinationHostname, validateDestination } from './executor/destinations.js';
 export { default } from './index.js';

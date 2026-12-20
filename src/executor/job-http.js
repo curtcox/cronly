@@ -1,4 +1,4 @@
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { assert } from '../utils/errors.js';
 import { jobRedirectUrl } from './job-transport.js';
 

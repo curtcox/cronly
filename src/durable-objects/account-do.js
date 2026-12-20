@@ -3,7 +3,7 @@ import { runDueJobTask, flushJobTask, nextRetirementWatchdog, runRetirementWatch
 import { pruneJobCredentials } from './job-retention.js';
 import { errorResponse } from '../utils/errors.js';
 import { operationHandler } from '../utils/do-operation.js';
-import { doRpc } from './rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { settle } from './ledger.js';
 import { tallyMeter, refusalError } from './tally.js';
 import { listHolds } from './hold-storage.js';

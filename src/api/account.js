@@ -1,7 +1,7 @@
 import { devFund } from '../durable-objects/tally.js';
 import { summaryCredentialIds } from '../services/summary-credentials.js';
 import { assert, readJson } from '../utils/errors.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 
 /** Return the signed-in account's balance and job runtime summary. */
 export function account(_route, _request, env, auth) {

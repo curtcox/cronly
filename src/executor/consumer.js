@@ -1,5 +1,5 @@
 import { boundLog } from './logs.js';
-import { doRpc } from '../durable-objects/rpc-client.js';
+import { doRpc } from '../rpc/rpc-client.js';
 import { decryptSecret } from './secrets.js';
 import { executeHttp } from './http.js';
 /** Claim a prepaid run once; queue redelivery may retry reporting but never the external call. */
