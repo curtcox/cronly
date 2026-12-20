@@ -46,6 +46,12 @@ Cross-site response and discovery conventions: [DBA spec/conventions.md](../devi
   prices only in `src/utils/pricing.js`, model rates only in `src/utils/llm-policy.js`. Round
   costs up. Never let an operation that costs cronly money run before its maximum price is
   held from the balance.
+- **Operation rules live in [the registry](src/utils/operation-registry.js).** Declare each
+  operation's cost and price formulas, surcharge eligibility, public quote inputs, and billing
+  mode there. Use `meterQuote()` for previews and `metered()` inside the account transaction for
+  charges and holds. Keep request validation and receipt replay with the operation's caller.
+  Start external work after the prepaid transaction commits, and settle durable holds against
+  their original amount.
 - **Every price must pass the price-floor test** (`price × revenueKept ≥ 1.5 × worst-case cost`).
 - **Secrets** never appear in logs, responses or the repo. Customer secrets are encrypted at
   rest and decrypted only in the executor. Worker secrets are listed in `wrangler.toml`'s
