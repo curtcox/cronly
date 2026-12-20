@@ -1,4 +1,5 @@
-import { assert, errorResponse } from '../utils/errors.js';
+import { errorResponse } from '../utils/errors.js';
+import { operationHandler } from '../utils/do-operation.js';
 
 /**
  * Global index from one devicebasedauth.org account to the cronly account it is linked to.
@@ -13,24 +14,29 @@ export class DbaLinkDO {
   async fetch(request) {
     try {
       const args = await request.json();
-      return Response.json(await this.storage.transaction(async tx => {
-        const current = await tx.get('link');
-        switch (args.op) {
-          case 'get': return { account: current?.account || null };
-          case 'claim': {
-            // Take over only the holder the caller proved stale, so racing takeovers cannot both win.
-            if (current && current.account !== args.account && current.account !== args.replace) return { account: current.account, claimed: false };
-            if (current?.account !== args.account) await tx.put('link', { account: args.account, claimed_at: Date.now() });
-            return { account: args.account, claimed: true };
-          }
-          case 'release': {
-            // A late release from a former holder must not drop a newer claim.
-            if (current?.account === args.account) await tx.delete('link');
-            return {};
-          }
-          default: assert(false, 'unknown_operation', 'Unknown internal operation', 404);
-        }
-      }));
+      const handler = operationHandler(DBA_LINK_OPERATIONS, args.op);
+      return Response.json(await this.storage.transaction(tx => handler(tx, args)));
     } catch (error) { return errorResponse(error); }
   }
 }
+
+/** Operations for the private link index. */
+export const DBA_LINK_OPERATIONS = Object.freeze({
+  async get(tx) {
+    const current = await tx.get('link');
+    return { account: current?.account || null };
+  },
+  async 'claim'(tx, args) {
+    const current = await tx.get('link');
+    // Take over only the holder the caller proved stale, so racing takeovers cannot both win.
+    if (current && current.account !== args.account && current.account !== args.replace) return { account: current.account, claimed: false };
+    if (current?.account !== args.account) await tx.put('link', { account: args.account, claimed_at: Date.now() });
+    return { account: args.account, claimed: true };
+  },
+  async 'release'(tx, args) {
+    const current = await tx.get('link');
+    // A late release from a former holder must not drop a newer claim.
+    if (current?.account === args.account) await tx.delete('link');
+    return {};
+  }
+});

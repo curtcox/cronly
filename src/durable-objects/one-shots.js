@@ -15,15 +15,26 @@ const key = id => `once:${id}`;
 const pending = row => ['scheduled', 'dispatching'].includes(row.state);
 const publicRow = row => Object.fromEntries(['id', 'at', 'state', 'run_id', 'created_at', 'finished_at', 'reason', 'execution_limit_microdollars', 'definition_hash'].filter(k => row[k] !== undefined).map(k => [k, row[k]]));
 
-/** List/read expose metadata only; plaintext input is never returned or logged. */
-export async function oneShots(object, args) {
-  if (args.op === 'once-list') return { items: [...(await object.storage.list({ prefix: 'once:' })).values()].map(publicRow) };
+async function onceContext(object, args) {
   const settings = await object.storage.get('settings');
   assert(settings?.account, 'not_found', 'Job not found', 404);
   assert(typeof args.id === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(args.id), 'invalid_once_id', 'Invalid one-shot id');
   const prior = await object.storage.get(key(args.id));
-  if (args.op === 'once-read') { assert(prior, 'not_found', 'One-shot not found', 404); return { once: publicRow(prior) }; }
-  if (args.op === 'once-cancel') {
+  return { settings, prior };
+}
+
+/** One-shot RPCs share JobDO's lock. Reads expose metadata only. */
+export const ONE_SHOT_OPERATIONS = Object.freeze({
+  async 'once-list'(object) {
+    return { items: [...(await object.storage.list({ prefix: 'once:' })).values()].map(publicRow) };
+  },
+  async 'once-read'(object, args) {
+    const { prior } = await onceContext(object, args);
+    assert(prior, 'not_found', 'One-shot not found', 404);
+    return { once: publicRow(prior) };
+  },
+  async 'once-cancel'(object, args) {
+    const { settings, prior } = await onceContext(object, args);
     assert(prior, 'not_found', 'One-shot not found', 404);
     assert(prior.state === 'scheduled' || prior.state === 'cancelled', 'already_dispatched', 'Dispatch has started; this run may already execute', 409);
     if (args.dry_run) return meterQuote('one_shot', { units: prior.state === 'cancelled' ? 0 : 1 });
@@ -34,29 +45,31 @@ export async function oneShots(object, args) {
     const row = { ...publicRow(prior), state: 'cancelled', finished_at: Date.now(), request_hash: prior.request_hash, intent_hash: prior.intent_hash };
     await storeAndArm(object, row);
     return { once: publicRow(row), ...receipt };
+  },
+  async 'once-create'(object, args) {
+    const { settings, prior } = await onceContext(object, args);
+    const input = validateRunInput(args.input);
+    assert(new TextEncoder().encode(JSON.stringify(input)).length <= ONE_SHOT_LIMITS.inputBytes, 'invalid_input', 'One-shot input must fit in 8 KiB');
+    const intentHash = await digest(canonicalJson({ at: args.at, input, key_id: args.key_id || null }));
+    if (prior) {
+      assert(prior.intent_hash === intentHash && (args.approved_definition === undefined || args.approved_definition === prior.definition_hash) && (args.execution_limit === undefined || args.execution_limit === prior.execution_limit_microdollars), 'idempotency_conflict', 'One-shot id reused with different settings', 409);
+      if (!args.dry_run) await object.arm(); // Repairs an alarm write lost after a successful create.
+      return { once: publicRow(prior), cost_microdollars: 0, ...(args.dry_run ? { quote_microdollars: 0, execution_quote_microdollars: prior.execution_limit_microdollars, definition_hash: prior.definition_hash } : {}) };
+    }
+    const now = Date.now();
+    assert(Number.isSafeInteger(args.at) && args.at > now && args.at <= now + ONE_SHOT_LIMITS.horizon, 'invalid_once_time', 'Choose a future UTC instant within 30 days');
+    assert(settings.job?.enabled, 'job_disabled', 'Job is disabled', 409);
+    assert((await object.storage.list({ prefix: 'once:' })).size < ONE_SHOT_LIMITS.count, 'once_limit', 'At most 100 retained one-shots per job', 409);
+    const quote = await rpc(object.env.ACCOUNTS, settings.account, 'prepare-run', { id: 'preview', name: settings.name, input, key_id: args.key_id, trigger: 'once', dry_run: true, freeze_definition: true });
+    if (args.dry_run) return { ...meterQuote('one_shot'), execution_quote_microdollars: quote.quote_microdollars, definition_hash: quote.definition_hash };
+    assert(args.approved_definition === quote.definition_hash && Number.isSafeInteger(args.execution_limit) && args.execution_limit >= quote.quote_microdollars, 'quote_changed', 'Review a dry-run quote and send its definition hash and execution price limit', 409);
+    const requestHash = await digest(canonicalJson({ intent_hash: intentHash, definition_hash: args.approved_definition, execution_limit: args.execution_limit }));
+    const receipt = await rpc(object.env.ACCOUNTS, settings.account, 'bill-change', { operation: 'one_shot', id: `once-create:${settings.name}:${args.id}`, request_hash: requestHash, key_id: args.key_id, dba: args.dba });
+    const row = { id: args.id, at: args.at, state: 'scheduled', created_at: now, input, key_id: args.key_id || null, request_hash: requestHash, intent_hash: intentHash, definition_hash: quote.definition_hash, execution_limit_microdollars: args.execution_limit };
+    await storeAndArm(object, row);
+    return { once: publicRow(row), execution_quote_microdollars: quote.quote_microdollars, ...receipt };
   }
-  assert(args.op === 'once-create', 'unknown_operation', 'Unknown one-shot operation', 404);
-  const input = validateRunInput(args.input);
-  assert(new TextEncoder().encode(JSON.stringify(input)).length <= ONE_SHOT_LIMITS.inputBytes, 'invalid_input', 'One-shot input must fit in 8 KiB');
-  const intentHash = await digest(canonicalJson({ at: args.at, input, key_id: args.key_id || null }));
-  if (prior) {
-    assert(prior.intent_hash === intentHash && (args.approved_definition === undefined || args.approved_definition === prior.definition_hash) && (args.execution_limit === undefined || args.execution_limit === prior.execution_limit_microdollars), 'idempotency_conflict', 'One-shot id reused with different settings', 409);
-    if (!args.dry_run) await object.arm(); // Repairs an alarm write lost after a successful create.
-    return { once: publicRow(prior), cost_microdollars: 0, ...(args.dry_run ? { quote_microdollars: 0, execution_quote_microdollars: prior.execution_limit_microdollars, definition_hash: prior.definition_hash } : {}) };
-  }
-  const now = Date.now();
-  assert(Number.isSafeInteger(args.at) && args.at > now && args.at <= now + ONE_SHOT_LIMITS.horizon, 'invalid_once_time', 'Choose a future UTC instant within 30 days');
-  assert(settings.job?.enabled, 'job_disabled', 'Job is disabled', 409);
-  assert((await object.storage.list({ prefix: 'once:' })).size < ONE_SHOT_LIMITS.count, 'once_limit', 'At most 100 retained one-shots per job', 409);
-  const quote = await rpc(object.env.ACCOUNTS, settings.account, 'prepare-run', { id: 'preview', name: settings.name, input, key_id: args.key_id, trigger: 'once', dry_run: true, freeze_definition: true });
-  if (args.dry_run) return { ...meterQuote('one_shot'), execution_quote_microdollars: quote.quote_microdollars, definition_hash: quote.definition_hash };
-  assert(args.approved_definition === quote.definition_hash && Number.isSafeInteger(args.execution_limit) && args.execution_limit >= quote.quote_microdollars, 'quote_changed', 'Review a dry-run quote and send its definition hash and execution price limit', 409);
-  const requestHash = await digest(canonicalJson({ intent_hash: intentHash, definition_hash: args.approved_definition, execution_limit: args.execution_limit }));
-  const receipt = await rpc(object.env.ACCOUNTS, settings.account, 'bill-change', { operation: 'one_shot', id: `once-create:${settings.name}:${args.id}`, request_hash: requestHash, key_id: args.key_id, dba: args.dba });
-  const row = { id: args.id, at: args.at, state: 'scheduled', created_at: now, input, key_id: args.key_id || null, request_hash: requestHash, intent_hash: intentHash, definition_hash: quote.definition_hash, execution_limit_microdollars: args.execution_limit };
-  await storeAndArm(object, row);
-  return { once: publicRow(row), execution_quote_microdollars: quote.quote_microdollars, ...receipt };
-}
+});
 
 async function storeAndArm(object, row) {
   await object.storage.transaction(async tx => {
