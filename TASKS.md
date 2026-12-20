@@ -223,7 +223,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] Declare which layers may import which, and fix the violations ^layering needs:js,docs who:claude done:2026-12-20
     src/api and src/auth import src/durable-objects 68 times. Write the allowed graph (api/auth -> services -> durable-objects -> utils, or as decided) in AGENTS.md.
     Documented the allowed production import graph, separated the RPC wire contract from server code, and moved shared helpers and storage code to their owning layers. The audit found zero violations across 505 imports. Evidence: docs/acceptance/2026-12-20.md.
-  - [ ] Split dense files and lines instead of packing them under the size limit ^dense-code needs:js
+  - [/] Split dense files and lines instead of packing them under the size limit ^dense-code needs:js who:claude
     74 non-vendor lines are over 300 characters; index.js (25.8 KiB) and job-do.js (30.8 KiB) near the 32 KiB limit.
   - [x] AGENTS.md: new per-operation rules go into the registry, never a call site ^arch-rules needs:docs after:op-registry,metered-helper who:claude done:2026-12-20
     AGENTS.md directs contributors to the operation registry and shared quote and metering helpers. Evidence: docs/acceptance/2026-12-20.md.
