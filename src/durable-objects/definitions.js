@@ -4,7 +4,8 @@ import { COLLECTIONS, jobDefinition, normalize, validateConfig, validateName } f
 import { assert } from '../utils/errors.js';
 import { encryptSecret, secretMetadata } from '../executor/secrets.js';
 import { digest } from '../auth/crypto.js';
-import { charge, funds } from './ledger.js';
+import { funds } from './ledger.js';
+import { metered } from './metered.js';
 import { price } from '../utils/pricing.js';
 import { configDiff } from '../services/config.js';
 import { isDbaKeyId, dbaKeyBudget } from './dba-account.js';
@@ -97,10 +98,13 @@ export async function mutate(tx, args, env, receipt = {}) {
   }
   for (const kind of COLLECTIONS) assert(Object.keys(config[kind]).length <= 100, 'definition_limit', `Maximum 100 ${kind}`);
   validateConfig(config, await tx.get('profile'));
-  const quote = changes.length * price('change');
   const { balance_microdollars } = await funds(tx);
-  if (args.dry_run) return { changes, quote_microdollars: quote, cost_microdollars: 0, balance_microdollars };
-  await charge(tx, { id: receipt.chargeId || `change:${args.id}:${args.key_id || 'session'}`, amount: quote, kind: 'change', ...await keyBudget(tx, args.key_id) });
+  const billing = await metered(tx, 'change', {
+    id: receipt.chargeId || `change:${args.id}:${args.key_id || 'session'}`,
+    dry_run: args.dry_run, units: changes.length, prepare: () => keyBudget(tx, args.key_id)
+  });
+  if (args.dry_run) return { changes, ...billing, balance_microdollars };
+  const quote = billing.amount;
   for (const operation of args.operations) {
     const { kind, name } = operation;
     if (kind === 'jobs') await tx.put(`job-index:${name}`, { name, account: args.account, updated_at: Date.now() });

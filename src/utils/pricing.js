@@ -14,6 +14,10 @@ export function price(op, action = {}, { dba = false, unattended = false } = {})
   const check = unattended && verifications && rule?.unattendedCheck ? PRICES.dbaUnattendedCheck : 0;
   return (rule?.price(PRICES, action) ?? (Object.hasOwn(PRICES, op) ? PRICES[op] : 0)) + surcharge + check;
 }
+/** Preview an operation without opening a hold or charging the account. */
+export function meterQuote(op, { action, dba, unattended, units = 1 } = {}) {
+  return { quote_microdollars: units * price(op, action, { dba, unattended }), cost_microdollars: 0 };
+}
 /** What a price `p` must cover, after the revenue haircut: the margin over the worst-case cost and the ledger term. */
 export function floorCost(op, action, options, p = price(op, action, options)) { return COST_POLICY.minimumMargin * (Math.ceil(worstCaseCost(op, action, options)) + ledgerTerm(p)); }
 export function passesFloor(op, action, options) { const p = price(op, action, options); return p * COST_POLICY.revenueKept >= floorCost(op, action, options, p); }

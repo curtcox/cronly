@@ -6,8 +6,9 @@ import { assert } from '../utils/errors.js';
 import { dbaIssuer } from '../auth/dba.js';
 import { digest } from '../auth/crypto.js';
 import { keyBudget } from './definitions.js';
-import { charge, funds } from './ledger.js';
-import { price } from '../utils/pricing.js';
+import { funds } from './ledger.js';
+import { metered } from './metered.js';
+import { meterQuote } from '../utils/pricing.js';
 import { newJobIdentity, jobEnrollmentRequest, PROSE_IDENTITY } from '../executor/job-identity.js';
 import { encryptSecret } from '../executor/secrets.js';
 
@@ -41,7 +42,10 @@ async function linked(tx, env) {
 /** One fixed-price broker step (setup, completion or renewal), paid before the Worker calls DBA. */
 async function bill(tx, args, kind, hash) {
   const id = `prose-access:${kind}:${args.id}`;
-  const paid = await charge(tx, { id, amount: price('dba_job', {}, { dba: args.dba }), kind: 'dba_job', request_hash: hash, ...(args.dba ? { dba: args.dba } : {}), ...await keyBudget(tx, args.key_id) });
+  const paid = await metered(tx, 'dba_job', {
+    id, dba: args.dba,
+    prepare: async () => ({ request_hash: hash, ...await keyBudget(tx, args.key_id) })
+  });
   return { cost_microdollars: paid.duplicate ? 0 : paid.charged, balance_microdollars: (await funds(tx)).balance_microdollars };
 }
 function idempotency(args) {
@@ -53,7 +57,7 @@ export async function proseAccessOp(tx, args, env) {
   const profile = await tx.get('profile');
   assert(profile, 'not_found', 'Account not found', 404);
   let row = await tx.get(KEY);
-  const quote = () => ({ quote_microdollars: price('dba_job', {}, { dba: args.dba }), cost_microdollars: 0 });
+  const quote = () => meterQuote('dba_job', { dba: args.dba });
   switch (args.op) {
     case 'prose-access-status': return proseAccessView(row);
     // Private: the Worker opens the identity and credential to sign broker, renewal and revocation calls.

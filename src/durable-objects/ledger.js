@@ -1,5 +1,6 @@
 import { worstCaseCost, COST_POLICY } from '../utils/cost-policy.js';
 import { PRICES } from '../utils/pricing.js';
+import { operationRule } from '../utils/operation-registry.js';
 import { assert } from '../utils/errors.js';
 import { accountMoney, accountMetric, updateAccountMetric } from './account-money.js';
 import { getHold, listHolds, putHold } from './hold-storage.js';
@@ -68,7 +69,8 @@ export async function settle(tx, id, actual, now = Date.now()) {
 /** Bill work completed in this transaction, without writing a transient hold or alarm. */
 export async function charge(tx, args, now = Date.now()) {
   // Fixed-price broker work is paid in full before its Worker coordinator makes HTTP calls.
-  assert(['read', 'change', 'one_shot', 'dba_job', 'site_event', 'account_event'].includes(args.kind), 'invalid_charge', 'External work requires a durable reservation');
+  const rule = operationRule(args.kind);
+  assert(rule?.billing === 'charge' && !rule.ledgerKind, 'invalid_charge', 'External work requires a durable reservation');
   const hold = await reservation(tx, args, now, true);
   return settleReservation(tx, hold, hold.amount, now, !hold.duplicate);
 }

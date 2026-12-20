@@ -8,10 +8,10 @@ import { digest } from '../auth/crypto.js';
 import { prepareRun, claimRun } from './runs.js';
 import { loadConfig, mutate, adoptJob, keyBudget, putConfig, toggleJob } from './definitions.js';
 import { rpc } from '../utils/rpc.js';
-import { price } from '../utils/pricing.js';
-import { dbaVerifications } from '../utils/cost-policy.js';
+import { meterQuote, price } from '../utils/pricing.js';
 import { parseScopes } from '../auth/scopes.js';
-import { funds, reserve, settle, charge } from './ledger.js';
+import { funds, reserve, settle } from './ledger.js';
+import { metered } from './metered.js';
 import { tallyMeter, tallyAccount, refusalError, topupUrl, LOCAL_ACCOUNT } from './tally.js';
 import { beginSecretRotation, finishSecretRotation } from './secret-rotation.js';
 import { accountMoney, accountMetric } from './account-money.js';
@@ -75,13 +75,13 @@ export class AccountDO {
           caps: { daily_microdollars: null, monthly_microdollars: null }, refundable: false, ledger: 'tally',
           links: { dashboard: 'https://cronly.org/app.html', deposit: topupUrl(this.env) }, as_of: new Date().toISOString() };
       }
-      case 'meter-summary': {
-        if (args.dry_run) return { quote_microdollars: price('read', {}, { dba: args.dba }), cost_microdollars: 0 };
-        const receipt = await charge(tx, { id: args.id, amount: price('read', {}, { dba: args.dba }), kind: 'read',
-          ...(args.dba ? { dba: args.dba } : {}), ...(args.service ? {} : await keyBudget(tx, args.key_id)) });
+      case 'meter-summary': return metered(tx, 'read', {
+        id: args.id, dry_run: args.dry_run, dba: args.dba,
+        prepare: args.service ? undefined : () => keyBudget(tx, args.key_id)
+      }, async receipt => {
         if (args.service) await tx.put(`audit:${Date.now()}:${args.id}`, { kind: 'account.read', actor: 'devicebasedauth.org joined view', created_at: Date.now() });
         return { cost_microdollars: receipt.charged };
-      }
+      });
       case 'account': {
         const { holds, ...balance } = await funds(tx);
         const state = await accountMoney(tx); const day = new Date().toISOString().slice(0, 10);
@@ -89,6 +89,9 @@ export class AccountDO {
         return { ...await tx.get('profile'), ...balance, topup_url: topupUrl(this.env), job_runtime: Object.fromEntries([...(await tx.list({ prefix: 'runtime:' }))].map(([key, value]) => [key.slice('runtime:'.length), value])), spend_by_job: monthly?.by_job || {}, spend_today_by_job: daily?.by_job || {}, spent_today_microdollars: daily?.spent_microdollars || 0, spent_month_microdollars: monthly?.spent_microdollars || 0, holds: holds.map(({ id, amount, expires_at }) => ({ id, amount, expires_at })) };
       }
       case 'reserve': return reserve(tx, { ...args, ...await keyBudget(tx, args.key_id) });
+      case 'reserve-dba-decision': return metered(tx, 'dba_decision', {
+        id: args.id, prepare: async () => ({ ttl_ms: 60000, ...await keyBudget(tx, args.key_id) })
+      }, ({ amount }) => ({ amount }));
       case 'gateway-request': {
         const hold = await getHold(tx, args.id);
         assert(hold?.claimed && hold.expires_at > Date.now() && hold.execution?.action?.type === 'javascript', 'invalid_capability', 'Run is not active', 403);
@@ -140,8 +143,12 @@ export class AccountDO {
         // cannot leave an unstarted provider request to expire at its maximum.
         const config = args.mode === 'ask' || args.mode === 'change' ? await loadConfig(tx, { publicView: true, includeRunPrices: true }) : undefined;
         const base_hash = args.mode === 'change' ? await digest(JSON.stringify(config)) : undefined;
-        await reserve(tx, { id: args.id, amount: args.amount, kind: 'prose', ttl_ms: 240000, ...await keyBudget(tx, args.key_id) });
-        await tx.put(`prose:${args.id}`, { request_hash: args.request_hash }); return { config, base_hash };
+        return metered(tx, 'prose', {
+          id: args.id, prepare: async () => ({ ttl_ms: 240000, ...await keyBudget(tx, args.key_id) })
+        }, async ({ amount }) => {
+          await tx.put(`prose:${args.id}`, { request_hash: args.request_hash });
+          return { config, base_hash, amount };
+        });
       }
       case 'finish-prose': {
         const prior = await tx.get(`prose:${args.id}`);
@@ -169,7 +176,8 @@ export class AccountDO {
       }
       case 'bill-change': {
         assert(args.operation === undefined || args.operation === 'one_shot', 'invalid_operation', 'Unknown change operation');
-        const amount = price(args.operation || 'change'); if (args.dry_run) return { quote_microdollars: amount, cost_microdollars: 0 };
+        const op = args.operation || 'change';
+        if (args.dry_run) return meterQuote(op);
         const prior = await tx.get(`receipt:${args.id}`);
         if (prior) {
           assert(!prior.request_hash || prior.request_hash === args.request_hash, 'idempotency_conflict', 'Idempotency key reused', 409);
@@ -178,8 +186,14 @@ export class AccountDO {
         // Bind the intended trigger settings before the cross-object reply.
         // JobDO can then recover a failed write, but cannot apply different
         // settings using the already-paid identity. Reuse the billing receipt.
-        const response = { cost_microdollars: amount, balance_microdollars: (await funds(tx)).balance_microdollars - amount };
-        const receipt = await charge(tx, { id: args.id, amount, kind: args.operation || 'change', ...(args.operation === 'one_shot' ? { dba: args.dba } : {}), request_hash: args.request_hash, change_response: response, ...await keyBudget(tx, args.key_id) });
+        const receipt = await metered(tx, op, {
+          id: args.id, dba: op === 'one_shot' ? args.dba : undefined,
+          prepare: async amount => ({
+            request_hash: args.request_hash,
+            change_response: { cost_microdollars: amount, balance_microdollars: (await funds(tx)).balance_microdollars - amount },
+            ...await keyBudget(tx, args.key_id)
+          })
+        });
         if (!receipt.duplicate) { await tx.put(`audit:${Date.now()}:${args.id}`, { id: args.id, kind: 'trigger', created_at: Date.now() }); }
         return receipt.change_response || { cost_microdollars: receipt.charged };
       }
@@ -193,9 +207,10 @@ export class AccountDO {
       case 'meter-read': {
         // Unfiltered runs read only the jobs a `?prefix=` and a resource-scoped grant let the caller see.
         const names = args.resource === 'runs' ? (args.job ? [args.job] : visibleJobs((await runActivity(tx)).map(([name]) => name), { prefix: args.prefix, patterns: args.patterns })) : [];
-        if (args.dry_run) return { quote_microdollars: price('read', { job_count: names.length }, { dba: args.dba }), cost_microdollars: 0 };
-        const receipt = await charge(tx, { id: args.id, amount: price('read', { job_count: names.length }, { dba: args.dba }), read_job_count: names.length, kind: 'read', ...(dbaVerifications(args.dba) ? { dba: args.dba } : {}), ...await keyBudget(tx, args.key_id) });
-        return { cost_microdollars: receipt.charged, names };
+        return metered(tx, 'read', {
+          id: args.id, dry_run: args.dry_run, action: { job_count: names.length }, dba: args.dba,
+          prepare: async () => ({ read_job_count: names.length, ...await keyBudget(tx, args.key_id) })
+        }, receipt => ({ cost_microdollars: receipt.charged, names }));
       }
       case 'rate-limit': {
         const key = `rate:${args.id}`; const now = Date.now();
@@ -216,16 +231,15 @@ export class AccountDO {
         const scopes = parseScopes(args.scopes); assert(scopes?.length, 'invalid_scopes', 'Expected known scopes');
         assert(args.daily_spend_microdollars === null || (Number.isSafeInteger(args.daily_spend_microdollars) && args.daily_spend_microdollars >= 0), 'invalid_budget', 'Invalid daily spend cap');
         assert(args.expires_at > Date.now() && args.expires_at <= Date.now() + 366 * 86400000, 'invalid_expiry', 'Expiry must be within a year');
-        const amount = price('change');
         assert(prior || (await tx.list({ prefix: 'key:' })).size < 100, 'key_limit', 'Maximum 100 API keys');
-        if (args.dry_run) return { quote_microdollars: amount, cost_microdollars: 0 };
-        await charge(tx, { id: `key:${args.id}`, amount, kind: 'change' });
-        const record = { id: args.id, name: args.name, hash: args.hash, scopes, daily_spend_microdollars: args.daily_spend_microdollars, expires_at: args.expires_at, request_hash: args.request_hash };
-        const { hash: _hash, request_hash: _requestHash, ...metadata } = record;
-        const response = { ...metadata, cost_microdollars: amount, balance_microdollars: (await funds(tx)).balance_microdollars };
-        await tx.put(`key:${args.id}`, { ...record, creation_response: response });
-        await tx.put(`audit:${Date.now()}:${args.id}`, { kind: 'create_key', id: args.id, created_at: Date.now() });
-        return response;
+        return metered(tx, 'change', { id: `key:${args.id}`, dry_run: args.dry_run }, async receipt => {
+          const record = { id: args.id, name: args.name, hash: args.hash, scopes, daily_spend_microdollars: args.daily_spend_microdollars, expires_at: args.expires_at, request_hash: args.request_hash };
+          const { hash: _hash, request_hash: _requestHash, ...metadata } = record;
+          const response = { ...metadata, cost_microdollars: receipt.charged, balance_microdollars: (await funds(tx)).balance_microdollars };
+          await tx.put(`key:${args.id}`, { ...record, creation_response: response });
+          await tx.put(`audit:${Date.now()}:${args.id}`, { kind: 'create_key', id: args.id, created_at: Date.now() });
+          return response;
+        });
       }
       // An API key GitHub's secret scanning found in public (DBA GH8, src/api/dba-leaked-keys.js):
       // revoked without the change price, audited, and a consented credential.revoked event.
@@ -244,10 +258,10 @@ export class AccountDO {
         const prior = !args.dry_run && await tx.get(receiptKey);
         if (prior) { assert(prior.id === args.id, 'idempotency_conflict', 'Idempotency key reused', 409); return prior.response; }
         const key = await tx.get(`key:${args.id}`); assert(key, 'not_found', 'Key not found', 404);
-        const amount = key.revoked ? 0 : price('change'); if (args.dry_run) return { quote_microdollars: amount, cost_microdollars: 0 };
+        if (args.dry_run) return meterQuote('change', { units: key.revoked ? 0 : 1 });
         let charged = 0;
         if (!key.revoked) {
-          const receipt = await charge(tx, { id: `revoke:${args.id}`, amount, kind: 'change' });
+          const receipt = await metered(tx, 'change', { id: `revoke:${args.id}` });
           charged = receipt.charged;
           await tx.put(`key:${args.id}`, { ...key, revoked: true });
           await tx.put(`audit:${Date.now()}:revoke:${args.id}`, { kind: 'revoke_key', id: args.id, created_at: Date.now() });

@@ -28,15 +28,14 @@ export async function prose(route, request, env, auth) {
   const input = await readJson(request, 8192); assert(typeof input.text === 'string' && input.text.length > 0 && input.text.length <= 4096, 'invalid_text', 'Text must be 1–4096 characters');
   // Time-zone errors are caller mistakes and must fail before a paid model call.
   if (mode === 'to-cron') cron('* * * * *', input.timezone);
-  const quote = proseQuote(mode);
-  if (new URL(request.url).searchParams.get('dry_run') === '1') return { quote_microdollars: quote, cost_microdollars: 0 };
+  if (new URL(request.url).searchParams.get('dry_run') === '1') return { quote_microdollars: proseQuote(mode), cost_microdollars: 0 };
   // Prose runs through DBA's broker with the account's approved prose access; without it, refuse
   // before any hold.
   const access = await proseCredential(env, auth.account);
   const id = `prose:${auth.key_id || 'session'}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`;
-  const started = await rpc(env.ACCOUNTS, auth.account, 'begin-prose', { id, mode, amount: quote, request_hash: await digest(JSON.stringify({ mode, input })), key_id: auth.key_id });
+  const started = await rpc(env.ACCOUNTS, auth.account, 'begin-prose', { id, mode, request_hash: await digest(JSON.stringify({ mode, input })), key_id: auth.key_id });
   if (started.duplicate) { if (started.response?.failed) throw new ApiError(started.response.failure_status || 502, started.response.code, started.response.error, { cost_microdollars: started.response.cost_microdollars }); assert(started.response, 'request_in_progress', 'Request already started; retry later or inspect transactions', 409); return started.response; }
-  const { config, base_hash } = started;
+  const { config, base_hash, amount: quote } = started;
   // Reuse the history the model saw: retention or newer runs must not invalidate
   // a citation while it is answering. Repeated tools also avoid another fanout.
   let runs; let forecast;

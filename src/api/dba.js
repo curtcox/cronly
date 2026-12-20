@@ -1,7 +1,7 @@
 import { assert, readJson, ApiError } from '../utils/errors.js';
 import { rpc } from '../utils/rpc.js';
 import { dbaIssuer, dbaOidc } from '../auth/dba.js';
-import { price } from '../utils/pricing.js';
+import { meterQuote } from '../utils/pricing.js';
 import { linkApprovalSeconds } from '../durable-objects/dba-account.js';
 
 const DBA_ACCOUNT = /^[A-Za-z0-9_-]{1,128}$/;
@@ -22,7 +22,7 @@ export async function dbaLink(route, request, env, auth) {
     case 'dba-link-start': {
       const input = request.body ? await readJson(request, 8192) : {};
       const approval_timeout_seconds = linkApprovalSeconds(input.approval_timeout_seconds);
-      if (dryRun) return { quote_microdollars: price('dba_link'), cost_microdollars: 0 };
+      if (dryRun) return meterQuote('dba_link');
       await rpc(env.ACCOUNTS, auth.account, 'rate-limit', { id: 'dba-link', limit: 10 });
       const { url, state } = await reach(() => dbaOidc(env).begin());
       const { expires_at, cost_microdollars, charge_on_completion } = await rpc(env.ACCOUNTS, auth.account, 'dba-link-begin', { oidc: state, approval_timeout_seconds });

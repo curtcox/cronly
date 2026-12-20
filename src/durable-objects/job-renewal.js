@@ -8,7 +8,7 @@ import { digest } from '../auth/crypto.js';
 import { dbaIssuer } from '../auth/dba.js';
 import { isDbaKeyId } from './dba-account.js';
 import { keyBudget } from './definitions.js';
-import { price } from '../utils/pricing.js';
+import { meterQuote } from '../utils/pricing.js';
 
 export const JOB_RENEWAL_ATTEMPTS = 3;
 const meta = payload => ({ cid: payload.cid, sub: payload.sub, jti: payload.jti, aud: payload.aud, iat: payload.iat, exp: payload.exp, status: payload.status.status_list });
@@ -28,7 +28,7 @@ export async function jobRenewalOp(tx, args, env, { name, key, row, profile, job
     if (operation?.done) return { row, billing: args.dry_run ? { quote_microdollars: 0, cost_microdollars: 0 } : operation.billing };
     const keyId = args.key_id || job.creator_key_id;
     const billed = { ...args, key_id: keyId, dba: args.dba || isDbaKeyId(keyId) };
-    if (args.dry_run) return { row, billing: { quote_microdollars: price('dba_job', {}, { dba: billed.dba }), cost_microdollars: 0 } };
+    if (args.dry_run) return { row, billing: meterQuote('dba_job', { dba: billed.dba }) };
     delete row.maintenance_paused;
     assert(!row.maintenance_id || row.maintenance_id === args.id, 'job_renewal_pending', 'Finish the current renewal before starting another', 409);
     if (!operation) {

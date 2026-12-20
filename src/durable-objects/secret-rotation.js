@@ -2,9 +2,9 @@ import { digest } from '../auth/crypto.js';
 import { secretKeyring, secretMaster } from '../executor/secret-keys.js';
 import { validateName } from '../services/definitions.js';
 import { assert } from '../utils/errors.js';
-import { price } from '../utils/pricing.js';
 import { keyBudget } from './definitions.js';
-import { funds, reserve, settle } from './ledger.js';
+import { funds, settle } from './ledger.js';
+import { metered } from './metered.js';
 import { getHold } from './hold-storage.js';
 
 const rotationId = args => `secret-rotation:${args.key_id || 'session'}:${args.id}`;
@@ -31,15 +31,16 @@ export async function beginSecretRotation(tx, args, env) {
   const { active } = secretKeyring(env);
   secretMaster(env, record.version === 1 ? 'v1' : record.key_version);
   const needs_rotation = record.version !== 2 || record.key_version !== active;
-  const quote = needs_rotation ? price('change') : 0;
-  const { balance_microdollars } = await funds(tx);
-  const response = { name: args.name, needs_rotation, key_version: active, quote_microdollars: quote, cost_microdollars: 0, balance_microdollars };
-  if (args.dry_run) return { result: { response } };
-  if (!needs_rotation) {
-    const result = { response };
-    await tx.put(id, { name: args.name, result }); return { result };
+  const billing = await metered(tx, 'secret_rotation', {
+    id, dry_run: args.dry_run || !needs_rotation, units: needs_rotation ? 1 : 0,
+    prepare: () => keyBudget(tx, args.key_id)
+  });
+  if (args.dry_run || !needs_rotation) {
+    const { balance_microdollars } = await funds(tx);
+    const result = { response: { name: args.name, needs_rotation, key_version: active, ...billing, balance_microdollars } };
+    if (!args.dry_run) await tx.put(id, { name: args.name, result });
+    return { result };
   }
-  await reserve(tx, { id, amount: quote, kind: 'change', ...await keyBudget(tx, args.key_id) });
   await tx.put(id, { name: args.name, target_version: active, source_hash: await digest(JSON.stringify(record)) });
   return { record, target_version: active };
 }

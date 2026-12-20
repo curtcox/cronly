@@ -12,7 +12,6 @@ import { DBA_NAMESPACE, dbaVerifier } from './dba.js';
 import { ApiError, readText } from '../utils/errors.js';
 import { references } from '../executor/templates.js';
 import { rpc } from '../utils/rpc.js';
-import { price } from '../utils/pricing.js';
 import { JOB_PREFIX } from './job-patterns.js';
 
 /** The scope a route needs that this credential could get only online, or null. */
@@ -208,8 +207,8 @@ async function decideOnline(request, env, auth, scope, resource) {
   // reveal anything the grant's gates have not approved.
   if (new URL(request.url).searchParams.get('dry_run') === '1') throw new ApiError(403, 'online_decision_required', `${action} needs a devicebasedauth.org decision, which dry runs do not make; send the request without dry_run`);
   if (!env.DBA_API_KEY) throw new ApiError(403, 'online_required', `This devicebasedauth.org grant for ${action} needs an online check, which cronly.org has not enabled`);
-  const id = `dba-decision:${crypto.randomUUID()}`; const amount = price('dba_decision');
-  await rpc(env.ACCOUNTS, auth.account, 'reserve', { id, amount, kind: 'dba_decision', key_id: auth.key_id, ttl_ms: 60000 });
+  const id = `dba-decision:${crypto.randomUUID()}`;
+  const { amount } = await rpc(env.ACCOUNTS, auth.account, 'reserve-dba-decision', { id, key_id: auth.key_id });
   let result;
   try { result = await dbaVerifier(env).verifyOnline(request, { action, ...(resource ? { resource } : {}) }); }
   catch {

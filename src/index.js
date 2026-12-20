@@ -36,7 +36,7 @@ import { PUBLIC, SESSION, ACCOUNT_SESSION, USER_SCOPES, canAccess } from './auth
 import { authenticate, forwardAuth } from './auth/middleware.js';
 import { errorResponse, assert, readJson } from './utils/errors.js';
 import { rpc } from './utils/rpc.js';
-import { price, PRICES } from './utils/pricing.js';
+import { meterQuote, PRICES } from './utils/pricing.js';
 import { refuseSensitiveToAgents } from './services/agent-traffic.js';
 import { siteEventJwksResponse } from './services/site-events.js';
 import { deliverSiteEvent } from './services/site-event-producer.js';
@@ -179,7 +179,7 @@ async function handle(route, request, env, auth) {
         dba = foreground ? caller.dba.verifications || true : isDbaKeyId(caller.key_id || config.jobs[job].creator_key_id);
         unattended = !foreground;
       }
-      return { quote_microdollars: price(op, action, { dba, unattended }), cost_microdollars: 0 };
+      return meterQuote(op, { action, dba, unattended });
     }
     case 'dba-summary': return rpc(env.ACCOUNTS, auth.account, 'dba-summary', { credentials: summaryCredentialIds(url.searchParams.get('credentials')) });
     case 'site-discovery': return {"name": "cronly.org", "namespace": "cronly", "origin": "https://cronly.org", "summary_url": "https://cronly.org/api/dba/summary", "openapi_url": "https://cronly.org/openapi.json", "llms_url": "https://cronly.org/llms.txt", "mcp_url": "https://cronly.org/mcp", "link_url": "https://cronly.org/app.html#account", "deposit_url": topupUrl(env), "events_jwks_url": "https://cronly.org/.well-known/jwks.json", "service_tokens": ["joined-view"], "credential_spend_version": 1, "credential_spend_covers_recurring": true};

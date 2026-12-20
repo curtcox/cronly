@@ -7,7 +7,7 @@ import { rpc } from '../utils/rpc.js';
 import { canonicalJson } from '../utils/records.js';
 import { digest } from '../auth/crypto.js';
 import { validateRunInput } from '../services/run-input.js';
-import { price } from '../utils/pricing.js';
+import { meterQuote } from '../utils/pricing.js';
 
 const DAY = 86400000;
 export const ONE_SHOT_LIMITS = Object.freeze({ count: 100, horizon: 30 * DAY, retention: 30 * DAY, inputBytes: 8192, attempts: 5 });
@@ -26,7 +26,7 @@ export async function oneShots(object, args) {
   if (args.op === 'once-cancel') {
     assert(prior, 'not_found', 'One-shot not found', 404);
     assert(prior.state === 'scheduled' || prior.state === 'cancelled', 'already_dispatched', 'Dispatch has started; this run may already execute', 409);
-    if (args.dry_run) return { quote_microdollars: prior.state === 'cancelled' ? 0 : price('one_shot'), cost_microdollars: 0 };
+    if (args.dry_run) return meterQuote('one_shot', { units: prior.state === 'cancelled' ? 0 : 1 });
     if (prior.state === 'cancelled') return { once: publicRow(prior), cost_microdollars: 0 };
     const receipt = await rpc(object.env.ACCOUNTS, settings.account, 'bill-change', { operation: 'one_shot', id: `once-cancel:${settings.name}:${args.id}`, request_hash: prior.request_hash, key_id: args.key_id, dba: args.dba });
     // JobDO's orchestration lock covers the charge and state change. A lost charge reply
@@ -49,7 +49,7 @@ export async function oneShots(object, args) {
   assert(settings.job?.enabled, 'job_disabled', 'Job is disabled', 409);
   assert((await object.storage.list({ prefix: 'once:' })).size < ONE_SHOT_LIMITS.count, 'once_limit', 'At most 100 retained one-shots per job', 409);
   const quote = await rpc(object.env.ACCOUNTS, settings.account, 'prepare-run', { id: 'preview', name: settings.name, input, key_id: args.key_id, trigger: 'once', dry_run: true, freeze_definition: true });
-  if (args.dry_run) return { quote_microdollars: price('one_shot'), execution_quote_microdollars: quote.quote_microdollars, definition_hash: quote.definition_hash, cost_microdollars: 0 };
+  if (args.dry_run) return { ...meterQuote('one_shot'), execution_quote_microdollars: quote.quote_microdollars, definition_hash: quote.definition_hash };
   assert(args.approved_definition === quote.definition_hash && Number.isSafeInteger(args.execution_limit) && args.execution_limit >= quote.quote_microdollars, 'quote_changed', 'Review a dry-run quote and send its definition hash and execution price limit', 409);
   const requestHash = await digest(canonicalJson({ intent_hash: intentHash, definition_hash: args.approved_definition, execution_limit: args.execution_limit }));
   const receipt = await rpc(object.env.ACCOUNTS, settings.account, 'bill-change', { operation: 'one_shot', id: `once-create:${settings.name}:${args.id}`, request_hash: requestHash, key_id: args.key_id, dba: args.dba });

@@ -4,7 +4,8 @@
 import { assert } from '../utils/errors.js';
 import { rpc } from '../utils/rpc.js';
 import { price } from '../utils/pricing.js';
-import { charge, funds } from '../durable-objects/ledger.js';
+import { funds } from '../durable-objects/ledger.js';
+import { metered } from '../durable-objects/metered.js';
 import { digest } from '../auth/crypto.js';
 import { dbaIssuer } from '../auth/dba.js';
 import { jobTransportUrl } from '../executor/job-transport.js';
@@ -61,7 +62,7 @@ export async function queueRunEvent(tx, env, { hold, outcome, alarmBy }) {
   const { balance_microdollars: balance, held_microdollars: held } = await funds(tx);
   if (balance - held < amount) return null;
   const jti = `run_${(await digest(hold.id)).slice(0, 32)}`;
-  await charge(tx, { id: `site-event:${jti}`, amount, kind: 'site_event' });
+  await metered(tx, 'site_event', { id: `site-event:${jti}` });
   const profile = await tx.get('profile');
   const message = { kind: 'site-event', account: profile.id, dba_account: link.dba_account, type, jti, data: { job: hold.job, outcome, charged_microdollars: amount } };
   await tx.put(`${SITE_EVENT_OUTBOX}${jti}`, message);
@@ -83,7 +84,7 @@ export async function queueAccountEvent(tx, env, { type, id, data, dbaAccount, a
   if (balance - held < amount) return null;
   const jti = `${type.replace('.', '_')}_${(await digest(id)).slice(0, 32)}`;
   if (await tx.get(`receipt:site-event:${jti}`)) return null;
-  await charge(tx, { id: `site-event:${jti}`, amount, kind: 'account_event' });
+  await metered(tx, 'account_event', { id: `site-event:${jti}` });
   const profile = await tx.get('profile');
   const message = { kind: 'site-event', account: profile.id, dba_account: target, type, jti, receipt: true, data: { ...data, charged_microdollars: amount } };
   await tx.put(`${SITE_EVENT_OUTBOX}${jti}`, message);

@@ -4,10 +4,9 @@ import { isDbaKeyId } from './dba-account.js';
 import { javascriptVersion } from '../executor/javascript.js';
 import { PRICES } from '../utils/pricing.js';
 import { assert } from '../utils/errors.js';
-import { reserve } from './ledger.js';
+import { metered } from './metered.js';
 import { keyBudget } from './definitions.js';
 import { references, templateFields } from '../executor/templates.js';
-import { price } from '../utils/pricing.js';
 import { COST_POLICY, dbaVerifications } from '../utils/cost-policy.js';
 import { getHold, listHolds, putHold } from './hold-storage.js';
 import { runActivity, lastRun } from './run-activity.js';
@@ -65,19 +64,33 @@ export async function prepareRun(tx, args, env = {}) {
   const foreground = dbaVerifications(args.dba) && !args.retry && args.trigger === 'manual';
   const dba = foreground ? args.dba : isDbaKeyId(keyId);
   // Unattended creator checks wait inside JobDO (bounded status fetches); foreground ones in the Worker.
-  const amount = price(args.trigger === 'webhook' ? 'hook' : 'run', action, { dba, unattended: !foreground });
-  if (args.max_price !== undefined) assert(Number.isSafeInteger(args.max_price) && amount <= args.max_price, 'price_changed', 'Execution exceeds the approved one-shot price limit', 409);
-  if (args.dry_run) return { quote_microdollars: amount, cost_microdollars: 0, ...(args.freeze_definition ? { definition_hash: definitionHash } : {}) };
-  // This permanent index routes retained test logs, including after action
-  // deletion. Activity already tracks recency in the reservation's balance row.
-  if (args.test_action && !await tx.get(`job-index:${args.name}`)) await tx.put(`job-index:${args.name}`, { name: args.name, account: args.account, updated_at: now });
-  let hold;
-  try { hold = await reserve(tx, { id: args.id, amount, job: args.name, action: job.action, kind: 'run', budget: job.budget, ...(dba ? { dba } : {}), ...await keyBudget(tx, keyId), execution: { ...(broker ? { broker_jkt: broker.identity.jkt } : {}), version: action.type === 'javascript' ? await javascriptVersion(action) : null, action, vars, secrets, job, input: args.input, trigger: args.trigger, scheduled_at: args.scheduled_at, attempt: args.attempt || 0 }, ttl_ms: 120000 }, now, { name: args.name, now, items: activity }); }
-  catch (error) {
-    if (keyId && keyId === job.creator_key_id) error.details = { ...error.details, creator_bound: true };
+  try {
+    const result = await metered(tx, args.trigger === 'webhook' ? 'hook' : 'run', {
+      id: args.id, dry_run: args.dry_run, action, dba, unattended: !foreground, max_price: args.max_price,
+      now, activity: { name: args.name, now, items: activity },
+      prepare: async () => ({
+        job: args.name, action: job.action, budget: job.budget,
+        ...await keyBudget(tx, keyId),
+        execution: {
+          ...(broker ? { broker_jkt: broker.identity.jkt } : {}),
+          version: action.type === 'javascript' ? await javascriptVersion(action) : null,
+          action, vars, secrets, job, input: args.input, trigger: args.trigger,
+          scheduled_at: args.scheduled_at, attempt: args.attempt || 0
+        },
+        ttl_ms: 120000
+      })
+    }, async hold => {
+      // The index routes retained test logs even after action deletion.
+      if (args.test_action && !await tx.get(`job-index:${args.name}`)) {
+        await tx.put(`job-index:${args.name}`, { name: args.name, account: args.account, updated_at: now });
+      }
+      return prepared(hold);
+    });
+    return args.dry_run && args.freeze_definition ? { ...result, definition_hash: definitionHash } : result;
+  } catch (error) {
+    if (error.code !== 'price_changed' && keyId && keyId === job.creator_key_id) error.details = { ...error.details, creator_bound: true };
     throw error;
   }
-  return prepared(hold);
 }
 /** A queue redelivery cannot re-execute an already claimed external request. */
 export async function claimRun(tx, id) {

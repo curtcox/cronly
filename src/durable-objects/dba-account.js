@@ -1,7 +1,7 @@
 import { stopJobBroker } from './job-schedule.js';
 import { assert } from '../utils/errors.js';
-import { charge } from './ledger.js';
-import { price } from '../utils/pricing.js';
+import { metered } from './metered.js';
+import { meterQuote } from '../utils/pricing.js';
 import { tallyAccount } from './tally.js';
 
 /** Link approvals default to 15 minutes; owners can choose up to 96 hours. */
@@ -45,7 +45,7 @@ export async function dbaAccountOp(tx, args) {
       // A first link has no payer until OIDC verifies one. Keep that bootstrap bounded;
       // its charge commits with the link, before the identity becomes usable.
       const charge_on_completion = !await tallyAccount(tx);
-      const receipt = charge_on_completion ? null : await charge(tx, { id: `dba-link:${args.oidc.state}`, amount: price('dba_link'), kind: 'change' });
+      const receipt = charge_on_completion ? null : await metered(tx, 'dba_link', { id: `dba-link:${args.oidc.state}` });
       const expires_at = now + linkApprovalSeconds(args.approval_timeout_seconds) * 1000;
       await tx.put(`dba-oidc:${args.oidc.state}`, { oidc: args.oidc, expires_at, charge_on_completion });
       return { expires_at, cost_microdollars: receipt?.charged || 0, charge_on_completion };
@@ -53,7 +53,7 @@ export async function dbaAccountOp(tx, args) {
     case 'dba-link-finish-quote': {
       const row = await tx.get(`dba-oidc:${args.state}`);
       assert(row && row.expires_at > now, 'invalid_state', 'This link request expired or is unknown; start again', 400);
-      return { quote_microdollars: row.charge_on_completion ? price('dba_link') : 0, cost_microdollars: 0 };
+      return meterQuote('dba_link', { units: row.charge_on_completion ? 1 : 0 });
     }
     case 'dba-link-take': {
       // Single use: a replayed callback cannot redeem the same state twice.
@@ -67,9 +67,9 @@ export async function dbaAccountOp(tx, args) {
       await tx.put('dba-link', { dba_account: args.dba_account, subject: args.subject, issuer: args.issuer, linked_at: prior?.dba_account === args.dba_account ? prior.linked_at : now });
       // This row and the charge share the transaction. A short lease rolls both back;
       // AccountDO renews outside it using the OIDC-verified payer, then retries.
-      const receipt = args.deferred_charge_state ? await charge(tx, {
-        id: `dba-link:${args.deferred_charge_state}`, amount: price('dba_link'), kind: 'change'
-      }) : null;
+      const receipt = args.deferred_charge_state
+        ? await metered(tx, 'dba_link', { id: `dba-link:${args.deferred_charge_state}` })
+        : null;
       if (prior?.dba_account !== args.dba_account) {
         await deleteCredentials(tx);
         await tx.put(`audit:${now}:dba-link`, { kind: 'link_dba', dba_account: args.dba_account, previous: prior?.dba_account || null, created_at: now });

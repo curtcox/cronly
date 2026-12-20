@@ -10,8 +10,9 @@ import { jobRetirementOp } from './job-retirement.js';
 import { digest } from '../auth/crypto.js';
 import { keyBudget } from './definitions.js';
 import { validateName } from '../services/definitions.js';
-import { charge, funds } from './ledger.js';
-import { price } from '../utils/pricing.js';
+import { funds } from './ledger.js';
+import { metered } from './metered.js';
+import { meterQuote } from '../utils/pricing.js';
 import { newJobIdentity, normalizeJobAccess, openJobIdentity, jobEnrollmentRequest, rotateJobIdentity } from '../executor/job-identity.js';
 import { encryptSecret, decryptSecret } from '../executor/secrets.js';
 import { secretKeyring } from '../executor/secret-keys.js';
@@ -57,8 +58,10 @@ async function bill(tx, args, name, kind, hash, budget) {
   const receiptId = `job-dba:${name}:${kind}:${args.id}`;
   const prior = await tx.get(`receipt:${receiptId}`);
   assert(!prior, 'job_operation_expired', 'This job operation has aged out; use a new idempotency key', 409);
-  const amount = price('dba_job', {}, { dba: args.dba });
-  const paid = await charge(tx, { id: receiptId, amount, kind: 'dba_job', job: name, budget, request_hash: hash, ...(args.dba ? { dba: args.dba } : {}), ...await keyBudget(tx, args.key_id) });
+  const paid = await metered(tx, 'dba_job', {
+    id: receiptId, dba: args.dba,
+    prepare: async () => ({ job: name, budget, request_hash: hash, ...await keyBudget(tx, args.key_id) })
+  });
   return { cost_microdollars: paid.charged, balance_microdollars: (await funds(tx)).balance_microdollars };
 }
 const remember = (row, operation) => { row.operations = [...row.operations, operation].slice(-8); };
@@ -108,7 +111,7 @@ export async function jobCredentialOp(tx, args, env) {
     const target = secretKeyring(env).active;
     const needed = row.identity.sealed.key_version !== target || (row.sealed && row.sealed.key_version !== target);
     if (!needed) return { ...reply(row), needs_rotation: false, rotated: false, quote_microdollars: 0, cost_microdollars: 0 };
-    if (args.dry_run) return { needs_rotation: true, quote_microdollars: price('dba_job', {}, { dba: args.dba }), cost_microdollars: 0 };
+    if (args.dry_run) return { needs_rotation: true, ...meterQuote('dba_job', { dba: args.dba }) };
     const operation = { kind: 'rotate', id: args.id, hash, billing: await bill(tx, args, name, 'rotate', hash, job?.budget || {}), done: true };
     await openJobIdentity(env, profile.id, name, row.identity);
     row.identity = await rotateJobIdentity(env, profile.id, name, row.identity);
@@ -122,7 +125,7 @@ export async function jobCredentialOp(tx, args, env) {
     const hash = await digest(JSON.stringify({ name, access }));
     const prior = known(row, 'start', args.id, hash);
     if (prior) {
-      if (args.dry_run) return { quote_microdollars: price('dba_job', {}, { dba: args.dba }), cost_microdollars: 0 };
+      if (args.dry_run) return meterQuote('dba_job', { dba: args.dba });
       if (row.phase !== 'starting') return reply(row, prior);
       assert(row.start_attempts < JOB_BROKER_ATTEMPTS, 'job_attempt_limit', 'Enrollment retries exhausted; start a new setup', 409);
       row.start_attempts++; await save(tx, key, row);
@@ -133,7 +136,7 @@ export async function jobCredentialOp(tx, args, env) {
     assert(!row?.identity, 'job_access_retained', 'Previous job access must be retired before creating another key', 409);
     assert(!row || ['off', 'denied', 'expired', 'retired'].includes(row.phase), 'job_access_exists', 'Remove existing job access before replacing it', 409);
     const account = await linked(tx, env);
-    if (args.dry_run) return { quote_microdollars: price('dba_job', {}, { dba: args.dba }), cost_microdollars: 0 };
+    if (args.dry_run) return meterQuote('dba_job', { dba: args.dba });
     const billing = await bill(tx, args, name, 'start', hash, job.budget);
     const record = await newJobIdentity(env, profile.id, name, account, access);
     row = { ...(row?.retention_deadline ? { retention_deadline: row.retention_deadline } : {}), phase: 'starting', issuer: dbaIssuer(env), dba_account: account, created_at: Date.now(), identity: record, operations: [], start_attempts: 1 };
@@ -163,7 +166,7 @@ export async function jobCredentialOp(tx, args, env) {
     let operation = known(row, 'poll', args.id, hash);
     if (operation?.done || row.phase === 'active') return args.dry_run ? { quote_microdollars: 0, cost_microdollars: 0 } : reply(row, operation);
     assert(['pending', 'approved'].includes(row.phase), 'job_not_pending', 'This job has no approval waiting', 409);
-    if (args.dry_run) return { quote_microdollars: price('dba_job', {}, { dba: args.dba }), cost_microdollars: 0 };
+    if (args.dry_run) return meterQuote('dba_job', { dba: args.dba });
     if (!operation) { operation = { kind: 'poll', id: args.id, hash, attempts: 0, billing: await bill(tx, args, name, 'poll', hash, job.budget) }; remember(row, operation); }
     assert(operation.attempts < JOB_BROKER_ATTEMPTS, 'job_attempt_limit', 'Completion retries exhausted; use a new idempotency key', 409);
     operation.attempts++;
