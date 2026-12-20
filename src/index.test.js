@@ -19,11 +19,12 @@ import { AccountDO } from './durable-objects/account-do.js';
 import { JobDO } from './durable-objects/job-do.js';
 import { namespace } from '../test-utils/storage.js';
 import { rpc } from './utils/rpc.js';
-it('declares access for every dispatchable route', () => {
+it('declares access and a callable for every route', () => {
   expect(new Set(API_ROUTES.map(r => `${r.method} ${r.path}`)).size).toBe(API_ROUTES.length);
   for (const route of API_ROUTES) {
     for (const access of [route.access].flat()) expect([PUBLIC, SESSION, ACCOUNT_SESSION, ...USER_SCOPES]).toContain(access);
-    expect(matchRoute(route.method, route.path.replaceAll(/:[a-z_]+/g, 'example'))?.handler).toBe(route.handler);
+    expect(typeof route.dispatch).toBe('function');
+    expect(matchRoute(route.method, route.path.replaceAll(/:[a-z_]+/g, 'example'))).toMatchObject(route);
   }
 });
 it('supports local accounts and dev deposits only in local mode', async () => {

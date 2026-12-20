@@ -2,6 +2,14 @@ import { rpc } from '../utils/rpc.js';
 import { assert, readJson } from '../utils/errors.js';
 import { validateName } from '../services/definitions.js';
 import { validateRunInput } from '../services/run-input.js';
+import { explainCron } from '../services/cron.js';
+
+/** Describe a cron expression without invoking a provider or billing the caller. */
+export async function cronExplain(_route, request) {
+  const body = await readJson(request);
+  return { ...explainCron(body.cron, body.timezone), cost_microdollars: 0 };
+}
+
 // A devicebasedauth.org caller's first attempt also pays for verifying its credential (pricing.js).
 // The verifications a DBA request paid for: 1, or more after answering timed challenges.
 const dbaRun = auth => auth.dba ? { dba: auth.dba.verifications || true } : {};

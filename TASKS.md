@@ -214,8 +214,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] One metered helper for quote, dry run, hold and charge ^metered-helper needs:js after:op-registry who:claude done:2026-12-20
     About 30 sites call price(op), check dry_run and call charge() by hand (account-do.js, job-credentials.js, dba-account.js, prose-access.js, one-shots.js, ...). Add metered(tx, op, args, work) and a test that charge() is called only from it and the ledger.
     Registry-backed metered helper handles quotes, prepaid holds, immediate charges and dry runs. Existing receipt kinds and settlement paths are preserved, and a test restricts raw charge access. Evidence: docs/acceptance/2026-12-20.md.
-  - [/] Routes point at handler functions; remove the handle() switch ^route-handlers needs:js who:claude
+  - [x] Routes point at handler functions; remove the handle() switch ^route-handlers needs:js who:claude done:2026-12-20
     index.js handle() lists every API_ROUTES handler name a second time; inline handlers (quote, public-config, dev-deposit, site-discovery) move to modules.
+    All 81 routes dispatch their declared functions after access checks. Removed the Worker handler switch and moved inline endpoints into API modules. OpenAPI is unchanged. Evidence: docs/acceptance/2026-12-20.md.
   - [ ] Declared Durable Object operation maps with a checked RPC client ^do-ops needs:js
     About 84 bare operation strings go through rpc(); account-do.js dispatches 43 cases in a switch. Declare name -> handler per DO and derive the caller's names from it, so a typo fails a test.
   - [ ] Declare which layers may import which, and fix the violations ^layering needs:js,docs

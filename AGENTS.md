@@ -40,8 +40,8 @@ Cross-site response and discovery conventions: [DBA spec/conventions.md](../devi
   classes PascalCase. Comments explain *why*.
 - **Tests sit beside the code** as `name.test.js` (Vitest). Durable Objects are tested by
   constructing the class with an in-memory storage stub.
-- **Every API route declares its access** in `API_ROUTES` (`src/index.js`): `PUBLIC`,
-  `SESSION`, or scopes. A test fails for any undeclared route.
+- **Every API route declares its access and handler** in [`API_ROUTES`](src/api/routes.js).
+  The Worker dispatches the declared function after checking access. A test checks every entry.
 - **Money is integer micro-dollars (µ$).** Rates live only in `src/utils/cost-policy.js`,
   prices only in `src/utils/pricing.js`, model rates only in `src/utils/llm-policy.js`. Round
   costs up. Never let an operation that costs cronly money run before its maximum price is

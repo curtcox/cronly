@@ -8,9 +8,9 @@ const free = { quote_microdollars: 0, cost_microdollars: 0 };
  * to agent browsers). Both are free. Deleting needs `{ "confirm": "delete" }`, an empty balance
  * and no running work; it then releases the devicebasedauth.org link claim (DBA B11 J8).
  */
-export async function accountLifecycle(route, request, env, auth, dryRun) {
+export async function accountLifecycle(route, request, env, auth) {
   if (route.handler === 'account-export') return { ...await rpc(env.ACCOUNTS, auth.account, 'export-account'), cost_microdollars: 0 };
-  if (dryRun) return free;
+  if (new URL(request.url).searchParams.get('dry_run') === '1') return free;
   const body = await readJson(request);
   const result = await rpc(env.ACCOUNTS, auth.account, 'close-account', { confirm: body.confirm });
   if (result.previous_dba_account) await rpc(env.DBA_LINKS, result.previous_dba_account, 'release', { account: auth.account });

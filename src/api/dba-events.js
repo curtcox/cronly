@@ -14,7 +14,7 @@ const MAX_STATUS_URI = 2048;
  * the route is public: anyone may post, only DBA can sign. A `credentials.revoked` event is
  * applied to this isolate's verifier at once and recorded in DbaRevocationsDO for every other
  * isolate and for queued retries. Anything but 2xx makes DBA deliver it again.
- * Returns null for a 204 response.
+ * Acknowledges accepted events with 204.
  */
 export async function dbaEvent(request, env) {
   const declared = Number(request.headers.get('content-length'));
@@ -43,5 +43,5 @@ export async function dbaEvent(request, env) {
       if (account) await rpc(env.ACCOUNTS, account, 'site-events-consent', { dba_account: dbaAccount, types, version });
     } catch { throw new ApiError(503, 'unavailable', 'Could not record the consent; retry'); }
   }
-  return null;
+  return new Response(null, { status: 204 });
 }

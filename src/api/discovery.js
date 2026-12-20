@@ -1,0 +1,34 @@
+import { dbaIssuer } from '../auth/dba.js';
+import { topupUrl } from '../durable-objects/tally.js';
+import { worstCaseCost } from '../utils/cost-policy.js';
+import { OPERATIONS } from '../utils/operation-registry.js';
+import { PRICES } from '../utils/pricing.js';
+
+/** Expose the configuration and price schedule the public UI uses. */
+export function publicConfig(_route, _request, env) {
+  const costs = Object.fromEntries(Object.entries(OPERATIONS)
+    .filter(([, rule]) => rule.publicCost)
+    .map(([op]) => [op, Math.ceil(worstCaseCost(op))]));
+  costs.dba_request = Math.ceil(worstCaseCost('read', {}, { dba: true }) - worstCaseCost('read'));
+  return {
+    local: env.ENVIRONMENT === 'local', clerk_publishable_key: env.CLERK_PUBLISHABLE_KEY || null,
+    dba_issuer: dbaIssuer(env), prices: PRICES, costs
+  };
+}
+
+/** Advertise the canonical cronly service and its joined-account capabilities. */
+export function siteDiscovery(_route, _request, env) {
+  return {
+    name: 'cronly.org', namespace: 'cronly', origin: 'https://cronly.org',
+    summary_url: 'https://cronly.org/api/dba/summary', openapi_url: 'https://cronly.org/openapi.json',
+    llms_url: 'https://cronly.org/llms.txt', mcp_url: 'https://cronly.org/mcp',
+    link_url: 'https://cronly.org/app.html#account', deposit_url: topupUrl(env),
+    events_jwks_url: 'https://cronly.org/.well-known/jwks.json', service_tokens: ['joined-view'],
+    credential_spend_version: 1, credential_spend_covers_recurring: true
+  };
+}
+
+/** Report the running build for deployment verification. */
+export function health(_route, _request, env) {
+  return { status: 'ok', environment: env.ENVIRONMENT, git_sha: env.GIT_SHA || 'local' };
+}

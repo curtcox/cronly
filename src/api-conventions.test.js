@@ -69,6 +69,21 @@ it.each(['account:read', 'read'])('MCP balance accepts %s without scanning jobs 
   if (scope === 'account:read') expect((await api('/api/config', { auth })).response.status).toBe(403);
 });
 
+it('checks MCP authentication before returning its unmetered transport response', async () => {
+  const url = `${env.APP_ORIGIN}/mcp`;
+  const denied = await worker.fetch(new Request(url), env);
+  expect(denied.status).toBe(401);
+  expect(denied.headers.get('WWW-Authenticate')).toContain(`${env.APP_ORIGIN}/.well-known/oauth-protected-resource/mcp`);
+  const auth = await key(['read']);
+  const { balance_microdollars } = await account('account');
+  const response = await worker.fetch(new Request(url, { headers: { Authorization: auth } }), env);
+  expect(response.status).toBe(405);
+  expect(response.headers.get('Allow')).toBe('POST');
+  expect(response.headers.get('X-Cost-Microdollars')).toBe('0');
+  expect(await response.text()).toBe('');
+  expect((await account('account')).balance_microdollars).toBe(balance_microdollars);
+});
+
 it('quotes paid reads without returning content, balance or charging, including runs and account-only scopes', async () => {
   const auth = await key(['account:read']); const before = await account('account');
   const preview = await api('/api/dba/summary?dry_run=1', { auth });

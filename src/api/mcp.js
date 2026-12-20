@@ -1,7 +1,9 @@
 import { assert, readJson } from '../utils/errors.js';
 import { USER_SCOPES } from '../auth/scopes.js';
 import { dbaIssuer } from '../auth/dba.js';
+import { forwardAuth } from '../auth/middleware.js';
 import { DOCS_SEARCH_TOOL, docsSearch } from '../services/docs-mcp.js';
+import { moneyHeaders } from '../utils/money-response.js';
 const object = (properties = {}, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const string = { type: 'string' };
 // Annotation hints, all four explicit (devicebasedauth.org STATUS B17 VX8): AI clients ask the user
@@ -46,6 +48,34 @@ export function protectedResourceMetadata(env) {
     bearer_methods_supported: ['header'], resource_name: 'cronly MCP server', resource_documentation: `${env.APP_ORIGIN}/docs/agents.html`
   }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*' } });
 }
+
+/** Route MCP tool calls through the same Worker and pass their billing headers back to the client. */
+export async function mcpRoute(_route, request, env, auth, context) {
+  let lastBalance;
+  const result = await mcp(request, env, auth, async (path, method, body, options = {}) => {
+    const inner = new Request(new URL(path, request.url), {
+      method,
+      headers: {
+        Authorization: request.headers.get('Authorization'),
+        'Content-Type': 'application/json',
+        'Idempotency-Key': options.idempotency || request.headers.get('Idempotency-Key') || crypto.randomUUID()
+      },
+      body: method === 'GET' ? undefined : JSON.stringify(body)
+    });
+    // The outer request spent its DPoP proof. Reuse the verified identity only in this Worker.
+    const response = await context.fetch(auth.dba ? forwardAuth(inner, auth) : inner, env);
+    const innerCost = response.headers.get('X-Cost-Microdollars');
+    const innerBalance = response.headers.get('X-Balance-Microdollars');
+    if (innerCost !== null && Number.isSafeInteger(Number(innerCost))) context.cost += Number(innerCost);
+    if (innerBalance !== null && Number.isSafeInteger(Number(innerBalance))) lastBalance = Number(innerBalance);
+    return response;
+  });
+  for (const [name, value] of Object.entries(moneyHeaders({ cost_microdollars: context.cost, balance_microdollars: lastBalance }))) {
+    result.headers.set(name, value);
+  }
+  return result;
+}
+
 /** Stateless Streamable HTTP MCP; each tool reuses the ordinary scoped API. */
 export async function mcp(request, env, auth, invoke) {
   assert(!auth.session, 'api_key_required', 'MCP requires an API key, a devicebasedauth.org credential or connector token', 403);
