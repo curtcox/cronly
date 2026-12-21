@@ -117,7 +117,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Deployment preflight checks all namespace coverage; GitHub's stale three-ID variable corrected to six.
   Remaining (owner): Cloudflare WAF/rate-limit rules and billing alerts; paid traffic acceptance is L14.
   [Evidence](docs/ops/evidence/cost-safety-2026-11-28.json). §8.
-  - [ ] State a loss budget ^loss-budget needs:js,docs who:claude
+  - [/] State a loss budget ^loss-budget needs:js,docs who:claude
     §4.3.1. No loss budget is stated anywhere, while production has taken a real deposit.
     Owner 2026-12-16 (asked in session): $300 a year, as for DBA. Left: record it and check the brake fits it
   - [ ] Configure Cloudflare billing notifications ^billing-alerts needs:ops who:curt #external
