@@ -229,7 +229,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] AGENTS.md: new per-operation rules go into the registry, never a call site ^arch-rules needs:docs after:op-registry,metered-helper who:claude done:2026-12-20
     AGENTS.md directs contributors to the operation registry and shared quote and metering helpers. Evidence: docs/acceptance/2026-12-20.md.
   All eight architecture-review tasks completed; constants, routes, DO RPCs, metering, layers and dense files are now declarative and split. Evidence: docs/acceptance/2026-12-20.md.
-- [ ] Tools in the build and release process that flag duplication and boundary bypasses ^arch-tools
+- [x] Tools in the build and release process that flag duplication and boundary bypasses ^arch-tools done:2026-12-20
   Each tool runs in npm test or npm run lint (and so before deploy in .github/workflows/deploy.yml), with a baseline that may only shrink, as check-file-sizes does.
   - [x] Survey tools that would have flagged the 2026-12-20 review findings ^tool-survey needs:js who:claude done:2026-12-20
     Try each on the current tree and record what it finds against ^arch's findings: jscpd (duplication), dependency-cruiser (layers), ESLint rules (max-len, complexity, max-statements-per-line, no-restricted-syntax), tsc --checkJs with JSDoc types, knip (dead code), semgrep or repo tests for custom rules. Pick the ones worth their noise.
@@ -247,8 +247,10 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] Architecture tests for this repo's own rules ^tool-arch-tests needs:js,tests after:tool-survey who:claude done:2026-12-20
     Like the API_ROUTES test: charge() only via the metered helper, price/op literals only in the registry, no derived money fields stored. Semgrep or Vitest source scans.
     Added src/architecture.test.js enforcing no stored derived money fields (max_run_microdollars), single-home policy tables, no multi-op billing switches outside operation-registry.js, restricted raw reserve() imports, and no route-handler switch in src/index.js, with negative tests. Evidence: docs/acceptance/2026-12-20.md.
-  - [/] Run the new checks before deploy and report their trend ^tool-release-gate needs:js after:tool-duplication,tool-layers,tool-lint,tool-types,tool-arch-tests who:claude
+  - [x] Run the new checks before deploy and report their trend ^tool-release-gate needs:js after:tool-duplication,tool-layers,tool-lint,tool-types,tool-arch-tests who:claude done:2026-12-20
     deploy.yml gates on them; a scheduled job reports duplication and baseline counts so drift shows up between reviews.
+    Added npm run check:arch gating ci.yml and deploy.yml, plus scripts/report-arch-trend.mjs and weekly .github/workflows/arch-trend.yml reporting duplication and baseline trends. Evidence: docs/acceptance/2026-12-20.md.
+  All seven build/release architecture guardrails implemented and enforced in ci.yml, deploy.yml, npm test, and scheduled arch-trend.yml. Evidence: docs/acceptance/2026-12-20.md.
 
 ## Ecosystem principles
 

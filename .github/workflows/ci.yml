@@ -11,11 +11,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npm run check:file-sizes
-      - run: npm run check:duplication
-      - run: npm run check:layers
-      - run: npm run check:lint-ratchet
-      - run: npm run check:types
+      - run: npm run check:arch
       - run: npm test
       - run: npm audit --omit=dev
       - run: npx playwright install --with-deps chromium

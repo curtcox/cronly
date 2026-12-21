@@ -16,6 +16,8 @@
     "check:layers": "node scripts/check-layers.mjs",
     "check:lint-ratchet": "node scripts/check-lint-ratchet.mjs",
     "check:types": "node scripts/check-types.mjs",
+    "check:arch": "npm run check:file-sizes && npm run check:duplication && npm run check:layers && npm run check:lint-ratchet && npm run check:types",
+    "report:arch": "node scripts/report-arch-trend.mjs",
     "test": "vitest run",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",

@@ -1,0 +1,26 @@
+name: Architecture trend
+on:
+  schedule:
+    - cron: '0 13 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run check:arch
+      - run: node scripts/report-arch-trend.mjs --markdown >> "$GITHUB_STEP_SUMMARY"
+      - run: node scripts/report-arch-trend.mjs --json > /tmp/arch-trend.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: architecture-trend-report
+          path: /tmp/arch-trend.json
+          retention-days: 90
