@@ -7,17 +7,19 @@ import { loadJobAccess } from './job-access.js';
 import { loadOneShots } from './one-shots.js';
 import { definitionForm } from './definition-forms.js';
 
+const ownOr = (map, key, fallback) => (Object.hasOwn(map || {}, key) ? map[key] : fallback);
+
+function jobStatusLabel(job, runtime) {
+  if (!job.enabled) return 'Disabled';
+  if (runtime.paused) return `Paused: ${runtime.paused.replaceAll('_', ' ')}`;
+  return job.cron ? 'Scheduled' : 'On demand / webhook only';
+}
+
 function jobSummary(name, job) {
-  const runtime = Object.hasOwn(state.account.job_runtime || {}, name) ? state.account.job_runtime[name] : {};
-  const daily = Object.hasOwn(state.account.spend_today_by_job || {}, name) ? state.account.spend_today_by_job[name] : 0;
-  const monthly = Object.hasOwn(state.account.spend_by_job || {}, name) ? state.account.spend_by_job[name] : 0;
-  const status = !job.enabled
-    ? 'Disabled'
-    : runtime.paused
-      ? `Paused: ${runtime.paused.replaceAll('_', ' ')}`
-      : job.cron
-        ? 'Scheduled'
-        : 'On demand / webhook only';
+  const runtime = ownOr(state.account.job_runtime, name, {});
+  const daily = ownOr(state.account.spend_today_by_job, name, 0);
+  const monthly = ownOr(state.account.spend_by_job, name, 0);
+  const status = jobStatusLabel(job, runtime);
   const next = job.enabled && !runtime.paused ? runtime.next_fire : null;
   const forecast = state.forecast.jobs.find(item => item.job === name)?.monthly_microdollars || 0;
   const dayCap = job.budget.day == null ? 'no daily cap' : e(usd(job.budget.day));

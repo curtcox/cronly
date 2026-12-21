@@ -11,18 +11,15 @@
       "max-statements-per-line": 11
     },
     "frontend/js/app.js": {
-      "complexity": 2,
       "max-len": 1
     },
     "frontend/js/dba.js": {
       "max-len": 3
     },
     "frontend/js/definition-forms.js": {
-      "complexity": 1,
       "max-len": 8
     },
     "frontend/js/definitions.js": {
-      "complexity": 1,
       "max-len": 4
     },
     "frontend/js/device.js": {
@@ -339,9 +336,8 @@
       "max-statements-per-line": 2
     },
     "test-utils/dba-issuer.js": {
-      "complexity": 1,
-      "max-len": 13,
-      "max-statements-per-line": 11
+      "max-len": 7,
+      "max-statements-per-line": 7
     },
     "test-utils/fake-tally.js": {
       "max-len": 6,

@@ -181,65 +181,67 @@ export function definitionForm(kind) {
   </form>`;
 }
 
+function actionPayload(fields, data) {
+  if (fields.type === 'javascript') {
+    return {
+      type: 'javascript',
+      source: fields.source,
+      cpu_ms: Number(fields.cpu_ms),
+      subrequests: Number(fields.subrequests)
+    };
+  }
+  if (fields.type === 'agent_session' && fields.session_mode === 'result') {
+    return {
+      type: 'agent_session',
+      provider: 'anthropic',
+      mode: 'result',
+      agent: fields.agent,
+      timeout_seconds: Math.min(Number(fields.session_timeout_seconds) || 30, 60)
+    };
+  }
+  if (fields.type === 'agent_session') {
+    return {
+      type: 'agent_session',
+      provider: 'anthropic',
+      agent: fields.agent,
+      environment_id: fields.environment_id,
+      prompt: fields.session_prompt,
+      outcome_rubric: fields.outcome_rubric || undefined,
+      budget_cents: fields.budget_cents ? Number(fields.budget_cents) : undefined,
+      wait: data.has('wait'),
+      timeout_seconds: Number(fields.session_timeout_seconds),
+      link: fields.session_link || undefined
+    };
+  }
+  if (fields.type === 'ai') {
+    return {
+      type: 'ai',
+      provider: fields.provider,
+      model: fields.model,
+      prompt: fields.prompt,
+      system: fields.system || undefined,
+      max_tokens: Number(fields.max_tokens),
+      timeout_seconds: Number(fields.ai_timeout_seconds),
+      link: fields.link || undefined,
+      output_schema: fields.output_schema.trim() ? JSON.parse(fields.output_schema) : undefined
+    };
+  }
+  return {
+    type: 'http',
+    method: fields.method,
+    url: fields.url,
+    headers: JSON.parse(fields.headers),
+    body: fields.body || undefined,
+    timeout_seconds: Number(fields.timeout_seconds),
+    follow_redirects: data.has('follow_redirects'),
+    success_status: JSON.parse(fields.success_status)
+  };
+}
+
 /** Builds the API request body for a submitted definition form. */
 export function definitionPayload(kind, fields, data) {
   if (['variables', 'secrets'].includes(kind)) return { value: fields.value };
-  if (kind === 'actions') {
-    if (fields.type === 'javascript') {
-      return {
-        type: 'javascript',
-        source: fields.source,
-        cpu_ms: Number(fields.cpu_ms),
-        subrequests: Number(fields.subrequests)
-      };
-    }
-    if (fields.type === 'agent_session' && fields.session_mode === 'result') {
-      return {
-        type: 'agent_session',
-        provider: 'anthropic',
-        mode: 'result',
-        agent: fields.agent,
-        timeout_seconds: Math.min(Number(fields.session_timeout_seconds) || 30, 60)
-      };
-    }
-    if (fields.type === 'agent_session') {
-      return {
-        type: 'agent_session',
-        provider: 'anthropic',
-        agent: fields.agent,
-        environment_id: fields.environment_id,
-        prompt: fields.session_prompt,
-        outcome_rubric: fields.outcome_rubric || undefined,
-        budget_cents: fields.budget_cents ? Number(fields.budget_cents) : undefined,
-        wait: data.has('wait'),
-        timeout_seconds: Number(fields.session_timeout_seconds),
-        link: fields.session_link || undefined
-      };
-    }
-    if (fields.type === 'ai') {
-      return {
-        type: 'ai',
-        provider: fields.provider,
-        model: fields.model,
-        prompt: fields.prompt,
-        system: fields.system || undefined,
-        max_tokens: Number(fields.max_tokens),
-        timeout_seconds: Number(fields.ai_timeout_seconds),
-        link: fields.link || undefined,
-        output_schema: fields.output_schema.trim() ? JSON.parse(fields.output_schema) : undefined
-      };
-    }
-    return {
-      type: 'http',
-      method: fields.method,
-      url: fields.url,
-      headers: JSON.parse(fields.headers),
-      body: fields.body || undefined,
-      timeout_seconds: Number(fields.timeout_seconds),
-      follow_redirects: data.has('follow_redirects'),
-      success_status: JSON.parse(fields.success_status)
-    };
-  }
+  if (kind === 'actions') return actionPayload(fields, data);
   return {
     action: fields.action,
     cron: fields.cron.trim() || null,

@@ -83,29 +83,64 @@ export async function fakeDbaIssuer() {
       return { code, state: query.get('state') };
     },
     async fetch(input, init = {}) {
-      const url = String(input instanceof Request ? input.url : input); calls.push(url);
-      if (url.startsWith(`${DNS_DEFAULTS.endpoint}?`)) {
-        if (dns.fail) return new Response('unavailable', { status: 503 });
-        const query = new URL(url).searchParams; const v6 = query.get('type') === 'AAAA';
-        const addrs = (dns[query.get('name')] || []).filter(a => a.includes(':') === v6);
-        return Response.json({ Status: query.get('name') in dns ? 0 : 3, AD: false, Answer: addrs.map(data => ({ name: query.get('name'), type: v6 ? 28 : 1, TTL: 60, data })) });
-      }
+      const url = String(input instanceof Request ? input.url : input);
+      calls.push(url);
+      if (url.startsWith(`${DNS_DEFAULTS.endpoint}?`)) return handleDnsRequest(url, dns);
       if (url === `${issuer}/.well-known/jwks.json`) return Response.json(jwksFor([issuerKey]));
-      if (url === statusUri) return new Response(await signStatusList({ uri: statusUri, bytes: statusBytes, issuer }, signer), { headers: { 'Content-Type': 'application/statuslist+jwt' } });
-      if (url === `${issuer}/api/v1/audiences/cronly.org`) return Response.json({ name: 'cronly.org', namespace: 'cronly', catalog });
-      if (url === `${issuer}/api/v1/authorize`) { online.calls.push({ ...JSON.parse(init.body), authorization: init.headers?.Authorization }); return Response.json(online.answer, { status: online.status }); }
-      if (url === `${issuer}/.well-known/openid-configuration`) return Response.json({ issuer, authorization_endpoint: `${issuer}/oauth/authorize`, token_endpoint: `${issuer}/oauth/token`, jwks_uri: `${issuer}/.well-known/jwks.json` });
-      if (url === `${issuer}/oauth/token`) {
-        const form = new URLSearchParams(init.body); const grant = codes.get(form.get('code')); codes.delete(form.get('code'));
-        const challenge = b64u(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(form.get('code_verifier') || ''))));
-        if (!grant || grant.client_id !== form.get('client_id') || grant.redirect_uri !== form.get('redirect_uri') || grant.challenge !== challenge) return Response.json({ error: 'invalid_grant' }, { status: 400 });
-        const now = Math.floor(Date.now() / 1000);
-        const idToken = await signJws({ typ: 'JWT', kid: signer.kid }, { iss: issuer, sub: grant.acct, acct: grant.acct, aud: grant.client_id, iat: now, exp: now + 300, nonce: grant.nonce }, signer.key);
-        return Response.json({ id_token: idToken, token_type: 'Bearer', expires_in: 300 });
+      if (url === statusUri) {
+        return new Response(await signStatusList({ uri: statusUri, bytes: statusBytes, issuer }, signer), {
+          headers: { 'Content-Type': 'application/statuslist+jwt' }
+        });
       }
+      if (url === `${issuer}/api/v1/audiences/cronly.org`) {
+        return Response.json({ name: 'cronly.org', namespace: 'cronly', catalog });
+      }
+      if (url === `${issuer}/api/v1/authorize`) {
+        online.calls.push({ ...JSON.parse(init.body), authorization: init.headers?.Authorization });
+        return Response.json(online.answer, { status: online.status });
+      }
+      if (url === `${issuer}/.well-known/openid-configuration`) {
+        return Response.json({
+          issuer,
+          authorization_endpoint: `${issuer}/oauth/authorize`,
+          token_endpoint: `${issuer}/oauth/token`,
+          jwks_uri: `${issuer}/.well-known/jwks.json`
+        });
+      }
+      if (url === `${issuer}/oauth/token`) return handleTokenExchange(init, { issuer, codes, signer });
       return new Response('not found', { status: 404 });
     }
   };
+}
+
+function handleDnsRequest(url, dns) {
+  if (dns.fail) return new Response('unavailable', { status: 503 });
+  const query = new URL(url).searchParams;
+  const v6 = query.get('type') === 'AAAA';
+  const addrs = (dns[query.get('name')] || []).filter(a => a.includes(':') === v6);
+  return Response.json({
+    Status: query.get('name') in dns ? 0 : 3,
+    AD: false,
+    Answer: addrs.map(data => ({ name: query.get('name'), type: v6 ? 28 : 1, TTL: 60, data }))
+  });
+}
+
+async function handleTokenExchange(init, { issuer, codes, signer }) {
+  const form = new URLSearchParams(init.body);
+  const grant = codes.get(form.get('code'));
+  codes.delete(form.get('code'));
+  const verifierBytes = new TextEncoder().encode(form.get('code_verifier') || '');
+  const challenge = b64u(new Uint8Array(await crypto.subtle.digest('SHA-256', verifierBytes)));
+  if (!grant || grant.client_id !== form.get('client_id') || grant.redirect_uri !== form.get('redirect_uri') || grant.challenge !== challenge) {
+    return Response.json({ error: 'invalid_grant' }, { status: 400 });
+  }
+  const now = Math.floor(Date.now() / 1000);
+  const idToken = await signJws(
+    { typ: 'JWT', kid: signer.kid },
+    { iss: issuer, sub: grant.acct, acct: grant.acct, aud: grant.client_id, iat: now, exp: now + 300, nonce: grant.nonce },
+    signer.key
+  );
+  return Response.json({ id_token: idToken, token_type: 'Bearer', expires_in: 300 });
 }
 
 /**

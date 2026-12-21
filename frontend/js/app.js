@@ -82,69 +82,122 @@ async function handleCreateTrigger() {
   });
 }
 
+async function handleDatasetClick(button, page) {
+  const { dataset } = button;
+  if (dataset.runsCursor) {
+    const query = new URLSearchParams(state.runsQuery);
+    query.delete('before');
+    query.set('cursor', dataset.runsCursor);
+    await runsPage(`?${query}`);
+  }
+  if (dataset.edit) {
+    state.editing = dataset.edit;
+    await definitionsPage(page);
+  }
+  if (dataset.delete) await reviewed(`/api/${page}/${dataset.delete}`, 'DELETE');
+  if (dataset.run) runInput(`/api/jobs/${dataset.run}/run`, `Run ${dataset.run}`);
+  if (dataset.toggle) {
+    const action = state.config.jobs[dataset.toggle].enabled ? 'pause' : 'resume';
+    await reviewed(`/api/jobs/${dataset.toggle}/${action}`, 'POST', {});
+  }
+  if (dataset.runDetail) {
+    const result = await api(`/api/runs/${encodeURIComponent(dataset.runDetail)}`);
+    review('Run detail', result.run.cost_microdollars || 0, result.run, async () => {}, 'Close');
+  }
+  if (dataset.revokeTrigger) {
+    await reviewed(`/api/jobs/${state.editing}/triggers/${dataset.revokeTrigger}`, 'DELETE');
+  }
+  if (dataset.cancelOnce) await cancelOneShot(button);
+  if (dataset.revokeKey) await reviewed(`/api/keys/${dataset.revokeKey}`, 'DELETE');
+}
+
+const CLICK_BY_ID = Object.freeze({
+  'new-definition': async (_button, page) => {
+    state.editing = null;
+    await definitionsPage(page);
+  },
+  'create-trigger': () => handleCreateTrigger(),
+  'dba-oidc-login': button => dbaOidcSignIn(button),
+  'device-login': button => deviceSignIn(button),
+  'adopt-job': () => reviewed(`/api/jobs/${encodeURIComponent(state.editing)}/adopt`, 'POST', {}),
+  'test-action': () => runInput(`/api/actions/${state.editing}/test`, `Test ${state.editing}`, 'Test'),
+  'export-config': () => download('cronly.json', JSON.stringify(state.config, null, 2)),
+  'export-runs': button => exportRuns(button),
+  'translate-job': button => translateJob(button),
+  'use-job-translation': button => {
+    const translation = JSON.parse(button.dataset.translation);
+    $('#job-cron').value = translation.cron;
+    $('#job-timezone').value = translation.timezone;
+    cronPreview();
+    notify('Translation added to this draft. Review the next fires and save separately.');
+  },
+  'apply-proposal': button => {
+    const proposal = JSON.parse(button.dataset.proposal);
+    return reviewed(`/api/changes/${encodeURIComponent(proposal.id)}/apply`, 'POST', {
+      quote_microdollars: proposal.quote_microdollars
+    });
+  }
+});
+
 content.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
   const page = location.hash.slice(1) || 'dashboard';
   try {
-    if (button.dataset.runsCursor) {
-      const query = new URLSearchParams(state.runsQuery);
-      query.delete('before');
-      query.set('cursor', button.dataset.runsCursor);
-      await runsPage(`?${query}`);
+    await handleDatasetClick(button, page);
+    if (button.id === 'dba-oidc-login' || button.id === 'device-login') {
+      return CLICK_BY_ID[button.id](button, page);
     }
-    if (button.dataset.edit) {
-      state.editing = button.dataset.edit;
-      await definitionsPage(page);
-    }
-    if (button.id === 'new-definition') {
-      state.editing = null;
-      await definitionsPage(page);
-    }
-    if (button.dataset.delete) await reviewed(`/api/${page}/${button.dataset.delete}`, 'DELETE');
-    if (button.dataset.run) runInput(`/api/jobs/${button.dataset.run}/run`, `Run ${button.dataset.run}`);
-    if (button.dataset.toggle) {
-      const action = state.config.jobs[button.dataset.toggle].enabled ? 'pause' : 'resume';
-      await reviewed(`/api/jobs/${button.dataset.toggle}/${action}`, 'POST', {});
-    }
-    if (button.dataset.runDetail) {
-      const result = await api(`/api/runs/${encodeURIComponent(button.dataset.runDetail)}`);
-      review('Run detail', result.run.cost_microdollars || 0, result.run, async () => {}, 'Close');
-    }
-    if (button.id === 'create-trigger') await handleCreateTrigger();
-    if (button.dataset.revokeTrigger) {
-      await reviewed(`/api/jobs/${state.editing}/triggers/${button.dataset.revokeTrigger}`, 'DELETE');
-    }
-    if (button.dataset.cancelOnce) await cancelOneShot(button);
-    if (button.dataset.revokeKey) await reviewed(`/api/keys/${button.dataset.revokeKey}`, 'DELETE');
-    if (button.id === 'dba-oidc-login') return dbaOidcSignIn(button);
-    if (button.id === 'device-login') return deviceSignIn(button);
     if (await dbaClick(button)) return;
     if (await jobAccessClick(button)) return;
     if (await proseAccessClick(button)) return;
-    if (button.id === 'adopt-job') {
-      await reviewed(`/api/jobs/${encodeURIComponent(state.editing)}/adopt`, 'POST', {});
-    }
-    if (button.id === 'test-action') runInput(`/api/actions/${state.editing}/test`, `Test ${state.editing}`, 'Test');
-    if (button.id === 'export-config') download('cronly.json', JSON.stringify(state.config, null, 2));
-    if (button.id === 'export-runs') await exportRuns(button);
-    if (button.id === 'translate-job') await translateJob(button);
-    if (button.id === 'use-job-translation') {
-      const translation = JSON.parse(button.dataset.translation);
-      $('#job-cron').value = translation.cron;
-      $('#job-timezone').value = translation.timezone;
-      cronPreview();
-      notify('Translation added to this draft. Review the next fires and save separately.');
-    }
-    if (button.id === 'apply-proposal') {
-      const proposal = JSON.parse(button.dataset.proposal);
-      await reviewed(`/api/changes/${encodeURIComponent(proposal.id)}/apply`, 'POST', {
-        quote_microdollars: proposal.quote_microdollars
-      });
-    }
+    if (Object.hasOwn(CLICK_BY_ID, button.id)) await CLICK_BY_ID[button.id](button, page);
   } catch (error) {
     notify(error.message, true);
   }
+});
+
+const SUBMIT_BY_ID = Object.freeze({
+  // Local mode only: development credit through the local tally (production money is added in tally).
+  'deposit-form': (form, fields) =>
+    reviewed(
+      '/api/dev/deposit',
+      'POST',
+      { amount_microdollars: Number(fields.amount) * 1000000 },
+      undefined,
+      () => form.isConnected
+    ),
+  'job-access-form': form => submitJobAccess(form),
+  'prose-access-form': form => submitProseAccess(form),
+  'one-shot-form': form => scheduleOneShot(form),
+  'definition-form': (form, fields, data) => {
+    const kind = form.dataset.kind;
+    return reviewed(`/api/${kind}/${fields.name}`, 'PUT', definitionPayload(kind, fields, data));
+  },
+  'upcoming-filter': (form, _fields, data) => filterUpcoming(form, data),
+  'runs-filter': (_form, _fields, data) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of data) {
+      if (!value) continue;
+      query.set(key, key === 'from' ? `${value}T00:00:00.000Z` : key === 'to' ? `${value}T23:59:59.999Z` : value);
+    }
+    return runsPage(`?${query}`);
+  },
+  'costs-filter': (form, _fields, data) => filterCosts(form, data),
+  'key-form': (_form, fields, data) => {
+    const keyBody = {
+      name: fields.name,
+      scopes: data.getAll('scopes'),
+      daily_spend_microdollars:
+        fields.daily_spend_microdollars === '' ? null : Number(fields.daily_spend_microdollars)
+    };
+    return reviewed('/api/keys', 'POST', keyBody, async result => {
+      await render();
+      $('#new-key-result').innerHTML = `<p>Copy your key now:</p><pre>${e(result.token)}</pre>`;
+    });
+  },
+  'config-form': (_form, fields) => reviewed('/api/config', 'PUT', JSON.parse(fields.config)),
+  'ask-form': (form, fields) => ask(form, fields)
 });
 
 content.addEventListener('submit', async event => {
@@ -153,47 +206,7 @@ content.addEventListener('submit', async event => {
   const data = new FormData(form);
   const fields = Object.fromEntries(data);
   try {
-    // Local mode only: development credit through the local tally (production money is added in tally).
-    if (form.id === 'deposit-form') {
-      await reviewed(
-        '/api/dev/deposit',
-        'POST',
-        { amount_microdollars: Number(fields.amount) * 1000000 },
-        undefined,
-        () => form.isConnected
-      );
-    }
-    if (form.id === 'job-access-form') await submitJobAccess(form);
-    if (form.id === 'prose-access-form') await submitProseAccess(form);
-    if (form.id === 'one-shot-form') await scheduleOneShot(form);
-    if (form.id === 'definition-form') {
-      const kind = form.dataset.kind;
-      await reviewed(`/api/${kind}/${fields.name}`, 'PUT', definitionPayload(kind, fields, data));
-    }
-    if (form.id === 'upcoming-filter') await filterUpcoming(form, data);
-    if (form.id === 'runs-filter') {
-      const query = new URLSearchParams();
-      for (const [key, value] of data) {
-        if (!value) continue;
-        query.set(key, key === 'from' ? `${value}T00:00:00.000Z` : key === 'to' ? `${value}T23:59:59.999Z` : value);
-      }
-      await runsPage(`?${query}`);
-    }
-    if (form.id === 'costs-filter') await filterCosts(form, data);
-    if (form.id === 'key-form') {
-      const keyBody = {
-        name: fields.name,
-        scopes: data.getAll('scopes'),
-        daily_spend_microdollars:
-          fields.daily_spend_microdollars === '' ? null : Number(fields.daily_spend_microdollars)
-      };
-      await reviewed('/api/keys', 'POST', keyBody, async result => {
-        await render();
-        $('#new-key-result').innerHTML = `<p>Copy your key now:</p><pre>${e(result.token)}</pre>`;
-      });
-    }
-    if (form.id === 'config-form') await reviewed('/api/config', 'PUT', JSON.parse(fields.config));
-    if (form.id === 'ask-form') await ask(form, fields);
+    if (Object.hasOwn(SUBMIT_BY_ID, form.id)) await SUBMIT_BY_ID[form.id](form, fields, data);
   } catch (error) {
     notify(error.message, true);
   }
