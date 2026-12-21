@@ -61,7 +61,18 @@ export async function jobRenewalOp(tx, args, env, { name, key, row, profile, job
     assert(['renewed', 'nonce', 'failed', 'refused'].includes(args.status), 'invalid_job_renewal', 'Invalid renewal result', 502);
     if (args.status === 'renewed') {
       const payload = args.verified_payload;
-      assert(payload?.cnf?.jkt === row.identity.jkt && payload.acct === row.dba_account && payload.cid === operation.previous.cid && payload.sub === operation.previous.sub && payload.exp >= operation.previous.exp && typeof args.credential === 'string' && args.credential.length <= 16384, 'invalid_job_credential', 'Renewal changed the job approval', 502);
+      assert(
+        payload?.cnf?.jkt === row.identity.jkt &&
+          payload.acct === row.dba_account &&
+          payload.cid === operation.previous.cid &&
+          payload.sub === operation.previous.sub &&
+          payload.exp >= operation.previous.exp &&
+          typeof args.credential === 'string' &&
+          args.credential.length <= 16384,
+        'invalid_job_credential',
+        'Renewal changed the job approval',
+        502
+      );
       row.meta = meta(payload); row.renew_at = Math.floor((payload.iat + (payload.exp - payload.iat) * 2 / 3) * 1000);
       row.sealed = await encryptSecret(env, profile.id, sealedName(name), JSON.stringify({ credential: args.credential }));
       operation.needs_watch = true;

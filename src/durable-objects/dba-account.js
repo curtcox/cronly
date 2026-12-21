@@ -94,7 +94,17 @@ export const DBA_ACCOUNT_OPERATIONS = Object.freeze({
     // entry. The verifier just found this version unrevoked, so it clears an earlier mark.
     // A connector (an AI client's MCP token, DBA spec/credential.md §6d) has no device: its row
     // only carries the grant's monthly cap and status entry, keyed by the connector record's id.
-    const record = { id: args.credential_id, dba_account: args.dba_account, device_id: args.device_id, device_name: args.device_name, ...(args.connector ? { kind: 'connector', client_id: args.connector } : {}), monthly_spend_microdollars: args.monthly_spend_microdollars, expires_at: Math.max(prior?.expires_at || 0, args.expires_at), first_used_at: prior?.first_used_at || now, status: args.status || null };
+    const record = {
+      id: args.credential_id,
+      dba_account: args.dba_account,
+      device_id: args.device_id,
+      device_name: args.device_name,
+      ...(args.connector ? { kind: 'connector', client_id: args.connector } : {}),
+      monthly_spend_microdollars: args.monthly_spend_microdollars,
+      expires_at: Math.max(prior?.expires_at || 0, args.expires_at),
+      first_used_at: prior?.first_used_at || now,
+      status: args.status || null
+    };
     // Write only when something changed: this runs on every DBA-authenticated request.
     if (JSON.stringify(prior) !== JSON.stringify(record)) await tx.put(key, record);
     return {};

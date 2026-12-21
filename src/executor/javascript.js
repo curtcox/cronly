@@ -13,8 +13,33 @@ export async function executeJavaScript(execution, context, env, ctx, secrets) {
     env: { GATEWAY: gateway }, globalOutbound: null, limits: { cpuMs: action.cpu_ms, subRequests: action.subrequests + 1 }
   }));
   const capability = await signToken('eg_', { account: context.account.id, id: context.run.id }, env.TOKEN_SIGNING_KEY);
-  const response = await sandbox.getEntrypoint(null, { limits: { cpuMs: action.cpu_ms, subRequests: action.subrequests + 1 } }).fetch(new Request('https://sandbox/run', { method: 'POST', body: JSON.stringify({ capability, context: { vars: execution.vars, secrets, run: context.run, input: execution.input, job: context.job, account: context.account } }), signal: AbortSignal.timeout(60000) }));
+  const response = await sandbox
+    .getEntrypoint(null, { limits: { cpuMs: action.cpu_ms, subRequests: action.subrequests + 1 } })
+    .fetch(
+      new Request('https://sandbox/run', {
+        method: 'POST',
+        body: JSON.stringify({
+          capability,
+          context: {
+            vars: execution.vars,
+            secrets,
+            run: context.run,
+            input: execution.input,
+            job: context.job,
+            account: context.account
+          }
+        }),
+        signal: AbortSignal.timeout(60000)
+      })
+    );
   const output = await readJson(response, 131072);
   assert(['success', 'failure'].includes(output.status), 'invalid_sandbox_result', 'Invalid sandbox result', 502);
-  return { status: output.status, error: output.error ? 'JavaScript action failed' : undefined, return_value: redact(String(output.value_text || ''), secrets).slice(0, 8000), console: redact(String(output.console || ''), secrets).slice(0, 8000), cpu_limit_ms: action.cpu_ms, subrequest_limit: action.subrequests };
+  return {
+    status: output.status,
+    error: output.error ? 'JavaScript action failed' : undefined,
+    return_value: redact(String(output.value_text || ''), secrets).slice(0, 8000),
+    console: redact(String(output.console || ''), secrets).slice(0, 8000),
+    cpu_limit_ms: action.cpu_ms,
+    subrequest_limit: action.subrequests
+  };
 }

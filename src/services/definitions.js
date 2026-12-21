@@ -37,7 +37,23 @@ export function normalize(kind, value) {
     // Resolve variable-only URLs during cross-reference validation; secrets cannot choose hosts.
     const hostTemplate = value.url.split('/').slice(0, 3).join('/');
     assert(!references(hostTemplate).some(r => ['secret', 'input'].includes(r.type)), 'invalid_url', 'Secrets and webhook input cannot choose a destination host');
-    assert(value.headers === undefined || (value.headers && typeof value.headers === 'object' && !Array.isArray(value.headers) && Object.entries(value.headers).every(([k, v]) => /^[a-zA-Z0-9-]+$/.test(k) && !['host', 'connection', 'upgrade', 'content-length', 'transfer-encoding'].includes(k.toLowerCase()) && typeof v === 'string' && !/[\r\n]/.test(v))), 'invalid_headers', 'Invalid headers');
+    assert(
+      value.headers === undefined ||
+        (value.headers &&
+          typeof value.headers === 'object' &&
+          !Array.isArray(value.headers) &&
+          Object.entries(value.headers).every(
+            ([k, v]) =>
+              /^[a-zA-Z0-9-]+$/.test(k) &&
+              !['host', 'connection', 'upgrade', 'content-length', 'transfer-encoding'].includes(
+                k.toLowerCase()
+              ) &&
+              typeof v === 'string' &&
+              !/[\r\n]/.test(v)
+          )),
+      'invalid_headers',
+      'Invalid headers'
+    );
     // Saved GET/HEAD actions include an empty body; exports must remain valid input.
     assert(value.body === undefined || (typeof value.body === 'string' && value.body.length <= 32768 && (value.body.length === 0 || !['GET', 'HEAD'].includes(method))), 'invalid_body', 'Invalid HTTP body');
     const success = value.success_status || [[200, 299]];

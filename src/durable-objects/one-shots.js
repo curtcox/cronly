@@ -52,7 +52,14 @@ export const ONE_SHOT_OPERATIONS = Object.freeze({
     assert(new TextEncoder().encode(JSON.stringify(input)).length <= ONE_SHOT_LIMITS.inputBytes, 'invalid_input', 'One-shot input must fit in 8 KiB');
     const intentHash = await digest(canonicalJson({ at: args.at, input, key_id: args.key_id || null }));
     if (prior) {
-      assert(prior.intent_hash === intentHash && (args.approved_definition === undefined || args.approved_definition === prior.definition_hash) && (args.execution_limit === undefined || args.execution_limit === prior.execution_limit_microdollars), 'idempotency_conflict', 'One-shot id reused with different settings', 409);
+      assert(
+        prior.intent_hash === intentHash &&
+          (args.approved_definition === undefined || args.approved_definition === prior.definition_hash) &&
+          (args.execution_limit === undefined || args.execution_limit === prior.execution_limit_microdollars),
+        'idempotency_conflict',
+        'One-shot id reused with different settings',
+        409
+      );
       if (!args.dry_run) await object.arm(); // Repairs an alarm write lost after a successful create.
       return { once: publicRow(prior), cost_microdollars: 0, ...(args.dry_run ? { quote_microdollars: 0, execution_quote_microdollars: prior.execution_limit_microdollars, definition_hash: prior.definition_hash } : {}) };
     }
@@ -107,7 +114,16 @@ export async function dispatchOneShots(object) {
       // User/policy refusals are terminal. Uncertain infrastructure failures may already
       // have reserved a run; the deterministic run id recovers its prepaid outbox.
       const terminal = error.status && error.status < 500 || error.code === 'cost_brake' || claimed.attempts >= ONE_SHOT_LIMITS.attempts;
-      if (terminal) await storeAndArm(object, { ...publicRow(claimed), state: error.status && error.status < 500 || error.code === 'cost_brake' ? 'refused' : 'needs_attention', reason: typeof error.code === 'string' ? error.code.slice(0, 80) : 'dispatch_unknown', finished_at: now, request_hash: row.request_hash, intent_hash: row.intent_hash });
+      if (terminal)
+        await storeAndArm(object, {
+          ...publicRow(claimed),
+          state:
+            (error.status && error.status < 500) || error.code === 'cost_brake' ? 'refused' : 'needs_attention',
+          reason: typeof error.code === 'string' ? error.code.slice(0, 80) : 'dispatch_unknown',
+          finished_at: now,
+          request_hash: row.request_hash,
+          intent_hash: row.intent_hash
+        });
       // Otherwise the claim and one-minute watchdog remain for the next bounded attempt.
     }
   }

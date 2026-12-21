@@ -21,25 +21,129 @@ const RAW_PATH = /^[A-Za-z0-9._~!$&'()*+,;=:@/%-]{1,1024}$/;
 // (a JSON object ≤ 8 KiB whose string values may hold templates). A trailing `?` marks optional.
 const OPS = {
   github: {
-    create_issue: { method: 'POST', path: 'repos/{owner}/{repo}/issues', params: { owner: 'id', repo: 'id', title: 'text', body: 'text?', labels: 'list?' }, body: p => ({ title: p.title, ...(p.body ? { body: p.body } : {}), ...(p.labels ? { labels: p.labels } : {}) }) },
-    comment: { method: 'POST', path: 'repos/{owner}/{repo}/issues/{number}/comments', params: { owner: 'id', repo: 'id', number: 'id', body: 'text' }, body: p => ({ body: p.body }) },
-    dispatch_workflow: { method: 'POST', path: 'repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches', params: { owner: 'id', repo: 'id', workflow: 'id', ref: 'text', inputs: 'object?' }, body: p => ({ ref: p.ref, ...(p.inputs ? { inputs: p.inputs } : {}) }) },
-    set_status: { method: 'POST', path: 'repos/{owner}/{repo}/statuses/{sha}', params: { owner: 'id', repo: 'id', sha: 'id', state: 'text', context: 'text?', description: 'text?', target_url: 'text?' }, body: p => ({ state: p.state, ...pick(p, ['context', 'description', 'target_url']) }) }
+    create_issue: {
+      method: 'POST',
+      path: 'repos/{owner}/{repo}/issues',
+      params: { owner: 'id', repo: 'id', title: 'text', body: 'text?', labels: 'list?' },
+      body: p => ({
+        title: p.title,
+        ...(p.body ? { body: p.body } : {}),
+        ...(p.labels ? { labels: p.labels } : {})
+      })
+    },
+    comment: {
+      method: 'POST',
+      path: 'repos/{owner}/{repo}/issues/{number}/comments',
+      params: { owner: 'id', repo: 'id', number: 'id', body: 'text' },
+      body: p => ({ body: p.body })
+    },
+    dispatch_workflow: {
+      method: 'POST',
+      path: 'repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches',
+      params: { owner: 'id', repo: 'id', workflow: 'id', ref: 'text', inputs: 'object?' },
+      body: p => ({ ref: p.ref, ...(p.inputs ? { inputs: p.inputs } : {}) })
+    },
+    set_status: {
+      method: 'POST',
+      path: 'repos/{owner}/{repo}/statuses/{sha}',
+      params: {
+        owner: 'id',
+        repo: 'id',
+        sha: 'id',
+        state: 'text',
+        context: 'text?',
+        description: 'text?',
+        target_url: 'text?'
+      },
+      body: p => ({ state: p.state, ...pick(p, ['context', 'description', 'target_url']) })
+    }
   },
   microsoft: {
-    send_mail: { method: 'POST', path: 'me/sendMail', params: { to: 'list', subject: 'text', body: 'text' }, body: p => ({ message: { subject: p.subject, body: { contentType: 'Text', content: p.body }, toRecipients: p.to.map(address => ({ emailAddress: { address } })) } }) },
-    create_event: { method: 'POST', path: 'me/events', params: { subject: 'text', start: 'text', end: 'text', time_zone: 'text?', body: 'text?' }, body: p => ({ subject: p.subject, start: { dateTime: p.start, timeZone: p.time_zone || 'UTC' }, end: { dateTime: p.end, timeZone: p.time_zone || 'UTC' }, ...(p.body ? { body: { contentType: 'Text', content: p.body } } : {}) }) },
-    append_excel_row: { method: 'POST', path: 'drives/{drive}/items/{item}/workbook/tables/{table}/rows/add', params: { drive: 'id', item: 'id', table: 'id', row: 'row' }, body: p => ({ values: [p.row] }) },
-    add_list_item: { method: 'POST', path: 'sites/{site}/lists/{list}/items', params: { site: 'id', list: 'id', fields: 'object' }, body: p => ({ fields: p.fields }) },
-    post_teams_message: { method: 'POST', path: 'teams/{team}/channels/{channel}/messages', params: { team: 'id', channel: 'id', text: 'text' }, body: p => ({ body: { contentType: 'text', content: p.text } }) },
-    create_todo: { method: 'POST', path: 'me/todo/lists/{list}/tasks', params: { list: 'id', title: 'text' }, body: p => ({ title: p.title }) }
+    send_mail: {
+      method: 'POST',
+      path: 'me/sendMail',
+      params: { to: 'list', subject: 'text', body: 'text' },
+      body: p => ({
+        message: {
+          subject: p.subject,
+          body: { contentType: 'Text', content: p.body },
+          toRecipients: p.to.map(address => ({ emailAddress: { address } }))
+        }
+      })
+    },
+    create_event: {
+      method: 'POST',
+      path: 'me/events',
+      params: { subject: 'text', start: 'text', end: 'text', time_zone: 'text?', body: 'text?' },
+      body: p => ({
+        subject: p.subject,
+        start: { dateTime: p.start, timeZone: p.time_zone || 'UTC' },
+        end: { dateTime: p.end, timeZone: p.time_zone || 'UTC' },
+        ...(p.body ? { body: { contentType: 'Text', content: p.body } } : {})
+      })
+    },
+    append_excel_row: {
+      method: 'POST',
+      path: 'drives/{drive}/items/{item}/workbook/tables/{table}/rows/add',
+      params: { drive: 'id', item: 'id', table: 'id', row: 'row' },
+      body: p => ({ values: [p.row] })
+    },
+    add_list_item: {
+      method: 'POST',
+      path: 'sites/{site}/lists/{list}/items',
+      params: { site: 'id', list: 'id', fields: 'object' },
+      body: p => ({ fields: p.fields })
+    },
+    post_teams_message: {
+      method: 'POST',
+      path: 'teams/{team}/channels/{channel}/messages',
+      params: { team: 'id', channel: 'id', text: 'text' },
+      body: p => ({ body: { contentType: 'text', content: p.text } })
+    },
+    create_todo: {
+      method: 'POST',
+      path: 'me/todo/lists/{list}/tasks',
+      params: { list: 'id', title: 'text' },
+      body: p => ({ title: p.title })
+    }
   },
   google: {
-    send_gmail: { method: 'POST', path: 'gmail/v1/users/me/messages/send', params: { to: 'list', subject: 'text', body: 'text' }, body: p => ({ raw: gmailRaw(p) }) },
-    create_event: { method: 'POST', path: 'calendar/v3/calendars/{calendar}/events', params: { calendar: 'id', summary: 'text', start: 'text', end: 'text', description: 'text?' }, body: p => ({ summary: p.summary, start: { dateTime: p.start }, end: { dateTime: p.end }, ...(p.description ? { description: p.description } : {}) }) },
-    append_sheet_row: { method: 'POST', path: 'sheets/v4/spreadsheets/{spreadsheet}/values/{range}:append', query: 'valueInputOption=USER_ENTERED', params: { spreadsheet: 'id', range: 'id', row: 'row' }, body: p => ({ values: [p.row] }) },
-    create_task: { method: 'POST', path: 'tasks/v1/lists/{list}/tasks', params: { list: 'id', title: 'text', notes: 'text?' }, body: p => ({ title: p.title, ...(p.notes ? { notes: p.notes } : {}) }) },
-    post_chat_message: { method: 'POST', path: 'chat/v1/spaces/{space}/messages', params: { space: 'id', text: 'text' }, body: p => ({ text: p.text }) }
+    send_gmail: {
+      method: 'POST',
+      path: 'gmail/v1/users/me/messages/send',
+      params: { to: 'list', subject: 'text', body: 'text' },
+      body: p => ({ raw: gmailRaw(p) })
+    },
+    create_event: {
+      method: 'POST',
+      path: 'calendar/v3/calendars/{calendar}/events',
+      params: { calendar: 'id', summary: 'text', start: 'text', end: 'text', description: 'text?' },
+      body: p => ({
+        summary: p.summary,
+        start: { dateTime: p.start },
+        end: { dateTime: p.end },
+        ...(p.description ? { description: p.description } : {})
+      })
+    },
+    append_sheet_row: {
+      method: 'POST',
+      path: 'sheets/v4/spreadsheets/{spreadsheet}/values/{range}:append',
+      query: 'valueInputOption=USER_ENTERED',
+      params: { spreadsheet: 'id', range: 'id', row: 'row' },
+      body: p => ({ values: [p.row] })
+    },
+    create_task: {
+      method: 'POST',
+      path: 'tasks/v1/lists/{list}/tasks',
+      params: { list: 'id', title: 'text', notes: 'text?' },
+      body: p => ({ title: p.title, ...(p.notes ? { notes: p.notes } : {}) })
+    },
+    post_chat_message: {
+      method: 'POST',
+      path: 'chat/v1/spaces/{space}/messages',
+      params: { space: 'id', text: 'text' },
+      body: p => ({ text: p.text })
+    }
   }
 };
 

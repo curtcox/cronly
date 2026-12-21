@@ -33,5 +33,11 @@ export async function subethaHook(token, request, env) {
   let message; try { message = JSON.parse(body); } catch { assert(false, 'invalid_json', 'Subetha delivery must be JSON'); }
   // The body id is HMAC-covered. An arbitrary header/idempotency key cannot replay it as a new run.
   assert(message && !Array.isArray(message) && typeof message.id === 'string' && message.id.length >= 1 && message.id.length <= 128 && !/[^A-Za-z0-9_.:-]/.test(message.id), 'invalid_request', 'A bounded message id is required');
-  return doRpc(env, 'JOBS', `${token.account}:${token.job}`, 'hook', { token_id: token.id, verify: 'subetha', id: `${token.account}:${token.job}:webhook:${token.id}:se:${message.id}`, input: { subetha_message_id: message.id, subetha_message: body }, dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
+  return doRpc(env, 'JOBS', `${token.account}:${token.job}`, 'hook', {
+    token_id: token.id,
+    verify: 'subetha',
+    id: `${token.account}:${token.job}:webhook:${token.id}:se:${message.id}`,
+    input: { subetha_message_id: message.id, subetha_message: body },
+    dry_run: new URL(request.url).searchParams.get('dry_run') === '1'
+  });
 }

@@ -42,5 +42,13 @@ async function githubHook(token, request, env) {
   if (event === 'ping') return { ok: true, ping: true };
   let payload;
   try { payload = JSON.parse(body); } catch { assert(false, 'invalid_json', 'Set the webhook\'s content type to application/json'); }
-  return doRpc(env, 'JOBS', `${token.account}:${token.job}`, 'hook', { token_id: token.id, verify: 'github', id: `${token.account}:${token.job}:webhook:${token.id}:gh:${delivery}`, input: Object.fromEntries(Object.entries(githubSummary(event, delivery, payload)).map(([k, v]) => [`github_${k}`, v])), dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
+  return doRpc(env, 'JOBS', `${token.account}:${token.job}`, 'hook', {
+    token_id: token.id,
+    verify: 'github',
+    id: `${token.account}:${token.job}:webhook:${token.id}:gh:${delivery}`,
+    input: Object.fromEntries(
+      Object.entries(githubSummary(event, delivery, payload)).map(([k, v]) => [`github_${k}`, v])
+    ),
+    dry_run: new URL(request.url).searchParams.get('dry_run') === '1'
+  });
 }

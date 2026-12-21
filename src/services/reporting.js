@@ -95,7 +95,18 @@ export function projection(config, balance, webhookRuns = [], now = Date.now()) 
   const monthly = jobs.reduce((sum, j) => sum + j.monthly_microdollars, 0); const daily = Math.ceil(monthly / 30);
   const available = balance.balance_microdollars - balance.held_microdollars;
   const days = daily ? available / daily : null;
-  return { jobs, daily_microdollars: daily, monthly_microdollars: monthly, runway_days: days, runs_until: days === null || days > 36500 ? null : new Date(now + days * 86400000).toISOString(), more_than_a_year: days === null || days > 365, estimate: '30-day maximum with UTC budget resets; JS includes one activation allowance per active job/day (shared versions may cost less); jobs without cron use seven UTC calendar days of billed activity at the webhook maximum (manual runs may cost less)' };
+  return {
+    jobs,
+    daily_microdollars: daily,
+    monthly_microdollars: monthly,
+    runway_days: days,
+    runs_until: days === null || days > 36500 ? null : new Date(now + days * 86400000).toISOString(),
+    more_than_a_year: days === null || days > 365,
+    estimate:
+      '30-day maximum with UTC budget resets; JS includes one activation allowance per active job/day (shared ' +
+      'versions may cost less); jobs without cron use seven UTC calendar days of billed activity at the webhook ' +
+      'maximum (manual runs may cost less)'
+  };
 }
 /** Filter retained logs without ever treating response excerpts as markup. */
 export function filterRuns(runs, params) {

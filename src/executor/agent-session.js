@@ -41,7 +41,19 @@ export async function executeAgentSession(execution, context, env, secrets) {
     try { json = answer.complete ? JSON.parse(answer.text) : null; } catch { /* reported below */ }
     return { ok: response.ok, json, text: answer.text };
   };
-  const summary = redact(JSON.stringify({ provider: action.provider, agent: action.agent, ...(action.mode === 'result' ? { mode: 'result' } : {}), environment_id: action.environment_id, wait: action.wait, prompt_characters: prompt.length, outcome: Boolean(rubric), input_keys: Object.keys(context.input || {}) }), redactions).slice(0, 4096);
+  const summary = redact(
+    JSON.stringify({
+      provider: action.provider,
+      agent: action.agent,
+      ...(action.mode === 'result' ? { mode: 'result' } : {}),
+      environment_id: action.environment_id,
+      wait: action.wait,
+      prompt_characters: prompt.length,
+      outcome: Boolean(rubric),
+      input_keys: Object.keys(context.input || {})
+    }),
+    redactions
+  ).slice(0, 4096);
   const result = (status, value, error) => {
     const text = redact(JSON.stringify(value), redactions);
     return { status, ...(error ? { error } : {}), http_status: lastStatus, subrequests: used, duration_ms: Date.now() - started, request: summary,

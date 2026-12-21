@@ -11,7 +11,21 @@ export function validateDestination(value) {
   const ip = isIP(host);
   if (ip === 4) {
     const [a, b] = host.split('.').map(Number);
-    assert(!(a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && [0, 168].includes(b)) || (a === 198 && [18, 19].includes(b))), 'blocked_destination', 'Private or reserved address is blocked');
+    assert(
+      !(
+        a === 0 ||
+        a === 10 ||
+        a === 127 ||
+        a >= 224 ||
+        (a === 100 && b >= 64 && b <= 127) ||
+        (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && [0, 168].includes(b)) ||
+        (a === 198 && [18, 19].includes(b))
+      ),
+      'blocked_destination',
+      'Private or reserved address is blocked'
+    );
   } else if (ip === 6) {
     assert(/^[23][0-9a-f]{3}:/.test(host) && !host.startsWith('2001:db8:'), 'blocked_destination', 'Private or reserved address is blocked');
   } else assert(host.includes('.') && !host.includes(':'), 'blocked_destination', 'Public destination required');

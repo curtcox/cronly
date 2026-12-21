@@ -34,7 +34,19 @@ export async function prose(route, request, env, auth) {
   const access = await proseCredential(env, auth.account);
   const id = `prose:${auth.key_id || 'session'}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`;
   const started = await doRpc(env, 'ACCOUNTS', auth.account, 'begin-prose', { id, mode, request_hash: await digest(JSON.stringify({ mode, input })), key_id: auth.key_id });
-  if (started.duplicate) { if (started.response?.failed) throw new ApiError(started.response.failure_status || 502, started.response.code, started.response.error, { cost_microdollars: started.response.cost_microdollars }); assert(started.response, 'request_in_progress', 'Request already started; retry later or inspect transactions', 409); return started.response; }
+  if (started.duplicate) {
+    if (started.response?.failed)
+      throw new ApiError(started.response.failure_status || 502, started.response.code, started.response.error, {
+        cost_microdollars: started.response.cost_microdollars
+      });
+    assert(
+      started.response,
+      'request_in_progress',
+      'Request already started; retry later or inspect transactions',
+      409
+    );
+    return started.response;
+  }
   const { config, base_hash, amount: quote } = started;
   // Reuse the history the model saw: retention or newer runs must not invalidate
   // a citation while it is answering. Repeated tools also avoid another fanout.

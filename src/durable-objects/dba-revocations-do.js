@@ -69,7 +69,17 @@ export const DBA_REVOCATION_OPERATIONS = Object.freeze({
   },
   async 'watch'(tx, args) {
     const now = Math.floor(Date.now() / 1000);
-    assert(/^crd_[A-Za-z0-9]{8,64}$/.test(args.cid) && typeof args.account === 'string' && /^[A-Za-z0-9_:@.-]{1,128}$/.test(args.account) && Number.isSafeInteger(args.exp) && args.exp > now && validStatus(args.status) && new TextEncoder().encode(args.status.uri).length <= 512, 'invalid_watch', 'Invalid private job revocation watch');
+    assert(
+      /^crd_[A-Za-z0-9]{8,64}$/.test(args.cid) &&
+        typeof args.account === 'string' &&
+        /^[A-Za-z0-9_:@.-]{1,128}$/.test(args.account) &&
+        Number.isSafeInteger(args.exp) &&
+        args.exp > now &&
+        validStatus(args.status) &&
+        new TextEncoder().encode(args.status.uri).length <= 512,
+      'invalid_watch',
+      'Invalid private job revocation watch'
+    );
     validateName(args.name);
     const prior = await tx.get(watchKey(args.cid));
     assert(!prior || (prior.account === args.account && prior.name === args.name), 'watch_conflict', 'This credential belongs to another job', 409);

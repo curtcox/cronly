@@ -61,7 +61,27 @@ export async function startJobEnrollment(env, request, now = Date.now()) {
   const data = await json(env, `${issuer(env)}/api/v1/enrollments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request }) });
   let approval, poll;
   try { approval = new URL(data.approval_url); poll = new URL(data.poll_url); } catch { /* refused below */ }
-  assert(/^enr_[A-Za-z0-9_-]{8,100}$/.test(data.enrollment_id) && approval?.origin === issuer(env) && !approval.username && !approval.password && approval.pathname === '/approve.html' && !approval.search && approval.hash.startsWith('#enr_') && approval.href.length <= 16384 && poll?.origin === issuer(env) && !poll.username && !poll.password && !poll.hash && poll.pathname === `/api/v1/enrollments/${data.enrollment_id}` && [...poll.searchParams.keys()].length === 1 && (poll.searchParams.get('poll_token')?.length || 0) >= 8 && poll.href.length <= 4096, 'job_issuer_response', 'The credential issuer returned invalid enrollment URLs', 502);
+  assert(
+    /^enr_[A-Za-z0-9_-]{8,100}$/.test(data.enrollment_id) &&
+      approval?.origin === issuer(env) &&
+      !approval.username &&
+      !approval.password &&
+      approval.pathname === '/approve.html' &&
+      !approval.search &&
+      approval.hash.startsWith('#enr_') &&
+      approval.href.length <= 16384 &&
+      poll?.origin === issuer(env) &&
+      !poll.username &&
+      !poll.password &&
+      !poll.hash &&
+      poll.pathname === `/api/v1/enrollments/${data.enrollment_id}` &&
+      [...poll.searchParams.keys()].length === 1 &&
+      (poll.searchParams.get('poll_token')?.length || 0) >= 8 &&
+      poll.href.length <= 4096,
+    'job_issuer_response',
+    'The credential issuer returned invalid enrollment URLs',
+    502
+  );
   assert(Number.isInteger(data.expires_in) && data.expires_in > 0 && data.expires_in <= 3600 && Number.isInteger(data.interval) && data.interval >= 1 && data.interval <= 60, 'job_issuer_response', 'Invalid enrollment timing', 502);
   return { id: data.enrollment_id, approval_url: approval.href, poll_url: poll.href, expires_at: now + data.expires_in * 1000, interval: data.interval };
 }
@@ -106,7 +126,20 @@ export async function verifyJobCredential(env, expected, credential, previous = 
     throw new ApiError(502, 'invalid_job_credential', 'The issuer returned an invalid job credential');
   }
   const { payload } = result;
-  assert(new TextEncoder().encode(payload.status.status_list.uri).length <= 512 && payload.svc === undefined && payload.acct === expected.requested_account && payload.cnf?.jkt === expected.jkt && payload.aud.length > 0 && payload.aud.every(name => expected.access.aud.includes(name)) && payload.grants.every(child => expected.access.grants.some(parent => budgetNarrower(child, parent))) && payload.exp > Date.now() / 1000 && payload.exp - payload.iat <= expected.access.lifetime_seconds, 'invalid_job_credential', 'The issued job credential does not match its approval', 502);
+  assert(
+    new TextEncoder().encode(payload.status.status_list.uri).length <= 512 &&
+      payload.svc === undefined &&
+      payload.acct === expected.requested_account &&
+      payload.cnf?.jkt === expected.jkt &&
+      payload.aud.length > 0 &&
+      payload.aud.every(name => expected.access.aud.includes(name)) &&
+      payload.grants.every(child => expected.access.grants.some(parent => budgetNarrower(child, parent))) &&
+      payload.exp > Date.now() / 1000 &&
+      payload.exp - payload.iat <= expected.access.lifetime_seconds,
+    'invalid_job_credential',
+    'The issued job credential does not match its approval',
+    502
+  );
   assert(!previous || (payload.cid === previous.cid && payload.sub === previous.sub && payload.iat >= previous.iat && payload.exp >= previous.exp), 'invalid_job_credential', 'Renewal changed the job identity', 502);
   return payload;
 }

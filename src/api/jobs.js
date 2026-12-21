@@ -44,7 +44,16 @@ export async function testAction(route, request, env, auth) {
   const name = `_test:${route.params.name}`; const body = await readJson(request, 8192);
   const input = validateRunInput(body.input === undefined ? {} : body.input);
   if (new URL(request.url).searchParams.get('dry_run') === '1') return doRpc(env, 'ACCOUNTS', auth.account, 'prepare-run', { id: 'preview', name, test_action: route.params.name, dry_run: true, input, key_id: auth.key_id, trigger: 'manual', ...dbaRun(auth) });
-  return doRpc(env, 'JOBS', `${auth.account}:${name}`, 'test-action', { account: auth.account, test_action: route.params.name, id: `${auth.account}:${name}:${auth.key_id || 'session'}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`, input, trigger: 'manual', scheduled_at: new Date().toISOString(), key_id: auth.key_id, ...dbaRun(auth) });
+  return doRpc(env, 'JOBS', `${auth.account}:${name}`, 'test-action', {
+    account: auth.account,
+    test_action: route.params.name,
+    id: `${auth.account}:${name}:${auth.key_id || 'session'}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`,
+    input,
+    trigger: 'manual',
+    scheduled_at: new Date().toISOString(),
+    key_id: auth.key_id,
+    ...dbaRun(auth)
+  });
 }
 
 /** Explicit account-session takeover; device sessions cannot create authority that outlives them. */

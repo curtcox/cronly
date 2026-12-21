@@ -146,7 +146,16 @@ export async function authenticateDba(request, env) {
   });
   // DBA decides online only for device credentials and access tokens (its /api/v1/authorize takes
   // typ "any", which never includes connector tokens), so a connector's online-only grants open nothing.
-  const dba = { account: payload.acct, device_id: connector ? null : payload.sub, credential_id: payload.cid, kind: auth.kind, ...(service ? { service: payload.svc } : {}), ...(connector ? { client_id: payload.client_id } : {}), online_scopes: session || connector ? [] : online, ...(timed?.rounds ? { verifications: 1 + timed.rounds } : {}) };
+  const dba = {
+    account: payload.acct,
+    device_id: connector ? null : payload.sub,
+    credential_id: payload.cid,
+    kind: auth.kind,
+    ...(service ? { service: payload.svc } : {}),
+    ...(connector ? { client_id: payload.client_id } : {}),
+    online_scopes: session || connector ? [] : online,
+    ...(timed?.rounds ? { verifications: 1 + timed.rounds } : {})
+  };
   // Scopes a timed challenge could still open; the route that needs one answers with it.
   const timedScopes = session ? [] : Object.keys(challenges);
   if (timedScopes.length) {

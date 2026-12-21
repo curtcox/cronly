@@ -19,7 +19,15 @@ export function measuredCost(account) {
     assert(Array.isArray(rows) && rows.length < (group === 'max' ? 1000 : 10), 'analytics_incomplete', 'Analytics dataset missing or truncated', 503);
     return rows.reduce((total, row) => { const value = row[group]?.[field]; assert(Number.isFinite(value) && value >= 0, 'analytics_incomplete', 'Billing metric is unavailable', 503); return total + value; }, 0);
   };
-  return Math.ceil(sum(account.workers, 'requests') * C.workerRequest + sum(account.workers, 'cpuTimeUs') / 1000 * C.workerCpuMs + sum(account.invocations, 'requests') * C.doRequest + sum(account.periodic, 'duration') * C.doSecond * 8 + sum(account.periodic, 'rowsRead') * C.rowRead + sum(account.periodic, 'rowsWritten') * C.rowWritten + sum(account.storage, 'storedBytes', 'max') / 1000 * C.storageKBMonth / 30);
+  return Math.ceil(
+    sum(account.workers, 'requests') * C.workerRequest +
+      (sum(account.workers, 'cpuTimeUs') / 1000) * C.workerCpuMs +
+      sum(account.invocations, 'requests') * C.doRequest +
+      sum(account.periodic, 'duration') * C.doSecond * 8 +
+      sum(account.periodic, 'rowsRead') * C.rowRead +
+      sum(account.periodic, 'rowsWritten') * C.rowWritten +
+      ((sum(account.storage, 'storedBytes', 'max') / 1000) * C.storageKBMonth) / 30
+  );
 }
 /** Reconcile daily infrastructure against prepaid revenue; stale/missing analytics stops runs. */
 export async function runCostMonitor(env, now = Date.now()) {
@@ -30,7 +38,21 @@ export async function runCostMonitor(env, now = Date.now()) {
     assert(env.CLOUDFLARE_ANALYTICS_TOKEN && env.CLOUDFLARE_ACCOUNT_ID && env.COST_SAFETY_DO_NAMESPACES, 'analytics_unconfigured', 'Analytics token, account and cronly namespace IDs are required', 503);
     const midnight = Date.parse(new Date(now).toISOString().slice(0, 10));
     const end = new Date(midnight).toISOString(); const start = new Date(midnight - 86400000).toISOString();
-    const response = await (env.ANALYTICS_FETCH || fetch)('https://api.cloudflare.com/client/v4/graphql', { method: 'POST', headers: { Authorization: `Bearer ${env.CLOUDFLARE_ANALYTICS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ query: USAGE_QUERY, variables: { account: env.CLOUDFLARE_ACCOUNT_ID, start, end, scripts: ['cronly'], namespaces: env.COST_SAFETY_DO_NAMESPACES.split(',') } }), signal: AbortSignal.timeout(15000) });
+    const response = await (env.ANALYTICS_FETCH || fetch)('https://api.cloudflare.com/client/v4/graphql', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.CLOUDFLARE_ANALYTICS_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: USAGE_QUERY,
+        variables: {
+          account: env.CLOUDFLARE_ACCOUNT_ID,
+          start,
+          end,
+          scripts: ['cronly'],
+          namespaces: env.COST_SAFETY_DO_NAMESPACES.split(',')
+        }
+      }),
+      signal: AbortSignal.timeout(15000)
+    });
     const data = await response.json(); assert(response.ok && !data.errors?.length && data.data?.viewer?.accounts?.[0], 'analytics_unavailable', 'Cloudflare analytics unavailable', 503);
     const observed = measuredCost(data.data.viewer.accounts[0]);
     let revenue = 0; let estimated = 0;
@@ -48,7 +70,15 @@ export async function runCostMonitor(env, now = Date.now()) {
     // The ledger estimate includes Queue operations and sandbox activation; take the
     // higher total until all billable datasets are available in the operator account.
     const cost = Math.max(observed, estimated); const projectedLoss = Math.max(0, (cost - revenue * C.revenueKept) * 30);
-    report = { checked_at: now, observed_microdollars: observed, estimated_microdollars: estimated, revenue_microdollars: revenue, projected_loss_microdollars: Math.ceil(projectedLoss), brake: projectedLoss > C.projectionBrakeCents * 10000, method: 'Cloudflare Worker/DO observations with conservative ledger allowance for Queue/sandbox costs' };
+    report = {
+      checked_at: now,
+      observed_microdollars: observed,
+      estimated_microdollars: estimated,
+      revenue_microdollars: revenue,
+      projected_loss_microdollars: Math.ceil(projectedLoss),
+      brake: projectedLoss > C.projectionBrakeCents * 10000,
+      method: 'Cloudflare Worker/DO observations with conservative ledger allowance for Queue/sandbox costs'
+    };
   } catch { report = { checked_at: now, brake: true, reason: 'Analytics missing, incomplete or unavailable; operator must investigate' }; }
   report = await doRpc(env, 'SAFETY', 'global', 'record', { report, version });
   if (report.superseded) return report;

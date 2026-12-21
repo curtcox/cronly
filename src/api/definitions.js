@@ -32,6 +32,15 @@ export async function keys(route, request, env, auth) {
   const body = await readJson(request); const idempotency = request.headers.get('Idempotency-Key') || crypto.randomUUID();
   const id = (await digest(`${auth.account}:${idempotency}`)).slice(0, 32);
   const token = await signToken('crk_', { account: auth.account, id }, env.TOKEN_SIGNING_KEY);
-  const result = await doRpc(env, 'ACCOUNTS', auth.account, 'create-key', { id, hash: await digest(token), request_hash: await digest(JSON.stringify(body)), name: String(body.name || '').slice(0, 64), scopes: body.scopes, daily_spend_microdollars: body.daily_spend_microdollars ?? null, expires_at: body.expires_at ? Date.parse(body.expires_at) : Date.now() + 90 * 86400000, dry_run });
+  const result = await doRpc(env, 'ACCOUNTS', auth.account, 'create-key', {
+    id,
+    hash: await digest(token),
+    request_hash: await digest(JSON.stringify(body)),
+    name: String(body.name || '').slice(0, 64),
+    scopes: body.scopes,
+    daily_spend_microdollars: body.daily_spend_microdollars ?? null,
+    expires_at: body.expires_at ? Date.parse(body.expires_at) : Date.now() + 90 * 86400000,
+    dry_run
+  });
   return { ...result, token: dry_run ? undefined : token };
 }

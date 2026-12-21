@@ -56,8 +56,24 @@ export async function finishSecretRotation(tx, args, env) {
   const current = await tx.get(`def:secrets:${args.name}`);
   let error;
   if (!args.record) error = { code: 'secret_rotation_failed', message: 'Secret rotation failed', status: 503 };
-  else if (!current || await digest(JSON.stringify(current)) !== rotation.source_hash) error = { code: 'secret_conflict', message: 'Secret changed during rotation; retry with a new idempotency key', status: 409 };
-  else if (secretKeyring(env).active !== rotation.target_version || args.record.version !== 2 || args.record.key_version !== rotation.target_version || args.record.fingerprint !== current.fingerprint || args.record.updated_at !== current.updated_at) error = { code: 'secret_rotation_failed', message: 'Secret rotation configuration changed; retry with a new idempotency key', status: 409 };
+  else if (!current || (await digest(JSON.stringify(current))) !== rotation.source_hash)
+    error = {
+      code: 'secret_conflict',
+      message: 'Secret changed during rotation; retry with a new idempotency key',
+      status: 409
+    };
+  else if (
+    secretKeyring(env).active !== rotation.target_version ||
+    args.record.version !== 2 ||
+    args.record.key_version !== rotation.target_version ||
+    args.record.fingerprint !== current.fingerprint ||
+    args.record.updated_at !== current.updated_at
+  )
+    error = {
+      code: 'secret_rotation_failed',
+      message: 'Secret rotation configuration changed; retry with a new idempotency key',
+      status: 409
+    };
   if (!error) {
     await tx.put(`def:secrets:${args.name}`, args.record);
     await tx.put(`audit:${Date.now()}:${id}`, { kind: 'rotate_secret', name: args.name, from_key_version: current.key_version || 'v1', to_key_version: rotation.target_version, created_at: Date.now(), key_id: args.key_id || null });

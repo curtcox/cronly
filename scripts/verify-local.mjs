@@ -280,4 +280,18 @@ assert.deepEqual((await inputApi('/api/runs?job=needs-input')).items, inputPause
 await inputApi('/api/actions/needs-input', 'PUT', { url: 'https://example.com/corrected' });
 await inputApi('/api/jobs/needs-input', 'PUT', { action: 'needs-input', cron: null, budget: { day: 0 } });
 assert.equal((await inputApi('/api/account')).job_runtime['needs-input'].paused, null);
-console.log('Local acceptance passed: combined action-test setup/start with free previews, queued/completed replay and one execution/charge; webhook replay at a one-attempt token limit with one execution/charge; API-key and trigger receipt replay with original charges, preserved revocation/rates, private metadata and current dry-run quotes; transactional config/no-op and pause/resume receipt replay after later edits, dry-run quotes and conflicting intent rejection, deposits, dry runs, HTTP, JS with large UTF-8 standalone and small compact reservations, one settled activation across three jobs sharing an action version, cross-job cooldowns and duplicate runs, constructor-named jobs/actions with numeric spend/costs and budget-capped forecasts, escaped-secret redaction before console/return truncation, native network denial, gateway, separately charged retries with preserved input, allowance/cost agreement, duplicate development top-ups, one log for repeated budget refusals, preserved outcomes after configuration sync, durable resumption after new money without clearing a budget pause, a real scheduled alarm with one charge, next-fire publication and final disable, and one unpaid missing-input schedule pause that survives a deposit and resumes after correction. CPU enforcement requires live acceptance (Miniflare does not enforce production CPU limits).');
+console.log(
+  'Local acceptance passed: combined action-test setup/start with free previews, queued/completed replay and ' +
+    'one execution/charge; webhook replay at a one-attempt token limit with one execution/charge; API-key and ' +
+    'trigger receipt replay with original charges, preserved revocation/rates, private metadata and current ' +
+    'dry-run quotes; transactional config/no-op and pause/resume receipt replay after later edits, dry-run quotes ' +
+    'and conflicting intent rejection, deposits, dry runs, HTTP, JS with large UTF-8 standalone and small compact ' +
+    'reservations, one settled activation across three jobs sharing an action version, cross-job cooldowns and ' +
+    'duplicate runs, constructor-named jobs/actions with numeric spend/costs and budget-capped forecasts, ' +
+    'escaped-secret redaction before console/return truncation, native network denial, gateway, separately ' +
+    'charged retries with preserved input, allowance/cost agreement, duplicate development top-ups, one log for ' +
+    'repeated budget refusals, preserved outcomes after configuration sync, durable resumption after new money ' +
+    'without clearing a budget pause, a real scheduled alarm with one charge, next-fire publication and final ' +
+    'disable, and one unpaid missing-input schedule pause that survives a deposit and resumes after correction. ' +
+    'CPU enforcement requires live acceptance (Miniflare does not enforce production CPU limits).'
+);
