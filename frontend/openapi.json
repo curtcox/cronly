@@ -4916,7 +4916,7 @@
             }
           }
         },
-        "description": "Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid changes (100 microdollars each); execution is separately reserved at dispatch, capped at the creation quote. POST requires Idempotency-Key; dry_run quotes without writing. At most 100 retained rows per job; 30-day horizon and 30-day terminal retention. Job/action edits refuse dispatch. Cancellation after its durable dispatch claim returns 409 because the run may execute. No inherited action retries. GET returns metadata only. A completion callback is never authority to bypass a DBA minimum wait."
+        "description": "Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid (58 microdollars each, plus DBA verification when applicable); execution is separately reserved at dispatch, capped at the creation quote. POST requires Idempotency-Key; dry_run quotes without writing. At most 100 retained rows per job; 30-day horizon and 30-day terminal retention. Job/action edits refuse dispatch. Cancellation after its durable dispatch claim returns 409 because the run may execute. No inherited action retries. GET returns metadata only. A completion callback is never authority to bypass a DBA minimum wait."
       },
       "get": {
         "operationId": "get__api_jobs__name_once",
@@ -4998,7 +4998,7 @@
             "description": "Rate limit exceeded"
           }
         },
-        "description": "Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid changes (100 microdollars each); execution is separately reserved at dispatch, capped at the creation quote. POST requires Idempotency-Key; dry_run quotes without writing. At most 100 retained rows per job; 30-day horizon and 30-day terminal retention. Job/action edits refuse dispatch. Cancellation after its durable dispatch claim returns 409 because the run may execute. No inherited action retries. GET returns metadata only. A completion callback is never authority to bypass a DBA minimum wait."
+        "description": "Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid (58 microdollars each, plus DBA verification when applicable); execution is separately reserved at dispatch, capped at the creation quote. POST requires Idempotency-Key; dry_run quotes without writing. At most 100 retained rows per job; 30-day horizon and 30-day terminal retention. Job/action edits refuse dispatch. Cancellation after its durable dispatch claim returns 409 because the run may execute. No inherited action retries. GET returns metadata only. A completion callback is never authority to bypass a DBA minimum wait."
       }
     },
     "/api/jobs/{name}/once/{id}": {
@@ -5090,7 +5090,7 @@
             "description": "Rate limit exceeded"
           }
         },
-        "description": "Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid changes (100 microdollars each); execution is separately reserved at dispatch, capped at the creation quote. POST requires Idempotency-Key; dry_run quotes without writing. At most 100 retained rows per job; 30-day horizon and 30-day terminal retention. Job/action edits refuse dispatch. Cancellation after its durable dispatch claim returns 409 because the run may execute. No inherited action retries. GET returns metadata only. A completion callback is never authority to bypass a DBA minimum wait."
+        "description": "Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid (58 microdollars each, plus DBA verification when applicable); execution is separately reserved at dispatch, capped at the creation quote. POST requires Idempotency-Key; dry_run quotes without writing. At most 100 retained rows per job; 30-day horizon and 30-day terminal retention. Job/action edits refuse dispatch. Cancellation after its durable dispatch claim returns 409 because the run may execute. No inherited action retries. GET returns metadata only. A completion callback is never authority to bypass a DBA minimum wait."
       },
       "delete": {
         "operationId": "delete__api_jobs__name_once__id",
@@ -5198,7 +5198,7 @@
             "description": "Rate limit exceeded"
           }
         },
-        "description": "Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid changes (100 microdollars each); execution is separately reserved at dispatch, capped at the creation quote. POST requires Idempotency-Key; dry_run quotes without writing. At most 100 retained rows per job; 30-day horizon and 30-day terminal retention. Job/action edits refuse dispatch. Cancellation after its durable dispatch claim returns 409 because the run may execute. No inherited action retries. GET returns metadata only. A completion callback is never authority to bypass a DBA minimum wait."
+        "description": "Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid (58 microdollars each, plus DBA verification when applicable); execution is separately reserved at dispatch, capped at the creation quote. POST requires Idempotency-Key; dry_run quotes without writing. At most 100 retained rows per job; 30-day horizon and 30-day terminal retention. Job/action edits refuse dispatch. Cancellation after its durable dispatch claim returns 409 because the run may execute. No inherited action retries. GET returns metadata only. A completion callback is never authority to bypass a DBA minimum wait."
       }
     },
     "/api/secrets/{name}/rotate": {

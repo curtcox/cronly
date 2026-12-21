@@ -5,6 +5,7 @@ import { AccountDO } from '../durable-objects/account-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { rpc } from '../rpc/rpc.js';
 import { decryptSecret, encryptSecret } from '../services/secrets.js';
+import { PRICES } from '../utils/pricing.js';
 
 async function setup(balance = 10000) {
   const env = { ENVIRONMENT: 'local', TOKEN_SIGNING_KEY: 'signing', SECRETS_MASTER_KEY: 'old-master' };
@@ -25,11 +26,15 @@ it('quotes without writing, re-encrypts once, and preserves value and user metad
   const { api, env, original, stored } = await setup();
   const before = await rpc(env.ACCOUNTS, 'alice', 'account');
   const headers = { 'Idempotency-Key': 'rotate-token' };
-  expect(await api('/api/secrets/token/rotate?dry_run=1', 'POST', undefined, headers)).toMatchObject({ status: 200, needs_rotation: true, quote_microdollars: 100, cost_microdollars: 0 });
+  expect(await api('/api/secrets/token/rotate?dry_run=1', 'POST', undefined, headers))
+    .toMatchObject({ status: 200, needs_rotation: true, quote_microdollars: PRICES.change, cost_microdollars: 0 });
   expect(await stored()).toEqual(original);
   expect((await rpc(env.ACCOUNTS, 'alice', 'account')).held_microdollars).toBe(0);
   const result = await api('/api/secrets/token/rotate', 'POST', undefined, headers);
-  expect(result).toMatchObject({ status: 200, rotated: true, key_version: 'v2', cost_microdollars: 100, balance_microdollars: before.balance_microdollars - 100 });
+  expect(result).toMatchObject({
+    status: 200, rotated: true, key_version: 'v2',
+    cost_microdollars: PRICES.change, balance_microdollars: before.balance_microdollars - PRICES.change
+  });
   const encrypted = await stored();
   expect(encrypted).toMatchObject({ key_version: 'v2', fingerprint: original.fingerprint, updated_at: original.updated_at });
   expect(encrypted.ciphertext).not.toBe(original.ciphertext);
@@ -37,7 +42,7 @@ it('quotes without writing, re-encrypts once, and preserves value and user metad
   expect(await api('/api/secrets/token/rotate', 'POST', undefined, headers)).toEqual(result);
   expect((await api('/api/secrets/token/rotate?dry_run=1', 'POST', undefined, headers)).cost_microdollars).toBe(0);
   expect((await api('/api/secrets/token/rotate')).cost_microdollars).toBe(0);
-  expect((await rpc(env.ACCOUNTS, 'alice', 'account')).balance_microdollars).toBe(before.balance_microdollars - 100);
+  expect((await rpc(env.ACCOUNTS, 'alice', 'account')).balance_microdollars).toBe(before.balance_microdollars - PRICES.change);
   expect((await api('/api/secrets/other/rotate', 'POST', undefined, headers)).code).toBe('idempotency_conflict');
   const audit = await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'audit:' });
   expect(audit.items.filter(item => item.kind === 'rotate_secret')).toHaveLength(1);
@@ -47,7 +52,7 @@ it('quotes without writing, re-encrypts once, and preserves value and user metad
 });
 
 it('requires secret authority, balance and key budget before re-encryption', async () => {
-  const empty = await setup(100);
+  const empty = await setup(PRICES.change);
   expect((await empty.api('/api/secrets/token/rotate')).status).toBe(402);
   expect(await empty.stored()).toEqual(empty.original);
   const { api, env, stored } = await setup();
@@ -56,7 +61,7 @@ it('requires secret authority, balance and key budget before re-encryption', asy
   await env.ACCOUNTS.get('alice').storage.put('def:secrets:second', await encryptSecret({ SECRETS_MASTER_KEY: 'old-master' }, 'alice', 'second', 'another-token'));
   const restricted = await api('/api/keys', 'POST', { scopes: ['change'] });
   expect((await api('/api/secrets/token/rotate', 'POST', undefined, { Authorization: `ApiKey ${restricted.token}` })).status).toBe(403);
-  const capped = await api('/api/keys', 'POST', { scopes: ['secrets:write'], daily_spend_microdollars: 100 });
+  const capped = await api('/api/keys', 'POST', { scopes: ['secrets:write'], daily_spend_microdollars: PRICES.change });
   const headers = { Authorization: `ApiKey ${capped.token}` };
   expect((await api('/api/secrets/token/rotate', 'POST', undefined, headers)).status).toBe(200);
   expect((await api('/api/secrets/second/rotate', 'POST', undefined, headers)).code).toBe('key_budget_day');
@@ -68,7 +73,7 @@ it('releases the hold on an edit/delete race and never overwrites the newer secr
     const { api, env, original, stored } = await setup();
     const args = { account: 'alice', name: 'token', id: 'race' };
     await rpc(env.ACCOUNTS, 'alice', 'begin-secret-rotation', args);
-    expect((await rpc(env.ACCOUNTS, 'alice', 'account')).held_microdollars).toBe(100);
+    expect((await rpc(env.ACCOUNTS, 'alice', 'account')).held_microdollars).toBe(PRICES.change);
     expect(await rpc(env.ACCOUNTS, 'alice', 'begin-secret-rotation', args)).toEqual({ record: original, target_version: 'v2' });
     const record = { ...await encryptSecret(env, 'alice', 'token', 'private-token'), updated_at: original.updated_at };
     await api('/api/secrets/token', method, method === 'PUT' ? { value: 'new-value' } : undefined);
@@ -116,7 +121,7 @@ it('refuses a stale target key and expired reservations', async () => {
 for (const failure of ['begin-reply', 'finish-write', 'finish-reply']) {
   it(`recovers rotation after a lost ${failure} and restart at an exhausted key cap`, async () => {
     const { api, env, stored, original } = await setup();
-    const key = await api('/api/keys', 'POST', { scopes: ['secrets:write'], daily_spend_microdollars: 100 });
+    const key = await api('/api/keys', 'POST', { scopes: ['secrets:write'], daily_spend_microdollars: PRICES.change });
     const headers = { Authorization: `ApiKey ${key.token}`, 'Idempotency-Key': 'recover' };
     const object = env.ACCOUNTS.get('alice'); const storage = object.storage;
     const before = await rpc(env.ACCOUNTS, 'alice', 'account');
@@ -138,11 +143,14 @@ for (const failure of ['begin-reply', 'finish-write', 'finish-reply']) {
     expect((await api('/api/secrets/token/rotate', 'POST', undefined, headers)).status).toBe(500);
     fault.mockRestore();
     const pending = await rpc(env.ACCOUNTS, 'alice', 'account');
-    expect(pending.held_microdollars).toBe(failure === 'finish-reply' ? 0 : 100);
+    expect(pending.held_microdollars).toBe(failure === 'finish-reply' ? 0 : PRICES.change);
     if (failure !== 'finish-reply') expect(await stored()).toEqual(original);
     env.ACCOUNTS.objects.set('alice', new AccountDO({ storage }, env));
     const recovered = await api('/api/secrets/token/rotate', 'POST', undefined, headers);
-    expect(recovered).toMatchObject({ status: 200, rotated: true, key_version: 'v2', cost_microdollars: 100, balance_microdollars: before.balance_microdollars - 100 });
+    expect(recovered).toMatchObject({
+      status: 200, rotated: true, key_version: 'v2',
+      cost_microdollars: PRICES.change, balance_microdollars: before.balance_microdollars - PRICES.change
+    });
     expect(await api('/api/secrets/token/rotate', 'POST', undefined, headers)).toEqual(recovered);
     expect(await stored()).toMatchObject({ key_version: 'v2', fingerprint: original.fingerprint, updated_at: original.updated_at });
     expect(await decryptSecret(env, 'alice', 'token', await stored())).toBe('private-token');
@@ -196,7 +204,8 @@ it('persists no-op rotation receipts while dry runs quote current state', async 
   env.ACCOUNTS.objects.set('alice', new AccountDO({ storage }, env));
   expect(await api('/api/secrets/token/rotate', 'POST', undefined, headers)).toEqual(result);
   expect((await stored()).key_version).toBe('v2');
-  expect(await api('/api/secrets/token/rotate?dry_run=1', 'POST', undefined, headers)).toMatchObject({ status: 200, needs_rotation: true, key_version: 'v3', quote_microdollars: 100, cost_microdollars: 0 });
+  expect(await api('/api/secrets/token/rotate?dry_run=1', 'POST', undefined, headers))
+    .toMatchObject({ status: 200, needs_rotation: true, key_version: 'v3', quote_microdollars: PRICES.change, cost_microdollars: 0 });
   expect((await api('/api/secrets/other/rotate', 'POST', undefined, headers)).code).toBe('idempotency_conflict');
   await api('/api/secrets/token', 'DELETE');
   expect(await api('/api/secrets/token/rotate', 'POST', undefined, headers)).toEqual(result);
@@ -206,7 +215,7 @@ it('concurrent retries share a single rotation receipt, charge and audit entry',
   const { api, env, original, stored } = await setup();
   const headers = { 'Idempotency-Key': 'concurrent' };
   const results = await Promise.all(Array.from({ length: 3 }, () => api('/api/secrets/token/rotate', 'POST', undefined, headers)));
-  expect(results[0]).toMatchObject({ status: 200, rotated: true, cost_microdollars: 100 });
+  expect(results[0]).toMatchObject({ status: 200, rotated: true, cost_microdollars: PRICES.change });
   expect(results.every(result => JSON.stringify(result) === JSON.stringify(results[0]))).toBe(true);
   expect(await stored()).toMatchObject({ key_version: 'v2', fingerprint: original.fingerprint });
   const audit = await rpc(env.ACCOUNTS, 'alice', 'list', { prefix: 'audit:' });

@@ -12,14 +12,15 @@ plan defer to this file.
 |---|---|---|
 | HTTP run | 84 µ$ | ceil(policy run bound), currently 50 µ$, + 1 µ$ tally settlement |
 | Webhook run | HTTP/JS price + 5 µ$ | run bound + 2 µ$ |
-| Change: action, variable, secret (including key rotation), job, key, trigger | 100 µ$ | 20 µ$ |
+| Change: action, variable, secret (including key rotation), job, key, trigger | 71 µ$ | 42 µ$ (20 µ$ base + up to six absorbed DBA verifications) |
 | API-key read | 23 µ$ base + 2 µ$ per job scanned for aggregate history | ceil(12 µ$ base + 1.2 µ$/job) |
 | devicebasedauth.org credential: read or authorizing run | API-key price + 7 µ$ (reads 30 µ$ base, HTTP runs 91 µ$) | API-key bound + 3.64 µ$ verification |
 | devicebasedauth.org online decision | 59 µ$ per decision, allowed or not | 35 µ$ (15 µ$ DBA charge + change-sized hold) |
 | Site event (DBA B11 J7, only with the owner's consent at devicebasedauth.org) | 53 µ$ per `run.finished`/`run.failed` event | 31 µ$ (two attempts, each a 10 µ$ DBA publish token, queue message and signing; charge and outbox rows); subetha charges its own message price |
 | Account event (DBA B11 J7, with consent) | 71 µ$ per `balance.low`/`account.link_removed` | 42 µ$ (a site event, the low-balance edge row and a 10 µ$ DBA receipt after publishing) |
 | Unattended DBA creator check (DBA B11 J5) | +11 µ$ on scheduled, webhook and retry runs attributed to a devicebasedauth.org credential | 6.4 µ$ (two status fetches bounded at 2 s of Durable Object time, two credential-row reads) |
-| devicebasedauth.org linking | 100 µ$ (a change): first link pays on verified completion; later links pay at start; unlink free | 35 µ$ (15 µ$ DBA sign-in charge + change) |
+| devicebasedauth.org linking | 59 µ$ (`dbaLink`): first link pays on verified completion; later links pay at start; unlink free | 35 µ$ (15 µ$ DBA sign-in charge + 20 µ$ base change) |
+| One-shot schedule or cancellation | 58 µ$ (`oneShot`) + 7 µ$ per DBA verification when applicable; execution reserved separately | 34 µ$ (plus DBA verification when applicable) |
 | Web session reads, cron explain, quotes, mutation dry runs | Free, rate-limited | Bounded fixed operating cost |
 | JavaScript run | 84 µ$ + ceil(0.05 × CPU-ms limit) + 5 µ$ × allowed subrequests | base + configured CPU + counted gateway |
 | JS daily activation | 3,300 µ$ on first invocation of each action version per UTC day | 2,000 µ$ provider activation |
@@ -52,7 +53,7 @@ floor, so D5/D6's standing approval of
 upward floor corrections adds `dbaRequest` (7 µ$) to reads and to manual runs and action tests a
 DBA caller starts. Jobs saved by a DBA credential retain that creator: scheduled, webhook
 and retry work rechecks it and pays the same fee. An account-session adoption changes future
-authority and billing. Changes (100 µ$ vs. 23.64 µ$) absorb it.
+authority and billing. Changes (71 µ$ vs. 42 µ$ worst case including up to six verifications) absorb it.
 Grants with `net.client.addresses.dns` names add DNS-over-HTTPS lookups (one A and one AAAA
 query per name, at most 16 names, cached per isolate for 30–300 s). Workers subrequests carry
 no per-request charge and parsing the answers is well under a millisecond of CPU, so they stay
@@ -66,13 +67,14 @@ Grants with `net.client.latency` are timed by challenging the device: each chall
 request verified like any other, so the request that finally passes carries one `dbaRequest` per
 challenge it answered (counted by the sealed nonce, at most 5: `DBA_MAX_VERIFICATIONS` is 6). A
 read after one challenge is 35 µ$ (bound 1.5 × 20 / 0.92 = 32.6) and passes the floor at every
-count; changes (100 µ$ vs. 41.84 µ$ at six verifications) and prose absorb it. Challenges a device
+count; changes (71 µ$ vs. 41.84 µ$ at six verifications) and prose absorb it. Challenges a device
 abandons are unpaid, like any refused request.
 
 DBA bills cronly.org 15 µ$ for each online decision (including denials) and each OIDC
-sign-in. The owner chose to pass both on (2026-11-22): `dba_decision` (58 µ$) is held under the
+sign-in. The owner chose to pass both on (2026-11-22): `dba_decision` (59 µ$) is held under the
 credential's monthly cap before DBA is asked, charged once DBA answers and released when it
-cannot (5xx, unfunded, unreachable). Starting a link charges a change before cronly asks DBA.
+cannot (5xx, unfunded, unreachable). Linking is priced on its own worst case (`dbaLink`: 59 µ$,
+owner 2026-12-16): first link charges on verified completion; later links pay at start.
 
 A regular hourly HTTP job is about $0.05688 per 30 days; a minutely job is $3.4128. These
 are run charges only. Changes, API polling, prose and JS activation are additional.
@@ -177,8 +179,9 @@ and belongs to tally. No Workers for Platforms monthly plan is required. Since 2
 recovered by tally's top-up fee (5% of the credit, at most $5.00; PRINCIPLES.md §4.2.2a), and tally
 publishes every bill in `costs.fixed` at
 [`GET /v1/prices`](https://tally.devicebasedauth.org/v1/prices). No price here includes a share of
-them, so none changed. The two prices far above their floors, "change" and prose, are that way for
-other reasons (AGENTS.md, §4.2.2).
+them, so none changed. Every operation except prose sits between its floor and the 50% §4.2.2
+margin ceiling (`src/utils/pricing.test.js`); prose is a flat 500 µ$ fee chosen by the owner on
+2026-12-14 (AGENTS.md, §4.2.2).
 
 ### Delegated job broker (joined J6, private implementation)
 

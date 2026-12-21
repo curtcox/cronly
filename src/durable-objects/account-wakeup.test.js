@@ -3,6 +3,7 @@ import { AccountDO } from './account-do.js';
 import { JobDO } from './job-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { rpc } from '../rpc/rpc.js';
+import { PRICES } from '../utils/pricing.js';
 
 afterEach(() => vi.useRealTimers());
 
@@ -41,7 +42,7 @@ for (const recovery of ['configure', 'wake']) for (const arriving of [false, tru
     await deliver();
     expect(await storage.getAlarm()).toBe(start + Math.min(ttl, 60000));
     expect(await storage.get(pendingKey)).toBeDefined();
-    expect(await account('account')).toMatchObject({ balance_microdollars: 9800, held_microdollars: 50 });
+    expect(await account('account')).toMatchObject({ balance_microdollars: 10000 - 2 * PRICES.change, held_microdollars: 50 });
     fault.mockRestore();
     vi.setSystemTime(await storage.getAlarm()); await deliver();
     expect(await storage.get(pendingKey)).toBeUndefined();
@@ -51,10 +52,10 @@ for (const recovery of ['configure', 'wake']) for (const arriving of [false, tru
       expect((await account('account')).held_microdollars).toBe(50);
       vi.setSystemTime(start + ttl); await deliver();
     }
-    expect(await account('account')).toMatchObject({ balance_microdollars: 9750, held_microdollars: 0 });
+    expect(await account('account')).toMatchObject({ balance_microdollars: 10000 - 2 * PRICES.change - 50, held_microdollars: 0 });
     expect(await storage.get('receipt:held')).toMatchObject({ settled: true, charged: 50 });
     await deliver();
-    expect((await account('account')).balance_microdollars).toBe(9750);
+    expect((await account('account')).balance_microdollars).toBe(10000 - 2 * PRICES.change - 50);
   });
 }
 
@@ -75,7 +76,7 @@ for (const op of ['resume-cost-jobs']) for (const deadline of [null, 500, 60000]
     vi.setSystemTime(await storage.getAlarm()); await deliver();
     expect(await storage.get('sync:j')).toBeUndefined();
     expect(await storage.list({ prefix: 'wake:' })).toHaveLength(0);
-    expect((await account('account')).balance_microdollars).toBe(9800);
+    expect((await account('account')).balance_microdollars).toBe(10000 - 2 * PRICES.change);
     expect((await account('account')).job_runtime.j).toMatchObject({ paused: null, next_fire: Date.parse('2026-11-16T13:00:00Z') });
   });
 }
@@ -113,7 +114,7 @@ for (const op of ['resume-cost-jobs']) for (const failure of ['outbox', 'alarm']
     vi.setSystemTime(await storage.getAlarm()); await deliver();
     expect(await storage.get('sync:j')).toBeUndefined();
     expect(await storage.list({ prefix: 'wake:' })).toHaveLength(0);
-    expect((await account('account')).balance_microdollars).toBe(9800);
+    expect((await account('account')).balance_microdollars).toBe(10000 - 2 * PRICES.change);
   });
 }
 
@@ -185,7 +186,7 @@ for (const failure of ['delivery', 'acknowledgement']) {
     vi.setSystemTime(await storage.getAlarm()); await deliver();
     expect(await storage.get('wake:cost_brake')).toBeUndefined();
     const summary = await account('account');
-    expect(summary.balance_microdollars).toBe(9700);
+    expect(summary.balance_microdollars).toBe(10000 - 3 * PRICES.change);
     for (const name of ['j', 'j2']) expect(summary.job_runtime[name]).toMatchObject({ paused: null, next_fire: Date.parse('2026-11-16T13:00:00Z') });
   });
 }
@@ -205,7 +206,7 @@ it('does not acknowledge a newer wakeup arriving during an older wake batch', as
   expect(newer.version).not.toBe(older.version);
   vi.setSystemTime(await storage.getAlarm()); await deliver();
   expect(await storage.get('wake:cost_brake')).toBeUndefined();
-  expect((await account('account')).balance_microdollars).toBe(9800);
+  expect((await account('account')).balance_microdollars).toBe(10000 - 2 * PRICES.change);
 });
 
 it('preserves explicit edits and deletions alongside independent balance and cost wake batches', async () => {

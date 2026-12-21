@@ -40,8 +40,13 @@ const rows = [
   ],
   [
     'Linking devicebasedauth.org',
-    `${p.change} µ$ to start; finishing and unlinking are free`,
+    `${p.dbaLink} µ$ (first link charged on verified activation; later links at start; unlink free)`,
     `≤ ${c.dba_link} µ$, including DBA's sign-in charge`
+  ],
+  [
+    'One-shot schedule or cancellation',
+    `${p.oneShot} µ$ (execution reserved separately when due)`,
+    `≤ ${c.one_shot} µ$`
   ]
 ];
 

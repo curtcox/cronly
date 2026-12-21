@@ -27,7 +27,7 @@ const PRICE_TEXT = {
   change: [
     'Change',
     'change',
-    'One change to an action, variable, secret, job, key or trigger, or starting a devicebasedauth.org link.'
+    'One change to an action, variable, secret (including key rotation), job, key or trigger.'
   ],
   read: ['API-key read', 'read', 'One read with an API key or device credential; web session reads are free.'],
   readJob: ['Job scanned', 'job', 'Each job an aggregate history read scans, added to the read.'],
@@ -70,6 +70,16 @@ const PRICE_TEXT = {
     'Online decision',
     'decision',
     'One devicebasedauth.org online decision (step-up, gate or use limit), allowed or not.'
+  ],
+  dbaLink: [
+    'devicebasedauth.org link',
+    'link',
+    'Linking a devicebasedauth.org account (first link charged on verified activation; later links at start; unlink free).'
+  ],
+  oneShot: [
+    'One-shot schedule or cancellation',
+    'one-shot',
+    'Scheduling or cancelling a single future UTC execution (execution itself is reserved separately when due).'
   ],
   siteEvent: [
     'Site event',

@@ -44,7 +44,7 @@ it('distinguishes required price from the funding shortfall and links to tally t
   const refused = await api('/api/variables/new', { method: 'PUT', body: { value: 'draft' } });
   expect(refused.response.status).toBe(402);
   const tally = 'https://tally.devicebasedauth.org/?service=cronly';
-  expect(refused.data).toMatchObject({ required_microdollars: price('change'), needed_microdollars: 75, topup_url: tally, deposit_url: tally, cost_microdollars: 0 });
+  expect(refused.data).toMatchObject({ required_microdollars: price('change'), needed_microdollars: price('change') - 25, topup_url: tally, deposit_url: tally, cost_microdollars: 0 });
   for (const TALLY_ORIGIN of ['invalid', 'https://private:password@example.test']) expect(topupUrl({ TALLY_ORIGIN })).toMatch(/^https:\/\/tally\.devicebasedauth\.org\//);
   expect(topupUrl({ TALLY_ORIGIN: 'http://localhost:8790' })).toBe('http://localhost:8790/?service=cronly');
 });

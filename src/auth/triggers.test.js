@@ -5,6 +5,7 @@ import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { rpc } from '../rpc/rpc.js';
 import { worstCaseCost } from '../utils/cost-policy.js';
+import { PRICES } from '../utils/pricing.js';
 it('restricts hooks to a signed single-job token and supports CORS and revocation', async () => {
   const queued = []; const env = { ENVIRONMENT: 'local', TOKEN_SIGNING_KEY: 'test', APP_ORIGIN: 'https://cronly.org', RUN_QUEUE: { send: async body => queued.push(body) } };
   env.ACCOUNTS = namespace(AccountDO, env); env.JOBS = namespace(JobDO, env);
@@ -65,11 +66,14 @@ for (const failure of ['billing-reply', 'trigger-write']) {
     expect(await api('/api/jobs/j/triggers', 'POST', { rate_per_minute: 24 })).toMatchObject({ status: 409, code: 'idempotency_conflict' });
     expect((await api('/api/jobs/j/triggers', 'GET')).items).toEqual([]);
     const recovered = await api();
-    expect(recovered).toMatchObject({ status: 200, cost_microdollars: 100, balance_microdollars: 9700, token: expect.stringMatching(/^tk_/) });
+    expect(recovered).toMatchObject({
+      status: 200, cost_microdollars: PRICES.change, balance_microdollars: 10000 - 3 * PRICES.change,
+      token: expect.stringMatching(/^tk_/)
+    });
     if (paid) expect(recovered).toMatchObject(paid);
     expect((await api('/api/jobs/j/triggers', 'GET')).items).toEqual([{ id: recovered.id, rate_per_minute: 23, revoked: false }]);
     cold(); expect(await api()).toEqual(recovered);
-    expect((await account('account')).balance_microdollars).toBe(9700);
+    expect((await account('account')).balance_microdollars).toBe(10000 - 3 * PRICES.change);
     expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.id.startsWith('trigger:'))).toHaveLength(1);
   });
 }
@@ -85,19 +89,20 @@ it('replays creation after revocation without changing the paid rate or reactiva
   expect((await api('/api/jobs/j/triggers', 'GET')).items).toEqual([{ id: created.id, rate_per_minute: 23, revoked: true }]);
   const denied = await worker.fetch(new Request(created.url, { method: 'POST', body: '{}' }), env);
   expect(denied.status).toBe(401);
-  expect((await account('account')).balance_microdollars).toBe(9600);
+  expect((await account('account')).balance_microdollars).toBe(10000 - 4 * PRICES.change);
 });
 
 it('quotes changed trigger rates without replaying or consuming a billed receipt', async () => {
   const { api, account } = await setup();
   const dry = await api('/api/jobs/j/triggers?dry_run=1');
-  expect(dry).toMatchObject({ status: 200, quote_microdollars: 100, cost_microdollars: 0 });
+  expect(dry).toMatchObject({ status: 200, quote_microdollars: PRICES.change, cost_microdollars: 0 });
   expect(dry).not.toHaveProperty('token'); expect(dry).not.toHaveProperty('url');
   const created = await api('/api/jobs/j/triggers', 'POST', { rate_per_minute: 24 });
-  expect(created).toMatchObject({ status: 200, cost_microdollars: 100 });
-  expect(await api('/api/jobs/j/triggers?dry_run=1', 'POST', { rate_per_minute: 25 })).toMatchObject({ status: 200, quote_microdollars: 100, cost_microdollars: 0 });
+  expect(created).toMatchObject({ status: 200, cost_microdollars: PRICES.change });
+  expect(await api('/api/jobs/j/triggers?dry_run=1', 'POST', { rate_per_minute: 25 }))
+    .toMatchObject({ status: 200, quote_microdollars: PRICES.change, cost_microdollars: 0 });
   expect(await api('/api/jobs/j/triggers', 'POST', { rate_per_minute: 25 })).toMatchObject({ status: 409, code: 'idempotency_conflict' });
-  expect((await account('account')).balance_microdollars).toBe(9700);
+  expect((await account('account')).balance_microdollars).toBe(10000 - 3 * PRICES.change);
 });
 
 for (const failure of ['billing-reply', 'trigger-write']) {
@@ -120,10 +125,10 @@ for (const failure of ['billing-reply', 'trigger-write']) {
     const path = `/api/jobs/j/triggers/${created.id}`;
     expect((await api(path, 'DELETE')).status).toBe(500); fault.mockRestore(); cold();
     const recovered = await api(path, 'DELETE');
-    expect(recovered).toMatchObject({ status: 200, cost_microdollars: 100, balance_microdollars: 9600 });
+    expect(recovered).toMatchObject({ status: 200, cost_microdollars: PRICES.change, balance_microdollars: 10000 - 4 * PRICES.change });
     cold(); expect(await api(path, 'DELETE')).toEqual(recovered);
     expect((await api('/api/jobs/j/triggers', 'GET')).items).toEqual([{ id: created.id, rate_per_minute: 23, revoked: true }]);
-    expect((await account('account')).balance_microdollars).toBe(9600);
+    expect((await account('account')).balance_microdollars).toBe(10000 - 4 * PRICES.change);
     expect((await account('list', { prefix: 'receipt:' })).items.filter(row => row.id.startsWith('trigger:'))).toHaveLength(2);
   });
 }
@@ -135,14 +140,14 @@ it('rolls back trigger billing on an account write failure before exposing a tok
     return put(key, value);
   });
   expect((await api()).status).toBe(500); fault.mockRestore(); cold();
-  expect((await account('account')).balance_microdollars).toBe(9800);
+  expect((await account('account')).balance_microdollars).toBe(10000 - 2 * PRICES.change);
   expect((await api('/api/jobs/j/triggers', 'GET')).items).toEqual([]);
-  expect((await api()).cost_microdollars).toBe(100);
+  expect((await api()).cost_microdollars).toBe(PRICES.change);
 });
 
 it('recovers a paid trigger after its delegated key has spent its entire daily cap', async () => {
   const { env, api, account, cold } = await setup();
-  const key = await api('/api/keys', 'POST', { scopes: ['change'], daily_spend_microdollars: 100 });
+  const key = await api('/api/keys', 'POST', { scopes: ['change'], daily_spend_microdollars: PRICES.change });
   const authorization = `ApiKey ${key.token}`;
   const storage = env.JOBS.get('a:j').storage; const put = storage.put.bind(storage);
   const fault = vi.spyOn(storage, 'put').mockImplementation(async (key, value) => {
@@ -151,10 +156,10 @@ it('recovers a paid trigger after its delegated key has spent its entire daily c
   });
   expect((await api(undefined, 'POST', undefined, authorization)).status).toBe(500); fault.mockRestore(); cold();
   const recovered = await api(undefined, 'POST', undefined, authorization);
-  expect(recovered).toMatchObject({ status: 200, cost_microdollars: 100 });
+  expect(recovered).toMatchObject({ status: 200, cost_microdollars: PRICES.change });
   expect(await api(undefined, 'POST', undefined, authorization)).toEqual(recovered);
   expect(await api(undefined, 'POST', undefined, authorization, 'another')).toMatchObject({ status: 402, code: 'key_budget_day' });
-  expect((await account('account')).balance_microdollars).toBe(9600);
+  expect((await account('account')).balance_microdollars).toBe(10000 - 4 * PRICES.change);
   expect((await api('/api/jobs/j/triggers', 'GET')).items).toEqual([{ id: recovered.id, rate_per_minute: 23, revoked: false }]);
 });
 

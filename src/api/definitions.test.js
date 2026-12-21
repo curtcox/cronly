@@ -3,6 +3,7 @@ import worker from '../index.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { rpc } from '../rpc/rpc.js';
+import { PRICES } from '../utils/pricing.js';
 
 afterEach(() => vi.useRealTimers());
 
@@ -41,20 +42,20 @@ it('recovers the original API key and charge after a lost reply, revocation and 
   expect(await api()).toEqual(replay);
   expect(replay).not.toHaveProperty('request_hash'); expect(replay).not.toHaveProperty('hash');
   expect((await api('/api/keys', 'GET')).items).toEqual([{ id: original.id, name: '', scopes: ['read'], daily_spend_microdollars: null, expires_at: original.expires_at, revoked: true }]);
-  expect((await account('account')).balance_microdollars).toBe(9800);
+  expect((await account('account')).balance_microdollars).toBe(10000 - 2 * PRICES.change);
   const rejected = await worker.fetch(new Request('https://cronly.org/api/account', { headers: { Authorization: `ApiKey ${replay.token}` } }), env);
   expect(rejected.status).toBe(401);
 });
 
 it('quotes and validates API key dry runs without replaying or consuming receipts', async () => {
   const { api, account } = await setup(); const original = await api();
-  expect(await api('/api/keys?dry_run=1', 'POST', { scopes: ['run'] })).toMatchObject({ status: 200, quote_microdollars: 100, cost_microdollars: 0 });
+  expect(await api('/api/keys?dry_run=1', 'POST', { scopes: ['run'] })).toMatchObject({ status: 200, quote_microdollars: PRICES.change, cost_microdollars: 0 });
   expect(await api('/api/keys?dry_run=1', 'POST', { scopes: ['unknown'] })).toMatchObject({ status: 400, code: 'invalid_scopes' });
   expect(await api('/api/keys', 'POST', { scopes: ['run'] })).toMatchObject({ status: 409, code: 'idempotency_conflict' });
   expect(await api('/api/keys?dry_run=1', 'POST', { scopes: ['read'] }, 'next')).toMatchObject({ cost_microdollars: 0 });
-  expect(await api('/api/keys', 'POST', { scopes: ['run'] }, 'next')).toMatchObject({ status: 200, scopes: ['run'], cost_microdollars: 100 });
+  expect(await api('/api/keys', 'POST', { scopes: ['run'] }, 'next')).toMatchObject({ status: 200, scopes: ['run'], cost_microdollars: PRICES.change });
   expect(await api()).toEqual(original);
-  expect((await account('account')).balance_microdollars).toBe(9800);
+  expect((await account('account')).balance_microdollars).toBe(10000 - 2 * PRICES.change);
 });
 
 it('serializes identical key creation and preserves legacy key replay charges', async () => {
@@ -62,8 +63,8 @@ it('serializes identical key creation and preserves legacy key replay charges', 
   const results = await Promise.all([api(), api()]); expect(results[0]).toEqual(results[1]);
   const storage = env.ACCOUNTS.get('a').storage; const record = await storage.get(`key:${results[0].id}`);
   delete record.creation_response; await storage.put(`key:${record.id}`, record); cold();
-  expect(await api()).toEqual({ ...results[0], balance_microdollars: 9900 });
-  expect((await account('account')).balance_microdollars).toBe(9900);
+  expect(await api()).toEqual({ ...results[0], balance_microdollars: 10000 - PRICES.change });
+  expect((await account('account')).balance_microdollars).toBe(10000 - PRICES.change);
 });
 
 it('rolls back key creation and billing when the key record cannot persist', async () => {
@@ -74,7 +75,7 @@ it('rolls back key creation and billing when the key record cannot persist', asy
   });
   expect((await api()).status).toBe(500); fault.mockRestore(); cold();
   expect((await account('account')).balance_microdollars).toBe(10000);
-  expect((await api()).cost_microdollars).toBe(100);
+  expect((await api()).cost_microdollars).toBe(PRICES.change);
 });
 
 it('replays key revocation and binds its idempotency key to its target', async () => {
@@ -88,12 +89,14 @@ it('replays key revocation and binds its idempotency key to its target', async (
     return response;
   });
   expect((await api(`/api/keys/${first.id}`, 'DELETE', undefined, 'revoke')).status).toBe(500); cold();
-  expect(await api(`/api/keys/${first.id}`, 'DELETE', undefined, 'revoke')).toEqual({ status: 200, cost_microdollars: 100, balance_microdollars: 9700 });
+  expect(await api(`/api/keys/${first.id}`, 'DELETE', undefined, 'revoke'))
+    .toEqual({ status: 200, cost_microdollars: PRICES.change, balance_microdollars: 10000 - 3 * PRICES.change });
   expect(await api(`/api/keys/${second.id}`, 'DELETE', undefined, 'revoke')).toMatchObject({ status: 409, code: 'idempotency_conflict' });
-  expect(await api(`/api/keys/${second.id}?dry_run=1`, 'DELETE', undefined, 'revoke')).toMatchObject({ status: 200, quote_microdollars: 100, cost_microdollars: 0 });
+  expect(await api(`/api/keys/${second.id}?dry_run=1`, 'DELETE', undefined, 'revoke'))
+    .toMatchObject({ status: 200, quote_microdollars: PRICES.change, cost_microdollars: 0 });
   expect(await api(`/api/keys/${first.id}?dry_run=1`, 'DELETE', undefined, 'revoke')).toMatchObject({ status: 200, quote_microdollars: 0, cost_microdollars: 0 });
   expect(await api(`/api/keys/${first.id}`, 'DELETE', undefined, 'noop')).toMatchObject({ status: 200, cost_microdollars: 0 });
-  expect((await account('account')).balance_microdollars).toBe(9700);
+  expect((await account('account')).balance_microdollars).toBe(10000 - 3 * PRICES.change);
   expect((await api('/api/keys', 'GET')).items.find(key => key.id === second.id).revoked).toBeUndefined();
 });
 
@@ -105,7 +108,7 @@ it('rolls back key revocation and its charge when the response receipt fails', a
     return put(key, value);
   });
   expect((await api(`/api/keys/${created.id}`, 'DELETE')).status).toBe(500); fault.mockRestore(); cold();
-  expect((await account('account')).balance_microdollars).toBe(9900);
+  expect((await account('account')).balance_microdollars).toBe(10000 - PRICES.change);
   expect((await api('/api/keys', 'GET')).items[0].revoked).toBeUndefined();
-  expect(await api(`/api/keys/${created.id}`, 'DELETE')).toMatchObject({ status: 200, cost_microdollars: 100 });
+  expect(await api(`/api/keys/${created.id}`, 'DELETE')).toMatchObject({ status: 200, cost_microdollars: PRICES.change });
 });

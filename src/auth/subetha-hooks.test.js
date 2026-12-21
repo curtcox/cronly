@@ -5,6 +5,7 @@ import { JobDO } from '../durable-objects/job-do.js';
 import { rpc } from '../rpc/rpc.js';
 import { namespace } from '../../test-utils/storage.js';
 import { subethaSignatureValid, subethaTriggerSecret } from './subetha-hooks.js';
+import { PRICES } from '../utils/pricing.js';
 async function signature(secret, body, t = Math.floor(Date.now() / 1000)) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const bytes = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${t}.${body}`)));
@@ -37,7 +38,7 @@ it('uses fresh exact-body Subetha signatures and bounded independent per-trigger
 });
 it('queues a paid delivery once using only the signed body id and preserves the original envelope', async () => {
   const { api, make, queued, env } = await setup(); const trigger = await make();
-  expect(trigger).toMatchObject({ status: 200, cost_microdollars: 100, subetha_secret: expect.stringMatching(/^ses_cronly_/) });
+  expect(trigger).toMatchObject({ status: 200, cost_microdollars: PRICES.change, subetha_secret: expect.stringMatching(/^ses_cronly_/) });
   expect(await make()).toEqual(trigger);
   const body = JSON.stringify({ id: '01MESSAGE', message: 'j'.repeat(4096), topic: '@alice/events', extra: '<untrusted>' });
   const send = async (payload = body, sig, headers = {}) => api(`/hook/${trigger.token}`, 'POST', payload, { 'X-Subetha-Signature': sig ?? await signature(trigger.subetha_secret, payload), ...headers });
@@ -61,7 +62,7 @@ it('queues a paid delivery once using only the signed body id and preserves the 
 it('quotes without revealing a secret, binds verification to the receipt and keeps plain hooks compatible', async () => {
   const { api, make, queued } = await setup();
   const dry = await make({ subetha: true }, '/api/jobs/j/triggers?dry_run=1');
-  expect(dry).toMatchObject({ status: 200, cost_microdollars: 0, price_microdollars: 100 }); expect(dry).not.toHaveProperty('subetha_secret');
+  expect(dry).toMatchObject({ status: 200, cost_microdollars: 0, price_microdollars: PRICES.change }); expect(dry).not.toHaveProperty('subetha_secret');
   const trigger = await make();
   expect((await make({ github: true })).status).toBe(409);
   for (const verify of [{ subetha: true, github: true }, { subetha: false }, { other: true }]) expect((await make(verify, undefined, 'bad')).status).toBe(400);

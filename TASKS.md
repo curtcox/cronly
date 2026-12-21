@@ -259,10 +259,11 @@ One task per declared deviation's plan (AGENTS.md, "Deviations"). When a task is
 its deviation from AGENTS.md in the same commit. Plans that finish an existing task are its
 parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invoice-reconcile` (S3).
 
-- [/] Bring the change and DBA link start prices under the ceiling, or list why not ^sku-ceiling needs:js who:claude
+- [x] Bring the change and DBA link start prices under the ceiling, or list why not ^sku-ceiling needs:js who:claude done:2026-12-20
   §4.2.2. "Change" is 100 µ$ against 20 µ$ (about 78%), and DBA link start is 100 µ$ against 35 µ$ (about 62%), with no reason listed (docs/business/pricing.md).
   Plan: lower "change" toward its floor or list it as an abuse deterrent, and price link start on its own.
   Owner 2026-12-16 (asked in session): lower both under the 50% ceiling, each priced on its own worst case, including the failed-authentication costs "change" absorbs
+  Lowered change/secret_rotation to 71 µ$ (on 42 µ$ absorbed worst case), gave dba_link its own 59 µ$ price (35 µ$ worst case) and one_shot its own 58 µ$ price + DBA surcharge (34 µ$ worst case); added 50% ceiling test in pricing.test.js and narrowed AGENTS.md §4.2.2 deviation to prose. Evidence: docs/acceptance/2026-12-20.md.
 - [ ] Let a DBA identity create the account and reach every account route, with reads priced the same for every session ^dba-only-accounts
   §9.2, §4.2.3a. Accounts are created only through Clerk; export, close, API keys and DBA link are ACCOUNT_SESSION only; device reads cost 28 µ$ while Clerk-session reads are free.
   Owner decision 2026-12-09: cronly works with DBA alone, without Clerk.

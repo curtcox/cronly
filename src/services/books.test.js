@@ -6,6 +6,7 @@ import { namespace } from '../../test-utils/storage.js';
 import { fakeTally, fundAccount } from '../../test-utils/fake-tally.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
+import { PRICES } from '../utils/pricing.js';
 import { BOOKS_FORMAT, buildBooks, reserveTarget } from './books.js';
 import { runCostMonitor } from './cost-monitor.js';
 
@@ -109,7 +110,7 @@ describe('reserve target and public books', () => {
       expect(updated.months).toHaveLength(1);
       expect(updated.months[0]).toMatchObject({
         period: '2026-12',
-        revenue_microdollars: 100,
+        revenue_microdollars: PRICES.change,
         metered_costs_microdollars: 4000,
         days_measured: 1
       });

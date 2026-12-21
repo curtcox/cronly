@@ -1,4 +1,5 @@
 import { test, expect, login, apply } from './helpers.js';
+import { PRICES } from '../src/utils/pricing.js';
 
 async function setup(page, name) {
   await login(page);
@@ -21,14 +22,14 @@ test('one-shot UI reviews both prices and cancellation before applying', async (
   await form.locator('[name=at]').fill(local);
   await form.locator('[name=input]').fill('{}');
   await form.getByRole('button', { name: 'Review one-shot', exact: true }).click();
-  await expect(page.locator('#review-price')).toContainText('100 µ$');
+  await expect(page.locator('#review-price')).toContainText(`${PRICES.oneShot} µ$`);
   await expect(page.locator('#review-detail')).toContainText('execution_limit_microdollars');
   expect((await (await page.request.get('/api/jobs/once-ui/once', { headers })).json()).items).toEqual([]);
   await apply(page);
   await expect(page.locator('#one-shots')).toContainText('scheduled');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Review cancellation', exact: true }).click();
-  await expect(page.locator('#review-price')).toContainText('100 µ$'); await apply(page);
+  await expect(page.locator('#review-price')).toContainText(`${PRICES.oneShot} µ$`); await apply(page);
   await expect(page.locator('#one-shots')).toContainText('cancelled');
 });
 

@@ -204,7 +204,7 @@ account's own sign-in only.
 See [`docs/business/pricing.md`](business/pricing.md): reads and runs by a DBA
 caller add `dbaRequest` (7 µ$) for verifying the credential, once more per timed challenge
 answered (at most 5); an online decision is `dbaDecision`
-(58 µ$); starting a link is a change (100 µ$).
+(59 µ$); linking is priced on its own (`dbaLink`, 59 µ$).
 
 ## Operating it
 

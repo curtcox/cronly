@@ -45,7 +45,7 @@ The first command quotes all secrets and retained per-job DBA keys without re-en
 them. Its config read and each page of job-key metadata are billed at the ordinary API read
 price. Job keys are inventoried separately, including deleted jobs and unlinked accounts;
 these keys can still be needed for upstream credential cleanup. `--apply` then rotates pending secrets one by
-one at the normal change price (currently 100 µ$ each). It respects balance, key daily
+one at the normal change price (currently 71 µ$ each). It respects balance, key daily
 caps and account rate limits. A cap or balance refusal stops the script; completed
 rotations stay valid and rerunning skips secrets already on the active key.
 

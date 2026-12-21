@@ -37,7 +37,7 @@ export const ONE_SHOT_OPERATIONS = Object.freeze({
     const { settings, prior } = await onceContext(object, args);
     assert(prior, 'not_found', 'One-shot not found', 404);
     assert(prior.state === 'scheduled' || prior.state === 'cancelled', 'already_dispatched', 'Dispatch has started; this run may already execute', 409);
-    if (args.dry_run) return meterQuote('one_shot', { units: prior.state === 'cancelled' ? 0 : 1 });
+    if (args.dry_run) return meterQuote('one_shot', { units: prior.state === 'cancelled' ? 0 : 1, dba: args.dba });
     if (prior.state === 'cancelled') return { once: publicRow(prior), cost_microdollars: 0 };
     const receipt = await doRpc(object.env, 'ACCOUNTS', settings.account, 'bill-change', { operation: 'one_shot', id: `once-cancel:${settings.name}:${args.id}`, request_hash: prior.request_hash, key_id: args.key_id, dba: args.dba });
     // JobDO's orchestration lock covers the charge and state change. A lost charge reply
@@ -68,7 +68,13 @@ export const ONE_SHOT_OPERATIONS = Object.freeze({
     assert(settings.job?.enabled, 'job_disabled', 'Job is disabled', 409);
     assert((await object.storage.list({ prefix: 'once:' })).size < ONE_SHOT_LIMITS.count, 'once_limit', 'At most 100 retained one-shots per job', 409);
     const quote = await doRpc(object.env, 'ACCOUNTS', settings.account, 'prepare-run', { id: 'preview', name: settings.name, input, key_id: args.key_id, trigger: 'once', dry_run: true, freeze_definition: true });
-    if (args.dry_run) return { ...meterQuote('one_shot'), execution_quote_microdollars: quote.quote_microdollars, definition_hash: quote.definition_hash };
+    if (args.dry_run) {
+      return {
+        ...meterQuote('one_shot', { dba: args.dba }),
+        execution_quote_microdollars: quote.quote_microdollars,
+        definition_hash: quote.definition_hash
+      };
+    }
     assert(args.approved_definition === quote.definition_hash && Number.isSafeInteger(args.execution_limit) && args.execution_limit >= quote.quote_microdollars, 'quote_changed', 'Review a dry-run quote and send its definition hash and execution price limit', 409);
     const requestHash = await digest(canonicalJson({ intent_hash: intentHash, definition_hash: args.approved_definition, execution_limit: args.execution_limit }));
     const receipt = await doRpc(object.env, 'ACCOUNTS', settings.account, 'bill-change', { operation: 'one_shot', id: `once-create:${settings.name}:${args.id}`, request_hash: requestHash, key_id: args.key_id, dba: args.dba });

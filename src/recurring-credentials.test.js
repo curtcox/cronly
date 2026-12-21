@@ -33,11 +33,11 @@ afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('recurring delegated work (B11 J5)', () => {
   it.each(['schedule', 'webhook'])('attributes %s costs across jobs to the same creator cap', async trigger => {
-    const device = await creator(0.000370);
+    const amount = price(trigger === 'webhook' ? 'hook' : 'run', {}, { dba: true, unattended: true });
+    const device = await creator((2 * price('change') + amount + 10) / 1e6);
     for (const name of ['one', 'two']) expect((await send('PUT', `/api/jobs/${name}`, job, device)).status).toBe(200);
     const config = await account('config'); expect(config.jobs.one.creator_key_id).toBe(device.payload.cid);
     const first = await launch('one', 'first', trigger);
-    const amount = price(trigger === 'webhook' ? 'hook' : 'run', {}, { dba: true, unattended: true });
     expect(first.reserved_microdollars).toBe(amount);
     await account('settle', { id: 'first', actual: amount });
     await expect(launch('two', 'second')).rejects.toMatchObject({ code: 'key_budget_month' });

@@ -4,6 +4,7 @@ import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { rpc } from '../rpc/rpc.js';
+import { PRICES } from '../utils/pricing.js';
 
 async function setup(enabled) {
   const env = { ENVIRONMENT: 'local' }; env.ACCOUNTS = namespace(AccountDO, env); env.JOBS = namespace(JobDO, env);
@@ -42,9 +43,9 @@ for (const operation of ['pause', 'resume']) {
 
 it('rejects opposite toggles sharing a key while allowing current-state dry-run quotes', async () => {
   const { api, account } = await setup(true);
-  expect((await api('pause')).cost_microdollars).toBe(100);
+  expect((await api('pause')).cost_microdollars).toBe(PRICES.change);
   expect(await api('resume')).toMatchObject({ status: 409, code: 'idempotency_conflict' });
-  expect(await api('resume', true)).toMatchObject({ status: 200, cost_microdollars: 0, quote_microdollars: 100 });
+  expect(await api('resume', true)).toMatchObject({ status: 200, cost_microdollars: 0, quote_microdollars: PRICES.change });
   expect((await account('config')).jobs.j.enabled).toBe(false);
 });
 
@@ -60,7 +61,7 @@ it('keeps a failed publication in the durable outbox and recovers once after res
   const { env, api, account, cold } = await setup(true);
   const job = env.JOBS.get('a:j');
   const fault = vi.spyOn(job, 'fetch').mockRejectedValue(new Error('job unavailable'));
-  const saved = await api('pause'); expect(saved).toMatchObject({ status: 200, cost_microdollars: 100 });
+  const saved = await api('pause'); expect(saved).toMatchObject({ status: 200, cost_microdollars: PRICES.change });
   expect(await env.ACCOUNTS.get('a').storage.get('sync:j')).toBeDefined();
   fault.mockRestore(); cold();
   await env.ACCOUNTS.get('a').alarm();
@@ -79,7 +80,7 @@ it('rolls back the toggle, charge and sync outbox when its receipt cannot persis
   });
   expect((await api('pause')).status).toBe(500); fault.mockRestore(); cold();
   expect((await account('config')).jobs.j.enabled).toBe(true);
-  expect((await account('account')).balance_microdollars).toBe(9800);
+  expect((await account('account')).balance_microdollars).toBe(10000 - 2 * PRICES.change);
   expect(await storage.get('sync:j')).toBeUndefined();
-  expect((await api('pause')).cost_microdollars).toBe(100);
+  expect((await api('pause')).cost_microdollars).toBe(PRICES.change);
 });

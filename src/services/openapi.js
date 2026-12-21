@@ -121,8 +121,8 @@ function describeOperation(route, path) {
       'Explicitly adopt this job to account authority. Clerk/account sessions only; API keys and DBA device sessions cannot adopt. Quoted and billed as one change.';
   if (route.handler === 'one-shots')
     operation.description =
-      'Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid changes (100 ' +
-      'microdollars each); execution is separately reserved at dispatch, capped at the creation quote. POST ' +
+      'Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid (58 microdollars each, plus ' +
+      'DBA verification when applicable); execution is separately reserved at dispatch, capped at the creation quote. POST ' +
       'requires Idempotency-Key; dry_run quotes without writing. At most 100 retained rows per job; 30-day horizon ' +
       'and 30-day terminal retention. Job/action edits refuse dispatch. Cancellation after its durable dispatch ' +
       'claim returns 409 because the run may execute. No inherited action retries. GET returns metadata only. A ' +

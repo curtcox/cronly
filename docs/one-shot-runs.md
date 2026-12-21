@@ -12,8 +12,8 @@ Do not put secrets in input. Use existing encrypted secret references in the sav
 
 Apply with `POST /api/jobs/NAME/once`, the same body plus `definition_hash` from the quote and
 `execution_limit_microdollars` set to its `execution_quote_microdollars`, and an `Idempotency-Key` header of at most
-128 visible ASCII characters. Creation is 100 µ$, the existing change price; cancellation is
-also 100 µ$. API metadata reads use normal read metering. Execution has its own prepaid hold
+128 visible ASCII characters. Creation is 58 µ$ (`PRICES.oneShot`, plus DBA verification when
+applicable); cancellation is also 58 µ$. API metadata reads use normal read metering. Execution has its own prepaid hold
 at dispatch, capped at the execution quote saved when scheduling. A price increase, changed
 job/action, expired/revoked credential, insufficient funds, limits, closed account or disabled
 job can refuse the run. Funds are not reserved for the whole waiting period.

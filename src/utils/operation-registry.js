@@ -31,7 +31,7 @@ function siteEventCost(c) {
     2 * c.storageKBMonth;
 }
 
-const changeRate = { cost: c => c.changeBase, price: p => p.change };
+const changeRate = { cost: c => c.changeBase, price: p => p.change, absorbsDbaVerifications: true };
 
 // Each operation declares its cost, charge, surcharges and public quote input together.
 // The two functions receive the published rates so the model can also evaluate candidate rates.
@@ -52,20 +52,20 @@ export const OPERATIONS = Object.freeze({
     dbaSurcharge: true, quote: 'read', publicCost: true, billing: 'charge'
   },
   // DBA bills cronly for the OIDC login or online decision, in addition to local bookkeeping.
-  dba_link: { cost: c => c.changeBase + c.dbaLogin, price: p => p.change, publicCost: true, billing: 'charge', ledgerKind: 'change' },
+  dba_link: { cost: c => c.changeBase + c.dbaLogin, price: p => p.dbaLink, publicCost: true, billing: 'charge', ledgerKind: 'change' },
   dba_decision: { cost: c => c.changeBase + c.dbaDecision, price: p => p.dbaDecision, publicCost: true, billing: 'hold' },
   prose: {
     // Hold and settlement, frozen config and proposal, three broker calls, and read-only tools.
     cost: c => 2 * c.workerRequest + 40 * c.workerCpuMs + (12 + c.maxJobs) * c.doRequest +
       12 * c.rowWritten + 100 * c.maxJobs * c.rowRead + 4 * c.storageKBMonth + 0.5 * c.doSecond,
-    price: p => p.proseBase, quote: 'flat', publicCost: true, billing: 'hold'
+    price: p => p.proseBase, absorbsDbaVerifications: true, quote: 'flat', publicCost: true, billing: 'hold'
   },
   one_shot: {
     // Up to 8 KiB for a 30-day horizon and 30-day retention, 100-row scans, five claim/recovery
     // turns, receipts, pruning and alarms. A separate prepaid hold covers execution.
     cost: c => 25 * c.rowWritten + 12 * c.doRequest + 2 * c.workerRequest + 1000 * c.rowRead +
       8 * 2 * c.storageKBMonth + c.doSecond + 30 * c.workerCpuMs,
-    price: p => p.change, billing: 'charge'
+    price: p => p.oneShot, dbaSurcharge: true, publicCost: true, billing: 'charge'
   },
   dba_job_proof: { cost: proofCost, price: p => p.dbaJobProof },
   dba_job: {

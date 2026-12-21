@@ -16,11 +16,12 @@ function setup() {
 it('dry runs validate references, charge nothing, and writes are idempotent', async () => {
   const { api } = setup();
   await api('/api/dev/deposit', 'POST', { amount_microdollars: 1000 });
-  expect(await api('/api/variables/base?dry_run=1', 'PUT', { value: 'https://example.com' })).toMatchObject({ quote_microdollars: 100, cost_microdollars: 0, balance_microdollars: 1000 });
+  expect(await api('/api/variables/base?dry_run=1', 'PUT', { value: 'https://example.com' }))
+    .toMatchObject({ quote_microdollars: PRICES.change, cost_microdollars: 0, balance_microdollars: 1000 });
   expect((await api('/api/variables/base')).status).toBe(404);
   const headers = { 'Idempotency-Key': 'put-base' };
   await api('/api/variables/base', 'PUT', { value: 'https://example.com' }, headers);
-  expect((await api('/api/variables/base', 'PUT', { value: 'https://example.com' }, headers)).balance_microdollars).toBe(900);
+  expect((await api('/api/variables/base', 'PUT', { value: 'https://example.com' }, headers)).balance_microdollars).toBe(1000 - PRICES.change);
   expect((await api('/api/variables/base', 'PUT', { value: 'different' }, headers)).status).toBe(409);
   expect((await api('/api/actions/ping', 'PUT', { url: '{{var.missing}}' })).status).toBe(400);
   expect((await api('/api/actions/ping', 'PUT', { url: '{{var.base}}/ping' })).status).toBe(200);
@@ -82,9 +83,10 @@ it('quotes current prices for persisted jobs while honoring an older queued hold
 it('quotes current definitions on dry-run replay without returning an earlier paid charge', async () => {
   const { api, env } = setup(); await api('/api/dev/deposit', 'POST', { amount_microdollars: 1000 });
   const headers = { 'Idempotency-Key': 'save' };
-  expect((await api('/api/variables/greeting', 'PUT', { value: 'hello' }, headers)).cost_microdollars).toBe(100);
+  expect((await api('/api/variables/greeting', 'PUT', { value: 'hello' }, headers)).cost_microdollars).toBe(PRICES.change);
   const balance = (await rpc(env.ACCOUNTS, 'alice', 'account')).balance_microdollars;
-  expect(await api('/api/variables/greeting?dry_run=1', 'PUT', { value: 'different' }, headers)).toMatchObject({ status: 200, cost_microdollars: 0, quote_microdollars: 100, balance_microdollars: balance });
+  expect(await api('/api/variables/greeting?dry_run=1', 'PUT', { value: 'different' }, headers))
+    .toMatchObject({ status: 200, cost_microdollars: 0, quote_microdollars: PRICES.change, balance_microdollars: balance });
   expect((await api('/api/variables/greeting')).value).toBe('hello');
   expect((await rpc(env.ACCOUNTS, 'alice', 'account')).balance_microdollars).toBe(balance);
 });

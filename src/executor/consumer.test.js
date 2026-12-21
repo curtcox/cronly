@@ -37,7 +37,7 @@ it('queues only after holding funds, redacts output, and deduplicates delivery',
   await api('/api/jobs/pinger/run', 'POST', {}, { 'Idempotency-Key': 'r1' }); expect(messages).toHaveLength(1);
 });
 it('pauses an unfunded schedule, looks again only hourly, and never sends it', async () => {
-  const { api, messages, env } = await setup(300);
+  const { api, messages, env } = await setup(3 * PRICES.change);
   expect((await api('/api/jobs/pinger/run', 'POST', {})).status).toBe(402);
   expect(messages).toHaveLength(0);
   const settings = await rpc(env.JOBS, 'a:pinger', 'status'); expect(settings.paused).toBe('insufficient_balance');

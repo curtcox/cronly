@@ -5,6 +5,7 @@ import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { rpc } from '../rpc/rpc.js';
 import { digest } from '../utils/crypto.js';
+import { PRICES } from '../utils/pricing.js';
 
 afterEach(() => vi.useRealTimers());
 
@@ -47,9 +48,9 @@ for (const empty of [false, true]) {
 
 it('quotes an applied proposal as a free no-op without dispatching synchronization', async () => {
   const { env, account, api } = await setup();
-  expect(await api(true)).toMatchObject({ status: 200, cost_microdollars: 0, quote_microdollars: 100 });
+  expect(await api(true)).toMatchObject({ status: 200, cost_microdollars: 0, quote_microdollars: PRICES.change });
   expect((await account('config')).variables).toEqual({});
-  expect((await api()).cost_microdollars).toBe(100);
+  expect((await api()).cost_microdollars).toBe(PRICES.change);
   const sync = vi.spyOn(env.ACCOUNTS.get('a'), 'syncJobs');
   const before = await account('account');
   expect(await api(true)).toMatchObject({ status: 200, changes: [], cost_microdollars: 0, quote_microdollars: 0, balance_microdollars: before.balance_microdollars });
@@ -77,7 +78,7 @@ it('rolls back changes and charges if the application receipt cannot persist', a
   expect((await account('config')).variables).toEqual({});
   expect((await account('account')).balance_microdollars).toBe(10000);
   const [first, replay] = await Promise.all([api(), api()]);
-  expect(first).toMatchObject({ status: 200, cost_microdollars: 100 }); expect(replay).toEqual(first);
+  expect(first).toMatchObject({ status: 200, cost_microdollars: PRICES.change }); expect(replay).toEqual(first);
 });
 
 it('still expires unapplied proposals without changing definitions or balance', async () => {

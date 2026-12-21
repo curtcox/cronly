@@ -1,6 +1,28 @@
 import { operationRule } from './operation-registry.js';
 import { worstCaseCost, dbaVerifications, ledgerTerm, COST_POLICY } from './cost-policy.js';
-export const PRICES = Object.freeze({ run: 84, hook: 5, change: 100, read: 23, readJob: 2, jsActivation: 3300, jsCpuMs: 0.05, jsSubrequest: 5, proseBase: 500, dbaRequest: 7, dbaJob: 102, dbaJobProof: 22, dbaDecision: 59, siteEvent: 53, accountEvent: 71, dbaUnattendedCheck: 11 });
+export const PRICES = Object.freeze({
+  run: 84,
+  hook: 5,
+  change: 71,
+  read: 23,
+  readJob: 2,
+  jsActivation: 3300,
+  jsCpuMs: 0.05,
+  jsSubrequest: 5,
+  proseBase: 500,
+  dbaRequest: 7,
+  dbaJob: 102,
+  dbaJobProof: 22,
+  dbaDecision: 59,
+  dbaLink: 59,
+  oneShot: 58,
+  siteEvent: 53,
+  accountEvent: 71,
+  dbaUnattendedCheck: 11
+});
+
+/** PRINCIPLES.md §4.2.2: no price should keep more than half of kept revenue as margin. */
+export const MARGIN_CEILING = 0.5;
 /** @typedef {import('./operation-registry.js').OperationName | keyof typeof PRICES} PriceKey */
 /**
  * Quote the maximum integer charge before any billable work starts. `dba` is a request
@@ -40,3 +62,32 @@ export function floorCost(op, action, options, p = price(op, action, options)) {
  * @param {{ dba?: boolean | number, unattended?: boolean }} [options]
  */
 export function passesFloor(op, action, options) { const p = price(op, action, options); return p * COST_POLICY.revenueKept >= floorCost(op, action, options, p); }
+/**
+ * Share of kept revenue remaining after worst-case marginal cost and tally settlement at price `p`.
+ * @param {import('./operation-registry.js').OperationName} op
+ * @param {number} p
+ * @param {Record<string, any>} [action]
+ * @param {{ dba?: boolean | number, unattended?: boolean }} [options]
+ */
+export function marginAt(op, p, action = {}, options = {}) {
+  const kept = p * COST_POLICY.revenueKept;
+  return (kept - Math.ceil(worstCaseCost(op, action, options)) - ledgerTerm(p)) / kept;
+}
+/**
+ * Current margin of `op` at its published price.
+ * @param {import('./operation-registry.js').OperationName} op
+ * @param {Record<string, any>} [action]
+ * @param {{ dba?: boolean | number, unattended?: boolean }} [options]
+ */
+export function margin(op, action = {}, options = {}) {
+  return marginAt(op, price(op, action, options), action, options);
+}
+/**
+ * True when `op` stays at or below the §4.2.2 50% margin ceiling.
+ * @param {import('./operation-registry.js').OperationName} op
+ * @param {Record<string, any>} [action]
+ * @param {{ dba?: boolean | number, unattended?: boolean }} [options]
+ */
+export function passesCeiling(op, action = {}, options = {}) {
+  return margin(op, action, options) <= MARGIN_CEILING;
+}

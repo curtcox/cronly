@@ -12,7 +12,7 @@ for (const hook of [false, true]) {
     const env = { ENVIRONMENT: 'local', TOKEN_SIGNING_KEY: 'test', RUN_QUEUE: { send: vi.fn() } };
     env.ACCOUNTS = namespace(AccountDO, env); env.JOBS = namespace(JobDO, env);
     const account = (op, args) => rpc(env.ACCOUNTS, 'a', op, args);
-    await account('init', { account: 'a' }); await account('deposit', { id: 'fund', amount: 270 });
+    await account('init', { account: 'a' }); await account('deposit', { id: 'fund', amount: 2 * price('change') + 70 });
     await account('mutate', { account: 'a', id: 'defs', operations: [
       { kind: 'actions', name: 'ping', value: { url: 'https://example.com' } },
       { kind: 'jobs', name: 'j', value: { action: 'ping', cron: null } }

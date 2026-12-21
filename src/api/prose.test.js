@@ -50,7 +50,7 @@ it('proposes without mutating and requires a separate application against an unc
   const proposal = await api('/api/prose/change', 'POST', { text: 'Set greeting to hello' });
   expect(proposal.status).toBe(200); expect((await api('/api/variables/greeting')).status).toBe(404);
   const applied = await api(`/api/changes/${encodeURIComponent(proposal.id)}/apply`, 'POST', {});
-  expect(applied.cost_microdollars).toBe(100); expect((await api('/api/variables/greeting')).value).toBe('hello');
+  expect(applied.cost_microdollars).toBe(PRICES.change); expect((await api('/api/variables/greeting')).value).toBe('hello');
   const stale = await api('/api/prose/change', 'POST', { text: 'Set greeting again' });
   await api('/api/variables/other', 'PUT', { value: 'changed' });
   expect((await api(`/api/changes/${encodeURIComponent(stale.id)}/apply`, 'POST', {})).status).toBe(409);
@@ -70,7 +70,7 @@ it('returns normalized before/after changes from the reserved snapshot and repla
   ] });
   const headers = { 'Idempotency-Key': 'diff' };
   const proposal = await api('/api/prose/change', 'POST', { text: 'Update my definitions' }, headers);
-  expect(proposal).toMatchObject({ status: 200, quote_microdollars: 500, diff: [
+  expect(proposal).toMatchObject({ status: 200, quote_microdollars: 5 * PRICES.change, diff: [
     { kind: 'variables', name: 'constructor', operation: 'update', before: 'original', after: 'updated' },
     { kind: 'variables', name: 'remove', operation: 'delete', before: 'obsolete', after: null },
     { kind: 'actions', name: 'ping', operation: 'create', before: null, after: { type: 'http', method: 'GET', timeout_seconds: 10, body: '', url: 'https://example.com' } },
@@ -84,7 +84,7 @@ it('returns normalized before/after changes from the reserved snapshot and repla
   const replay = await api('/api/prose/change', 'POST', { text: 'Update my definitions' }, headers);
   expect(replay).toMatchObject({ id: proposal.id, diff: proposal.diff, quote_microdollars: proposal.quote_microdollars, cost_microdollars: proposal.cost_microdollars });
   expect(env.LLM_FETCH).toHaveBeenCalledTimes(1);
-  expect((await api(`/api/changes/${encodeURIComponent(proposal.id)}/apply`, 'POST', { quote_microdollars: 500 })).code).toBe('stale_proposal');
+  expect((await api(`/api/changes/${encodeURIComponent(proposal.id)}/apply`, 'POST', { quote_microdollars: 5 * PRICES.change })).code).toBe('stale_proposal');
 });
 
 it('keeps proposal review values tied to the snapshot when definitions change during generation', async () => {

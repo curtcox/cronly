@@ -314,12 +314,14 @@
 - cronly:price/dbaDecision: Online decision https://cronly.org/docs/api/prices.html#dbaDecision
 - cronly:price/dbaJob: Job access step https://cronly.org/docs/api/prices.html#dbaJob
 - cronly:price/dbaJobProof: Job proof https://cronly.org/docs/api/prices.html#dbaJobProof
+- cronly:price/dbaLink: devicebasedauth.org link https://cronly.org/docs/api/prices.html#dbaLink
 - cronly:price/dbaRequest: devicebasedauth.org verification https://cronly.org/docs/api/prices.html#dbaRequest
 - cronly:price/dbaUnattendedCheck: Unattended creator check https://cronly.org/docs/api/prices.html#dbaUnattendedCheck
 - cronly:price/hook: Webhook surcharge https://cronly.org/docs/api/prices.html#hook
 - cronly:price/jsActivation: JavaScript daily activation https://cronly.org/docs/api/prices.html#jsActivation
 - cronly:price/jsCpuMs: JavaScript CPU https://cronly.org/docs/api/prices.html#jsCpuMs
 - cronly:price/jsSubrequest: JavaScript subrequest https://cronly.org/docs/api/prices.html#jsSubrequest
+- cronly:price/oneShot: One-shot schedule or cancellation https://cronly.org/docs/api/prices.html#oneShot
 - cronly:price/proseBase: Prose request https://cronly.org/docs/api/prices.html#proseBase
 - cronly:price/read: API-key read https://cronly.org/docs/api/prices.html#read
 - cronly:price/readJob: Job scanned https://cronly.org/docs/api/prices.html#readJob

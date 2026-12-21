@@ -422,7 +422,7 @@
       "max-statements-per-line": 1
     },
     "src/utils/pricing.js": {
-      "max-len": 3,
+      "max-len": 2,
       "max-statements-per-line": 2
     },
     "test-utils/dba-issuer.js": {

@@ -87,7 +87,7 @@ for (const failure of ['enqueue', 'advancement', 'rearm']) {
     expect(await cold.storage.getAlarm()).toBe(due + 60000);
     expect((await account('account')).held_microdollars).toBe(PRICES.run);
     await cold.result({ id: messages[0].id, result: { status: 'success' } });
-    expect(await account('account')).toMatchObject({ held_microdollars: 0, spent_today_microdollars: 200 + PRICES.run });
+    expect(await account('account')).toMatchObject({ held_microdollars: 0, spent_today_microdollars: 2 * PRICES.change + PRICES.run });
     expect((await account('account')).job_runtime.j.next_fire).toBe(due + 60000);
   });
 }

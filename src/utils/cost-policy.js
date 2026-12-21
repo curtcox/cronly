@@ -59,7 +59,9 @@ export function ledgerTerm(price) { return Math.ceil(price * COST_POLICY.tallySe
  */
 export function worstCaseCost(op, action = {}, { dba = false, unattended = false } = {}) {
   const rule = operationRule(op);
-  const verifications = dbaVerifications(dba);
+  // Operations that absorb DBA verifications (change, secret_rotation, prose) include up to
+  // DBA_MAX_VERIFICATIONS (5 failed latency challenges + 1 passing verification) in their own worst case.
+  const verifications = rule?.absorbsDbaVerifications ? DBA_MAX_VERIFICATIONS : dbaVerifications(dba);
   const check = unattended && verifications && rule?.unattendedCheck ? dbaUnattendedCheckCost(COST_POLICY) : 0;
   return (rule?.cost(COST_POLICY, action) ?? 0) + verifications * COST_POLICY.dbaVerification + check;
 }

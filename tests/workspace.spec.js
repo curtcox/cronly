@@ -11,7 +11,7 @@ test('quotes before depositing or saving, escapes definitions and previews cron'
   await page.getByLabel('Value', { exact: true }).fill('<img src=x onerror="window.pwned=true">');
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('greeting');
   expect(await page.locator('#definition-form').evaluate(form => ({ valid: form.checkValidity(), fields: [...form.elements].filter(el => !el.validity.valid).map(el => ({name:el.name, message:el.validationMessage, value:el.value})) }))).toEqual({valid:true, fields:[]});
-  await page.getByRole('button', { name: /Review save/ }).click(); await expect(page.locator('#review-price')).toContainText('100 µ$');
+  await page.getByRole('button', { name: /Review save/ }).click(); await expect(page.locator('#review-price')).toContainText(`${PRICES.change} µ$`);
   await apply(page); await expect(page.locator('.list')).toContainText('<img src=x');
   expect(await page.evaluate(() => window.pwned)).toBeUndefined();
   await page.getByRole('link', { name: 'Actions', exact: true }).click();
@@ -140,7 +140,7 @@ test('shows zero spend and reviews changes for a constructor-named job', async (
   await expect(page.locator('.list')).toContainText('Today: $0.00 / $0.0001');
   await expect(page.locator('.list')).not.toContainText('NaN');
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
-  await expect(page.locator('#review-price')).toContainText('100 µ$'); await apply(page);
+  await expect(page.locator('#review-price')).toContainText(`${PRICES.change} µ$`); await apply(page);
   await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Resume', exact: true }).click(); await apply(page);
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
@@ -160,11 +160,11 @@ test('links devicebasedauth.org from the account page and escapes credential det
   await page.route('**/api/dba/link/start', async route => {
     if (new URL(route.request().url()).searchParams.get('dry_run') === '1') return route.continue();
     started.push(route.request().headers()['idempotency-key']);
-    await route.fulfill({ json: { url: 'https://devicebasedauth.org/oauth/authorize?client_id=cronly.org', cost_microdollars: PRICES.change } });
+    await route.fulfill({ json: { url: 'https://devicebasedauth.org/oauth/authorize?client_id=cronly.org', cost_microdollars: PRICES.dbaLink } });
   });
   await page.route('https://devicebasedauth.org/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>devicebasedauth.org sign-in</h1>' }));
   await section.getByRole('button', { name: 'Link devicebasedauth.org' }).click();
-  await expect(page.locator('#review-price')).toContainText(`${PRICES.change} µ$`);
+  await expect(page.locator('#review-price')).toContainText(`${PRICES.dbaLink} µ$`);
   expect(started).toEqual([]);
   await page.locator('#review-apply').click();
   await expect(page.getByRole('heading', { name: 'devicebasedauth.org sign-in' })).toBeVisible();

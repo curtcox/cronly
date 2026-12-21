@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { price, passesFloor, PRICES } from './pricing.js';
+import { price, passesFloor, passesCeiling, margin, MARGIN_CEILING, PRICES } from './pricing.js';
 import { COST_POLICY, worstCaseCost, DBA_MAX_VERIFICATIONS, dbaVerifications } from './cost-policy.js';
 import { OPERATIONS } from './operation-registry.js';
 it('keeps every price above the cost floor, including JS extremes', () => {
@@ -33,11 +33,40 @@ it('keeps prices above the floor for work started by a devicebasedauth.org crede
   expect(price('read', {}, { dba: true })).toBe(PRICES.read + PRICES.dbaRequest);
   expect(price('run', { type: 'http' }, { dba: true })).toBe(PRICES.run + PRICES.dbaRequest);
   expect(price('change', {}, { dba: true })).toBe(PRICES.change);
-  // Linking pays DBA's sign-in; online decisions pay DBA's decision. Both are held first.
-  expect(price('dba_link')).toBe(PRICES.change);
+  // Linking pays DBA's sign-in; online decisions pay DBA's decision. Both are priced on their own worst case.
+  expect(price('dba_link')).toBe(PRICES.dbaLink);
   expect(passesFloor('dba_link')).toBe(true);
+  expect(passesCeiling('dba_link')).toBe(true);
+  expect(price('one_shot')).toBe(PRICES.oneShot);
+  expect(passesFloor('one_shot')).toBe(true);
+  expect(passesCeiling('one_shot')).toBe(true);
   // The decision's request is verified once, and its route's own charge pays for that.
   expect(passesFloor('dba_decision')).toBe(true);
+});
+it('keeps every SKU under the 50% §4.2.2 margin ceiling except the owner-approved prose flat fee', () => {
+  for (const [op, rule] of Object.entries(OPERATIONS)) {
+    if (op === 'prose') {
+      expect(margin('prose')).toBeGreaterThan(MARGIN_CEILING);
+      continue;
+    }
+    for (const action of [
+      { type: 'http' },
+      { type: 'ai', provider: 'anthropic' },
+      { type: 'javascript', cpu_ms: 10, subrequests: 0 },
+      { type: 'javascript', cpu_ms: 30000, subrequests: 50 }
+    ]) {
+      expect(passesCeiling(op, action), `${op}: ${JSON.stringify(action)}`).toBe(true);
+      if (rule.dbaSurcharge) {
+        for (let dba = 1; dba <= DBA_MAX_VERIFICATIONS; dba++) {
+          expect(passesFloor(op, action, { dba }), `${op} dba=${dba}`).toBe(true);
+          expect(passesCeiling(op, action, { dba }), `${op} dba=${dba}`).toBe(true);
+        }
+      }
+    }
+  }
+  for (let job_count = 0; job_count <= COST_POLICY.maxJobs; job_count++) {
+    expect(passesCeiling('read', { job_count }), `read: ${job_count} jobs`).toBe(true);
+  }
 });
 it('charges one dbaRequest per verification after timed challenges, within the floor (S5)', () => {
   expect([true, 1, 2, DBA_MAX_VERIFICATIONS, DBA_MAX_VERIFICATIONS + 3, false, 0, -1, 1.5, '2', undefined].map(dbaVerifications)).toEqual([1, 1, 2, 6, 6, 0, 0, 0, 0, 0, 0]);
