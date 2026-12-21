@@ -99,6 +99,56 @@ export async function oneShotTimers(object) {
     ? row.next_attempt_at || row.at : row.finished_at + ONE_SHOT_LIMITS.retention);
 }
 
+async function dispatchOneShotRow(object, row, now) {
+  const settings = await object.storage.get('settings');
+  const runId = `${settings.account}:${settings.name}:once:${row.id}`;
+  // Commit this with a watchdog: a crash before reservation must not strand the claim.
+  const claimed = {
+    ...row,
+    state: 'dispatching',
+    run_id: runId,
+    attempts: (row.attempts || 0) + 1,
+    next_attempt_at: now + 60000
+  };
+  await storeAndArm(object, claimed);
+  try {
+    await object.start(
+      {
+        id: runId,
+        trigger: 'once',
+        input: row.input,
+        key_id: row.key_id || undefined,
+        expected_definition: row.definition_hash,
+        max_price: row.execution_limit_microdollars,
+        scheduled_at: new Date(row.at).toISOString()
+      },
+      false
+    );
+    await storeAndArm(object, {
+      ...publicRow(claimed),
+      state: 'dispatched',
+      finished_at: now,
+      request_hash: row.request_hash,
+      intent_hash: row.intent_hash
+    });
+  } catch (error) {
+    // User/policy refusals are terminal. Uncertain infrastructure failures may already
+    // have reserved a run; the deterministic run id recovers its prepaid outbox.
+    const refused = (error.status && error.status < 500) || error.code === 'cost_brake';
+    if (refused || claimed.attempts >= ONE_SHOT_LIMITS.attempts) {
+      await storeAndArm(object, {
+        ...publicRow(claimed),
+        state: refused ? 'refused' : 'needs_attention',
+        reason: typeof error.code === 'string' ? error.code.slice(0, 80) : 'dispatch_unknown',
+        finished_at: now,
+        request_hash: row.request_hash,
+        intent_hash: row.intent_hash
+      });
+    }
+    // Otherwise the claim and one-minute watchdog remain for the next bounded attempt.
+  }
+}
+
 /** A durable dispatch claim wins against cancellation. Infrastructure recovery is bounded. */
 export async function dispatchOneShots(object) {
   const now = Date.now();
@@ -108,29 +158,6 @@ export async function dispatchOneShots(object) {
       continue;
     }
     if (row.at > now || (row.next_attempt_at || 0) > now) continue;
-    const settings = await object.storage.get('settings');
-    const runId = `${settings.account}:${settings.name}:once:${row.id}`;
-    // Commit this with a watchdog: a crash before reservation must not strand the claim.
-    const claimed = { ...row, state: 'dispatching', run_id: runId, attempts: (row.attempts || 0) + 1, next_attempt_at: now + 60000 };
-    await storeAndArm(object, claimed);
-    try {
-      await object.start({ id: runId, trigger: 'once', input: row.input, key_id: row.key_id || undefined, expected_definition: row.definition_hash, max_price: row.execution_limit_microdollars, scheduled_at: new Date(row.at).toISOString() }, false);
-      await storeAndArm(object, { ...publicRow(claimed), state: 'dispatched', finished_at: now, request_hash: row.request_hash, intent_hash: row.intent_hash });
-    } catch (error) {
-      // User/policy refusals are terminal. Uncertain infrastructure failures may already
-      // have reserved a run; the deterministic run id recovers its prepaid outbox.
-      const terminal = error.status && error.status < 500 || error.code === 'cost_brake' || claimed.attempts >= ONE_SHOT_LIMITS.attempts;
-      if (terminal)
-        await storeAndArm(object, {
-          ...publicRow(claimed),
-          state:
-            (error.status && error.status < 500) || error.code === 'cost_brake' ? 'refused' : 'needs_attention',
-          reason: typeof error.code === 'string' ? error.code.slice(0, 80) : 'dispatch_unknown',
-          finished_at: now,
-          request_hash: row.request_hash,
-          intent_hash: row.intent_hash
-        });
-      // Otherwise the claim and one-minute watchdog remain for the next bounded attempt.
-    }
+    await dispatchOneShotRow(object, row, now);
   }
 }

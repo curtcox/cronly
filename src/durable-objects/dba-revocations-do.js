@@ -48,6 +48,30 @@ export class DbaRevocationsDO {
   }
 }
 
+async function recordCredentialRevocation(tx, credential, now, callbacks) {
+  assert(
+    validStatus(credential?.status) && Number.isSafeInteger(credential.exp),
+    'invalid_request',
+    'Each credential needs status { uri, idx } and exp'
+  );
+  if (credential.exp < now) return false;
+  const key = statusKey(credential.status);
+  const prior = await tx.get(key);
+  const cid = typeof credential.cid === 'string' ? credential.cid : null;
+  if (!prior || prior.exp < credential.exp || prior.cid !== cid) {
+    await tx.put(key, { exp: Math.max(prior?.exp || 0, credential.exp), cid, recorded_at: prior?.recorded_at || now });
+  }
+  const watch = cid ? await tx.get(watchKey(cid)) : null;
+  if (watch) {
+    if (!watch.revoked) {
+      watch.revoked = true;
+      await tx.put(watchKey(cid), watch);
+    }
+    callbacks.set(cid, watch); // repeats recover a previously failed cross-object callback
+  }
+  return true;
+}
+
 /** Operations for the private revocation namespace. */
 export const DBA_REVOCATION_OPERATIONS = Object.freeze({
   async 'revoked'(tx, _args) {
@@ -65,7 +89,10 @@ export const DBA_REVOCATION_OPERATIONS = Object.freeze({
   async 'watch-status'(tx, args) {
     const now = Math.floor(Date.now() / 1000);
     const watch = await tx.get(watchKey(args.cid));
-    return { active: !!watch && watch.exp > now && watch.account === args.account && watch.name === args.name, revoked: watch?.revoked === true };
+    return {
+      active: !!watch && watch.exp > now && watch.account === args.account && watch.name === args.name,
+      revoked: watch?.revoked === true
+    };
   },
   async 'watch'(tx, args) {
     const now = Math.floor(Date.now() / 1000);
@@ -82,12 +109,28 @@ export const DBA_REVOCATION_OPERATIONS = Object.freeze({
     );
     validateName(args.name);
     const prior = await tx.get(watchKey(args.cid));
-    assert(!prior || (prior.account === args.account && prior.name === args.name), 'watch_conflict', 'This credential belongs to another job', 409);
+    assert(
+      !prior || (prior.account === args.account && prior.name === args.name),
+      'watch_conflict',
+      'This credential belongs to another job',
+      409
+    );
     const revoked = prior?.revoked === true || (await tx.get(statusKey(args.status)))?.exp >= now;
-    const watch = { cid: args.cid, account: args.account, name: args.name, status: args.status, exp: Math.max(prior?.exp || 0, args.exp), revoked: !!revoked };
+    const watch = {
+      cid: args.cid,
+      account: args.account,
+      name: args.name,
+      status: args.status,
+      exp: Math.max(prior?.exp || 0, args.exp),
+      revoked: !!revoked
+    };
     // First registration is before activation. Renewals retain this CID watch and its
     // sticky revocation bit, even if the issuer moves the status entry on renewal.
-    assert(new TextEncoder().encode(watchKey(args.cid) + JSON.stringify(watch)).length <= 1024, 'invalid_watch', 'Revocation watch is too large');
+    assert(
+      new TextEncoder().encode(watchKey(args.cid) + JSON.stringify(watch)).length <= 1024,
+      'invalid_watch',
+      'Revocation watch is too large'
+    );
     if (JSON.stringify(prior) !== JSON.stringify(watch)) await tx.put(watchKey(args.cid), watch);
     if (!(await tx.getAlarm())) await tx.setAlarm(Date.now() + PRUNE_EVERY_MS);
     return { revoked: watch.revoked };
@@ -96,19 +139,10 @@ export const DBA_REVOCATION_OPERATIONS = Object.freeze({
     const now = Math.floor(Date.now() / 1000);
     const credentials = Array.isArray(args.credentials) ? args.credentials : [];
     assert(credentials.length > 0 && credentials.length <= 100, 'invalid_request', 'Expected 1–100 revoked credentials');
-    let recorded = 0; const callbacks = new Map();
+    let recorded = 0;
+    const callbacks = new Map();
     for (const credential of credentials) {
-      assert(validStatus(credential?.status) && Number.isSafeInteger(credential.exp), 'invalid_request', 'Each credential needs status { uri, idx } and exp');
-      if (credential.exp < now) continue;
-      const key = statusKey(credential.status); const prior = await tx.get(key);
-      const cid = typeof credential.cid === 'string' ? credential.cid : null;
-      if (!prior || prior.exp < credential.exp || prior.cid !== cid) await tx.put(key, { exp: Math.max(prior?.exp || 0, credential.exp), cid, recorded_at: prior?.recorded_at || now });
-      const watch = cid ? await tx.get(watchKey(cid)) : null;
-      if (watch) {
-        if (!watch.revoked) { watch.revoked = true; await tx.put(watchKey(cid), watch); }
-        callbacks.set(cid, watch); // repeats recover a previously failed cross-object callback
-      }
-      recorded++;
+      if (await recordCredentialRevocation(tx, credential, now, callbacks)) recorded++;
     }
     if (!(await tx.getAlarm())) await tx.setAlarm(Date.now() + PRUNE_EVERY_MS);
     return { recorded, callbacks: [...callbacks.values()] };

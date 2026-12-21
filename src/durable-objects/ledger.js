@@ -74,61 +74,107 @@ export async function charge(tx, args, now = Date.now()) {
   const hold = await reservation(tx, args, now, true);
   return settleReservation(tx, hold, hold.amount, now, !hold.duplicate);
 }
+async function settleActivationMaximum(tx, hold, actual, now) {
+  let maximum = hold.actual_price ?? hold.amount;
+  if (!hold.activation_day) return maximum;
+  const activationKey = `activation:${hold.execution.version}:${hold.activation_day}`;
+  // Concurrent claims each retain the full hold until one activation is paid.
+  // A refunded/braked claim must not give later executions a free activation.
+  if (await tx.get(activationKey)) {
+    maximum = Math.min(maximum, hold.amount - PRICES.jsActivation);
+  } else if (Math.min(hold.amount, actual, maximum) >= PRICES.jsActivation) {
+    await tx.put(activationKey, { created_at: now });
+  }
+  return maximum;
+}
+
+async function commitTallySettlement(tx, hold, amount, now, immediate) {
+  if (!hold.tally_account) return;
+  const local = localFunds(tx, now);
+  const opening = (await local.state(hold.tally_account)).flush_at === null;
+  const committed = /** @type {any} */ (
+    immediate
+      ? await local.authorize(hold.tally_account, amount)
+      : await local.commit({ id: hold.id, account: hold.tally_account }, amount)
+  );
+  assert(committed.ok, 'ledger_invariant', 'Invalid ledger state', 500);
+  // Settlement runs from the alarm: arm it when this charge opens a settlement window or makes
+  // one due. Later charges in an open window keep the alarm already set.
+  if (committed.flush_at !== null && (opening || committed.settle_due)) {
+    const alarm = await tx.getAlarm();
+    if (alarm === null || alarm > committed.flush_at) await tx.setAlarm(committed.flush_at);
+  }
+}
+
+function estimateSettlementCost(hold, amount, maximum) {
+  if (hold.kind === 'prose') return amount > 0 ? worstCaseCost('prose') : 0;
+  const operation = hold.kind === 'run' && hold.execution?.trigger === 'webhook' ? 'hook' : hold.kind;
+  const base = worstCaseCost(operation, hold.execution?.action || { job_count: hold.read_job_count || 0 }, {
+    dba: hold.dba
+  });
+  const discountedActivation =
+    hold.execution?.action?.type === 'javascript' && maximum < hold.amount ? COST_POLICY.dynamicWorkerDay : 0;
+  return base - discountedActivation;
+}
+
+async function updatedBudgetSpent(tx, metric, hold, period, amount) {
+  const budget_spent = { ...metric.budget_spent };
+  for (const [kind, value] of [
+    ['job', hold.job],
+    ['key', hold.key_id]
+  ]) {
+    if (!value) continue;
+    const total = (await budgetSpent(tx, metric, kind, value, period)) + amount;
+    budget_spent[kind] = { ...budget_spent[kind], [value]: total };
+  }
+  return budget_spent;
+}
+
+async function recordSettlementMetrics(tx, state, hold, amount, maximum) {
+  const estimate = Math.ceil(estimateSettlementCost(hold, amount, maximum));
+  const jobGroup = hold.job || hold.kind || 'other';
+  const actionGroup = hold.action || hold.kind || 'other';
+  const runIncrement = hold.kind === 'run' ? 1 : 0;
+  for (const period of [hold.day, hold.month]) {
+    const existing = await accountMetric(tx, period, state);
+    const metric = typeof existing === 'number' ? { spent_microdollars: existing } : existing || {};
+    const budget_spent = await updatedBudgetSpent(tx, metric, hold, period, amount);
+    await updateAccountMetric(tx, state, {
+      period,
+      budget_spent,
+      run_count_by_job: {
+        ...metric.run_count_by_job,
+        [jobGroup]: (ownValue(metric.run_count_by_job, jobGroup) ?? 0) + runIncrement
+      },
+      by_job: { ...metric.by_job, [jobGroup]: (ownValue(metric.by_job, jobGroup) ?? 0) + amount },
+      by_action: { ...metric.by_action, [actionGroup]: (ownValue(metric.by_action, actionGroup) ?? 0) + amount },
+      spent_microdollars: (metric.spent_microdollars || 0) + amount,
+      estimated_cost_microdollars: (metric.estimated_cost_microdollars || 0) + estimate
+    });
+  }
+}
+
 async function settleReservation(tx, hold, actual, now, immediate = false) {
   if (hold.settled) return hold;
   const id = hold.id;
-  let maximum = hold.actual_price ?? hold.amount;
-  if (hold.activation_day) {
-    const activationKey = `activation:${hold.execution.version}:${hold.activation_day}`;
-    // Concurrent claims each retain the full hold until one activation is paid.
-    // A refunded/braked claim must not give later executions a free activation.
-    if (await tx.get(activationKey)) maximum = Math.min(maximum, hold.amount - PRICES.jsActivation);
-    else if (Math.min(hold.amount, actual, maximum) >= PRICES.jsActivation) await tx.put(activationKey, { created_at: now });
-  }
+  const maximum = await settleActivationMaximum(tx, hold, actual, now);
   const amount = Math.min(hold.amount, actual, maximum);
   const state = await accountMoney(tx);
   // The charge lands in this same commit. Holds from before tally have no lease to commit to.
-  if (hold.tally_account) {
-    const local = localFunds(tx, now);
-    const opening = (await local.state(hold.tally_account)).flush_at === null;
-    const committed = /** @type {any} */ (
-      immediate ? await local.authorize(hold.tally_account, amount) : await local.commit({ id, account: hold.tally_account }, amount)
-    );
-    assert(committed.ok, 'ledger_invariant', 'Invalid ledger state', 500);
-    // Settlement runs from the alarm: arm it when this charge opens a settlement window or makes
-    // one due. Later charges in an open window keep the alarm already set.
-    if (committed.flush_at !== null && (opening || committed.settle_due)) { const alarm = await tx.getAlarm(); if (alarm === null || alarm > committed.flush_at) await tx.setAlarm(committed.flush_at); }
-  }
+  await commitTallySettlement(tx, hold, amount, now, immediate);
   const compact = state.holds?.some(item => item.id === id);
   if (compact) state.holds = state.holds.filter(item => item.id !== id);
-  for (const period of [hold.day, hold.month]) {
-    const existing = await accountMetric(tx, period, state); const metric = typeof existing === 'number' ? { spent_microdollars: existing } : existing || {};
-    const budget_spent = { ...metric.budget_spent };
-    for (const [kind, value] of [['job', hold.job], ['key', hold.key_id]]) {
-      if (value) budget_spent[kind] = { ...budget_spent[kind], [value]: await budgetSpent(tx, metric, kind, value, period) + amount };
-    }
-    const operation = hold.kind === 'run' && hold.execution?.trigger === 'webhook' ? 'hook' : hold.kind;
-    const estimate =
-      hold.kind === 'prose'
-        ? amount > 0
-          ? worstCaseCost('prose')
-          : 0
-        : worstCaseCost(operation, hold.execution?.action || { job_count: hold.read_job_count || 0 }, {
-            dba: hold.dba
-          }) -
-          (hold.execution?.action?.type === 'javascript' && maximum < hold.amount
-            ? COST_POLICY.dynamicWorkerDay
-            : 0);
-    const jobGroup = hold.job || hold.kind || 'other'; const actionGroup = hold.action || hold.kind || 'other';
-    const by_job = { ...metric.by_job, [jobGroup]: (ownValue(metric.by_job, jobGroup) ?? 0) + amount };
-    const by_action = { ...metric.by_action, [actionGroup]: (ownValue(metric.by_action, actionGroup) ?? 0) + amount };
-    const run_count_by_job = { ...metric.run_count_by_job, [jobGroup]: (ownValue(metric.run_count_by_job, jobGroup) ?? 0) + (hold.kind === 'run' ? 1 : 0) };
-    await updateAccountMetric(tx, state, { period, budget_spent, run_count_by_job, by_job, by_action, spent_microdollars: (metric.spent_microdollars || 0) + amount, estimated_cost_microdollars: (metric.estimated_cost_microdollars || 0) + Math.ceil(estimate) });
-  }
+  await recordSettlementMetrics(tx, state, hold, amount, maximum);
   // The compact holds and the active summaries commit together with the charge.
   await tx.put('balance', state);
   const { execution: _execution, ...receipt } = hold;
-  const result = { ...receipt, ...(hold.activation_day ? { actual_price: maximum } : {}), settled: true, charged: amount, settled_at: now };
+  const result = {
+    ...receipt,
+    ...(hold.activation_day ? { actual_price: maximum } : {}),
+    settled: true,
+    charged: amount,
+    settled_at: now
+  };
   // The permanent receipt is also the reservation tombstone; duplicates cannot spend twice.
   if (!immediate && !compact) await tx.delete(`hold:${id}`);
   await tx.put(`receipt:${id}`, result);

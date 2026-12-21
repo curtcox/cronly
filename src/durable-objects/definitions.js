@@ -65,47 +65,39 @@ export async function toggleJob(tx, args, env) {
   assert(job, 'not_found', 'Job not found', 404);
   return mutate(tx, { ...args, operations: [{ kind: 'jobs', name: args.name, value: { ...job, enabled: args.enabled } }] }, env, { requestHash, receiptKey, chargeId: receiptKey });
 }
-/** Validate, quote and atomically bill a definition batch; dry runs write nothing. */
-export async function mutate(tx, args, env, receipt = {}) {
-  assert(Array.isArray(args.operations) && args.operations.length > 0 && args.operations.length <= 400, 'invalid_changes', 'Expected 1–400 changes');
-  const requestHash = receipt.requestHash || await digest(JSON.stringify(args.operations));
-  const receiptKey = receipt.receiptKey || `idempotency:${args.key_id || 'session'}:${args.id}`;
-  const prior = !args.dry_run && await tx.get(receiptKey);
-  if (prior) { assert(prior.request_hash === requestHash, 'idempotency_conflict', 'Idempotency key used for a different request', 409); return prior.response; }
-  const config = await loadConfig(tx);
-  if (args.expected_config_hash) assert(await digest(JSON.stringify(await loadConfig(tx, { publicView: true, includeRunPrices: true }))) === args.expected_config_hash, 'config_conflict', 'Configuration changed while preparing the import; retry its quote', 409);
+function assignJobCreator(normalized, previous, name, keyId, adoptJob) {
+  // The creator of this saved definition authorizes its unattended work. A caller
+  // cannot forge/clear this readonly field; only an account-session adoption can.
+  if (adoptJob === name) normalized.creator_key_id = null;
+  else if (keyId) normalized.creator_key_id = keyId;
+  else if (!previous) normalized.creator_key_id = null;
+  else if (hasJobAuthority(previous)) normalized.creator_key_id = previous.creator_key_id;
+  // An ordinary owner edit cannot silently adopt an unclassified legacy job.
+}
+
+async function stageDefinitionBatch(config, args, env, receipt) {
   const changes = [];
   for (const operation of args.operations) {
     const { kind, name, delete: deleting, value } = operation;
-    assert(COLLECTIONS.includes(kind), 'invalid_kind', 'Unknown definition kind'); validateName(name);
+    assert(COLLECTIONS.includes(kind), 'invalid_kind', 'Unknown definition kind');
+    validateName(name);
     if (deleting) {
       assert(Object.hasOwn(config[kind], name), 'not_found', `${kind}/${name} not found`, 404);
       delete config[kind][name];
     } else {
       const normalized = normalize(kind, value);
-      if (kind === 'jobs') {
-        // The creator of this saved definition authorizes its unattended work. A caller
-        // cannot forge/clear this readonly field; only an account-session adoption can.
-        const previous = config.jobs[name];
-        if (receipt.adoptJob === name) normalized.creator_key_id = null;
-        else if (args.key_id) normalized.creator_key_id = args.key_id;
-        else if (!previous) normalized.creator_key_id = null;
-        else if (hasJobAuthority(previous)) normalized.creator_key_id = previous.creator_key_id;
-        // An ordinary owner edit cannot silently adopt an unclassified legacy job.
-      }
+      if (kind === 'jobs') assignJobCreator(normalized, config.jobs[name], name, args.key_id, receipt.adoptJob);
       config[kind][name] = kind === 'secrets' ? await encryptSecret(env, args.account, name, normalized) : normalized;
     }
     changes.push({ kind, name, operation: deleting ? 'delete' : 'put' });
   }
-  for (const kind of COLLECTIONS) assert(Object.keys(config[kind]).length <= 100, 'definition_limit', `Maximum 100 ${kind}`);
-  validateConfig(config, await tx.get('profile'));
-  const { balance_microdollars } = await funds(tx);
-  const billing = await metered(tx, 'change', {
-    id: receipt.chargeId || `change:${args.id}:${args.key_id || 'session'}`,
-    dry_run: args.dry_run, units: changes.length, prepare: () => keyBudget(tx, args.key_id)
-  });
-  if (args.dry_run) return { changes, ...billing, balance_microdollars };
-  const quote = billing.amount;
+  for (const kind of COLLECTIONS) {
+    assert(Object.keys(config[kind]).length <= 100, 'definition_limit', `Maximum 100 ${kind}`);
+  }
+  return changes;
+}
+
+async function persistDefinitionBatch(tx, config, args) {
   for (const operation of args.operations) {
     const { kind, name } = operation;
     if (kind === 'jobs') await tx.put(`job-index:${name}`, { name, account: args.account, updated_at: Date.now() });
@@ -119,15 +111,80 @@ export async function mutate(tx, args, env, receipt = {}) {
       else await syncJobSchedule(tx, name, await tx.get(`dba-job:${name}`));
     }
   }
-  await tx.put(`audit:${Date.now()}:${receipt.chargeId || args.id}`, { id: receipt.chargeId || args.id, changes, created_at: Date.now(), key_id: args.key_id || null, ...(args.via ? { via: args.via } : {}) });
-  const result = { changes, quote_microdollars: quote, cost_microdollars: quote, balance_microdollars: balance_microdollars - quote };
-  await tx.put(receiptKey, { request_hash: requestHash, response: result });
-  if (changes.some(change => change.kind === 'jobs')) {
-    const next = Date.now() + 1000; const alarm = await tx.getAlarm();
-    // Non-job definitions have no scheduling outbox. Explicit job edits need a
-    // wakeup, but must not postpone an earlier prepaid hold's expiry.
-    if (alarm === null || alarm > next) await tx.setAlarm(next);
+}
+
+async function replayMutationReceipt(tx, receiptKey, requestHash, dryRun) {
+  if (dryRun) return null;
+  const prior = await tx.get(receiptKey);
+  if (!prior) return null;
+  assert(
+    prior.request_hash === requestHash,
+    'idempotency_conflict',
+    'Idempotency key used for a different request',
+    409
+  );
+  return prior.response;
+}
+
+async function armJobSyncAlarm(tx, changes) {
+  if (!changes.some(change => change.kind === 'jobs')) return;
+  const next = Date.now() + 1000;
+  const alarm = await tx.getAlarm();
+  // Non-job definitions have no scheduling outbox. Explicit job edits need a
+  // wakeup, but must not postpone an earlier prepaid hold's expiry.
+  if (alarm === null || alarm > next) await tx.setAlarm(next);
+}
+
+/** Validate, quote and atomically bill a definition batch; dry runs write nothing. */
+export async function mutate(tx, args, env, receipt = {}) {
+  assert(
+    Array.isArray(args.operations) && args.operations.length > 0 && args.operations.length <= 400,
+    'invalid_changes',
+    'Expected 1–400 changes'
+  );
+  const requestHash = receipt.requestHash || (await digest(JSON.stringify(args.operations)));
+  const receiptKey = receipt.receiptKey || `idempotency:${args.key_id || 'session'}:${args.id}`;
+  const replayed = await replayMutationReceipt(tx, receiptKey, requestHash, args.dry_run);
+  if (replayed) return replayed;
+  const config = await loadConfig(tx);
+  if (args.expected_config_hash) {
+    const currentHash = await digest(JSON.stringify(await loadConfig(tx, { publicView: true, includeRunPrices: true })));
+    assert(
+      currentHash === args.expected_config_hash,
+      'config_conflict',
+      'Configuration changed while preparing the import; retry its quote',
+      409
+    );
   }
+  const changes = await stageDefinitionBatch(config, args, env, receipt);
+  validateConfig(config, await tx.get('profile'));
+  const { balance_microdollars } = await funds(tx);
+  const chargeId = receipt.chargeId || `change:${args.id}:${args.key_id || 'session'}`;
+  const billing = await metered(tx, 'change', {
+    id: chargeId,
+    dry_run: args.dry_run,
+    units: changes.length,
+    prepare: () => keyBudget(tx, args.key_id)
+  });
+  if (args.dry_run) return { changes, ...billing, balance_microdollars };
+  const quote = billing.amount;
+  await persistDefinitionBatch(tx, config, args);
+  const auditId = receipt.chargeId || args.id;
+  await tx.put(`audit:${Date.now()}:${auditId}`, {
+    id: auditId,
+    changes,
+    created_at: Date.now(),
+    key_id: args.key_id || null,
+    ...(args.via ? { via: args.via } : {})
+  });
+  const result = {
+    changes,
+    quote_microdollars: quote,
+    cost_microdollars: quote,
+    balance_microdollars: balance_microdollars - quote
+  };
+  await tx.put(receiptKey, { request_hash: requestHash, response: result });
+  await armJobSyncAlarm(tx, changes);
   return result;
 }
 

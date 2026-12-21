@@ -9,39 +9,83 @@ import { sameRecord } from '../utils/records.js';
 import { hasJobAuthority } from './job-authority.js';
 import { ONE_SHOT_OPERATIONS } from './one-shots.js';
 
+function triggerRequestHash(jobName, args) {
+  const details = args.revoke
+    ? {}
+    : { rate: args.rate, ...(args.verify ? { verify: args.verify } : {}) };
+  return digest(JSON.stringify({ job: jobName, id: args.id, revoke: !!args.revoke, ...details }));
+}
+
+function nextTriggerRecord(prior, args) {
+  // Revocation must preserve the creation settings: a later create replay
+  // returns its original token without restoring access or rewriting state.
+  const verify = args.revoke ? prior.verify : args.verify;
+  return {
+    id: args.id,
+    rate: args.revoke ? prior.rate : args.rate,
+    revoked: args.revoke || prior?.revoked || false,
+    ...(verify ? { verify } : {})
+  };
+}
+
 /** Job RPCs execute under JobDO's orchestration lock. */
 export const jobOperations = lazyOperationMap(() => ({
   ...ONE_SHOT_OPERATIONS,
   async 'configure'(object, args) {
     const prior = await object.storage.get('settings');
     /** @type {Record<string, any>} */
-    const settings = { account: args.account, name: args.name, job: args.job ? jobDefinition(args.job) : args.job, paused: null, ...(prior?.last_outcome ? { last_outcome: prior.last_outcome } : {}) };
+    const settings = {
+      account: args.account,
+      name: args.name,
+      job: args.job ? jobDefinition(args.job) : args.job,
+      paused: null,
+      ...(prior?.last_outcome ? { last_outcome: prior.last_outcome } : {})
+    };
     if (args.job && !args.job.test_action && !hasJobAuthority(args.job)) settings.paused = 'job_creator_unknown';
-    settings.next_fire = args.job?.enabled && args.job.cron ? (prior?.job?.cron === args.job.cron && prior?.job?.timezone === args.job.timezone && prior.next_fire > Date.now() ? prior.next_fire : Date.parse(nextFires(args.job.cron, args.job.timezone, 1)[0])) : null;
+    settings.next_fire =
+      args.job?.enabled && args.job.cron
+        ? prior?.job?.cron === args.job.cron &&
+          prior?.job?.timezone === args.job.timezone &&
+          prior.next_fire > Date.now()
+          ? prior.next_fire
+          : Date.parse(nextFires(args.job.cron, args.job.timezone, 1)[0])
+        : null;
     if (!sameRecord(prior, settings)) await object.storage.put('settings', settings);
-    await object.publish(settings); await object.arm(); return settings;
+    await object.publish(settings);
+    await object.arm();
+    return settings;
   },
   async 'triggers'(object, _args) {
-    return { items: [...(await object.storage.list({ prefix: 'trigger:' })).values()].map(({ id, rate, revoked, verify }) => ({ id, rate_per_minute: rate, revoked, ...(verify ? { verify } : {}) })) };
+    const items = [...(await object.storage.list({ prefix: 'trigger:' })).values()].map(
+      ({ id, rate, revoked, verify }) => ({ id, rate_per_minute: rate, revoked, ...(verify ? { verify } : {}) })
+    );
+    return { items };
   },
   async 'leaked-trigger'(object, args) {
     const trigger = await object.storage.get(`trigger:${args.id}`);
     if (!trigger) return { label: 'false_positive', revoked: false };
-    if (!trigger.revoked) await object.storage.put(`trigger:${args.id}`, { ...trigger, revoked: true, revoked_reason: 'leaked' });
+    if (!trigger.revoked) {
+      await object.storage.put(`trigger:${args.id}`, { ...trigger, revoked: true, revoked_reason: 'leaked' });
+    }
     return { label: 'true_positive', revoked: !trigger.revoked };
   },
   async 'change-trigger'(object, args) {
-    const settings = await object.storage.get('settings'); assert(settings?.job, 'not_found', 'Job not found', 404);
+    const settings = await object.storage.get('settings');
+    assert(settings?.job, 'not_found', 'Job not found', 404);
     const prior = await object.storage.get(`trigger:${args.id}`);
     if (args.revoke) assert(prior, 'not_found', 'Trigger not found', 404);
-    else if (!args.dry_run) assert(!prior || (prior.rate === args.rate && prior.verify === args.verify), 'idempotency_conflict', 'Trigger id already used', 409);
+    else if (!args.dry_run) {
+      assert(!prior || (prior.rate === args.rate && prior.verify === args.verify), 'idempotency_conflict', 'Trigger id already used', 409);
+    }
     assert(prior || (await object.storage.list({ prefix: 'trigger:' })).size < 100, 'trigger_limit', 'Maximum 100 triggers per job');
-    const request_hash = await digest(JSON.stringify({ job: settings.name, id: args.id, revoke: !!args.revoke, ...(!args.revoke ? { rate: args.rate, ...(args.verify ? { verify: args.verify } : {}) } : {}) }));
-    const result = await doRpc(object.env, 'ACCOUNTS', settings.account, 'bill-change', { id: `trigger:${settings.name}:${args.id}:${args.revoke ? 'revoke' : 'create'}`, request_hash, key_id: args.key_id, dry_run: args.dry_run });
-    // Revocation must preserve the creation settings: a later create replay
-    // returns its original token without restoring access or rewriting state.
-    const verify = args.revoke ? prior.verify : args.verify;
-    const trigger = { id: args.id, rate: args.revoke ? prior.rate : args.rate, revoked: args.revoke || prior?.revoked || false, ...(verify ? { verify } : {}) };
+    const request_hash = await triggerRequestHash(settings.name, args);
+    const result = await doRpc(object.env, 'ACCOUNTS', settings.account, 'bill-change', {
+      id: `trigger:${settings.name}:${args.id}:${args.revoke ? 'revoke' : 'create'}`,
+      request_hash,
+      key_id: args.key_id,
+      dry_run: args.dry_run
+    });
+    const trigger = nextTriggerRecord(prior, args);
     if (!args.dry_run && !sameRecord(prior, trigger)) await object.storage.put(`trigger:${args.id}`, trigger);
     return { ...result, id: args.id };
   },

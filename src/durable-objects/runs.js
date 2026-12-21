@@ -24,40 +24,94 @@ function prepared(hold) {
     retry: execution?.job.retries ? { input: execution.input || {} } : undefined
   };
 }
-/** Freeze the action and only the referenced credentials inside the prepaid hold. */
-export async function prepareRun(tx, args, env = {}) {
-  validateRunInput(args.input);
-  const prior = await getHold(tx, args.id) || await tx.get(`receipt:${args.id}`);
-  if (prior) return { ...prepared(prior), duplicate: true };
-  const job = args.test_action ? { action: args.test_action, enabled: true, overlap: 'allow', retries: 0, budget: {}, cron: null } : await tx.get(`def:jobs:${args.name}`);
-  assert(job, 'not_found', 'Job not found', 404); assert(job.enabled, 'job_disabled', 'Job is disabled', 409);
-  if (!args.test_action && (args.trigger !== 'manual' || args.retry)) requireJobAuthority(job);
-  const action = await tx.get(`def:actions:${job.action}`); assert(action, 'unknown_action', 'Action missing', 409);
-  const definitionHash = args.expected_definition || args.freeze_definition ? await digest(canonicalJson({ job, action })) : null;
-  if (args.expected_definition) assert(definitionHash === args.expected_definition, 'definition_changed', 'Job or action changed after this one-shot was scheduled', 409);
-  if (action.type === 'javascript' && env.ENVIRONMENT === 'production') assert(env.JS_LIVE_ACCEPTED === 'true' || (await tx.get('profile')).id === env.JS_ACCEPTANCE_ACCOUNT, 'sandbox_acceptance_required', 'JavaScript requires live sandbox acceptance', 503);
+async function loadActiveJobBroker(tx, args, action) {
   const audience = jobAudience(action);
-  let broker;
-  if (audience) {
-    broker = await tx.get(`dba-job:${args.name}`);
-    assert(!args.test_action && broker?.phase === 'active' && !broker.upstream_revoked && broker.meta.exp * 1000 > Date.now() && broker.meta.aud.includes(audience), 'job_access_unavailable', 'Give this job approved access before running it', 409);
+  if (!audience) return undefined;
+  const broker = await tx.get(`dba-job:${args.name}`);
+  assert(
+    !args.test_action &&
+      broker?.phase === 'active' &&
+      !broker.upstream_revoked &&
+      broker.meta.exp * 1000 > Date.now() &&
+      broker.meta.aud.includes(audience),
+    'job_access_unavailable',
+    'Give this job approved access before running it',
+    409
+  );
+  return broker;
+}
+
+async function loadRunDefinitions(tx, args, env) {
+  const job = args.test_action
+    ? { action: args.test_action, enabled: true, overlap: 'allow', retries: 0, budget: {}, cron: null }
+    : await tx.get(`def:jobs:${args.name}`);
+  assert(job, 'not_found', 'Job not found', 404);
+  assert(job.enabled, 'job_disabled', 'Job is disabled', 409);
+  if (!args.test_action && (args.trigger !== 'manual' || args.retry)) requireJobAuthority(job);
+  const action = await tx.get(`def:actions:${job.action}`);
+  assert(action, 'unknown_action', 'Action missing', 409);
+  const definitionHash =
+    args.expected_definition || args.freeze_definition ? await digest(canonicalJson({ job, action })) : null;
+  if (args.expected_definition) {
+    assert(
+      definitionHash === args.expected_definition,
+      'definition_changed',
+      'Job or action changed after this one-shot was scheduled',
+      409
+    );
   }
+  if (action.type === 'javascript' && env.ENVIRONMENT === 'production') {
+    assert(
+      env.JS_LIVE_ACCEPTED === 'true' || (await tx.get('profile')).id === env.JS_ACCEPTANCE_ACCOUNT,
+      'sandbox_acceptance_required',
+      'JavaScript requires live sandbox acceptance',
+      503
+    );
+  }
+  const broker = await loadActiveJobBroker(tx, args, action);
+  return { job, action, definitionHash, broker };
+}
+
+async function enforceRunLimits(tx, args, job, now) {
   const holds = await listHolds(tx);
-  assert(holds.filter(h => h.kind === 'run').length < COST_POLICY.concurrency, 'concurrency_limit', 'Maximum concurrent account runs reached', 429);
+  assert(
+    holds.filter(h => h.kind === 'run').length < COST_POLICY.concurrency,
+    'concurrency_limit',
+    'Maximum concurrent account runs reached',
+    429
+  );
   if (job.overlap === 'skip') assert(!holds.some(h => h.job === args.name), 'overlap', 'Previous run is unfinished', 409);
-  const now = Date.now(); const activity = await runActivity(tx); const last = await lastRun(tx, args.name, activity);
+  const activity = await runActivity(tx);
+  const last = await lastRun(tx, args.name, activity);
   if (!args.retry) assert(!last || now - last >= 60000, 'run_rate_limit', 'Maximum one run per minute per job', 429);
-  const vars = {}; const secrets = {};
+  return activity;
+}
+
+async function collectActionContext(tx, action, input) {
+  const vars = {};
+  const secrets = {};
   if (action.type === 'javascript') {
     for (const [key, value] of await tx.list({ prefix: 'def:variables:' })) vars[key.slice('def:variables:'.length)] = value;
     for (const [key, value] of await tx.list({ prefix: 'def:secrets:' })) secrets[key.slice('def:secrets:'.length)] = value;
-  } else {
-    for (const { type, name } of references(templateFields(action))) {
-      if (type === 'var') vars[name] = await tx.get(`def:variables:${name}`);
-      if (type === 'secret') secrets[name] = await tx.get(`def:secrets:${name}`);
-      if (type === 'input') assert(Object.hasOwn(args.input, name), 'missing_input', `Missing webhook input: ${name}`);
-    }
+    return { vars, secrets };
   }
+  for (const { type, name } of references(templateFields(action))) {
+    if (type === 'var') vars[name] = await tx.get(`def:variables:${name}`);
+    if (type === 'secret') secrets[name] = await tx.get(`def:secrets:${name}`);
+    if (type === 'input') assert(Object.hasOwn(input, name), 'missing_input', `Missing webhook input: ${name}`);
+  }
+  return { vars, secrets };
+}
+
+/** Freeze the action and only the referenced credentials inside the prepaid hold. */
+export async function prepareRun(tx, args, env = {}) {
+  validateRunInput(args.input);
+  const prior = (await getHold(tx, args.id)) || (await tx.get(`receipt:${args.id}`));
+  if (prior) return { ...prepared(prior), duplicate: true };
+  const { job, action, definitionHash, broker } = await loadRunDefinitions(tx, args, env);
+  const now = Date.now();
+  const activity = await enforceRunLimits(tx, args, job, now);
+  const { vars, secrets } = await collectActionContext(tx, action, args.input);
   // Foreground proofs pay for their verifications; unattended work checks its saved DBA
   // creator again. Both use the normal DBA verification fee, including later attempts.
   const keyId = args.key_id || job.creator_key_id;
@@ -65,30 +119,51 @@ export async function prepareRun(tx, args, env = {}) {
   const dba = foreground ? args.dba : isDbaKeyId(keyId);
   // Unattended creator checks wait inside JobDO (bounded status fetches); foreground ones in the Worker.
   try {
-    const result = await metered(tx, args.trigger === 'webhook' ? 'hook' : 'run', {
-      id: args.id, dry_run: args.dry_run, action, dba, unattended: !foreground, max_price: args.max_price,
-      now, activity: { name: args.name, now, items: activity },
-      prepare: async () => ({
-        job: args.name, action: job.action, budget: job.budget,
-        ...await keyBudget(tx, keyId),
-        execution: {
-          ...(broker ? { broker_jkt: broker.identity.jkt } : {}),
-          version: action.type === 'javascript' ? await javascriptVersion(action) : null,
-          action, vars, secrets, job, input: args.input, trigger: args.trigger,
-          scheduled_at: args.scheduled_at, attempt: args.attempt || 0
-        },
-        ttl_ms: 120000
-      })
-    }, async hold => {
-      // The index routes retained test logs even after action deletion.
-      if (args.test_action && !await tx.get(`job-index:${args.name}`)) {
-        await tx.put(`job-index:${args.name}`, { name: args.name, account: args.account, updated_at: now });
+    const result = await metered(
+      tx,
+      args.trigger === 'webhook' ? 'hook' : 'run',
+      {
+        id: args.id,
+        dry_run: args.dry_run,
+        action,
+        dba,
+        unattended: !foreground,
+        max_price: args.max_price,
+        now,
+        activity: { name: args.name, now, items: activity },
+        prepare: async () => ({
+          job: args.name,
+          action: job.action,
+          budget: job.budget,
+          ...(await keyBudget(tx, keyId)),
+          execution: {
+            ...(broker ? { broker_jkt: broker.identity.jkt } : {}),
+            version: action.type === 'javascript' ? await javascriptVersion(action) : null,
+            action,
+            vars,
+            secrets,
+            job,
+            input: args.input,
+            trigger: args.trigger,
+            scheduled_at: args.scheduled_at,
+            attempt: args.attempt || 0
+          },
+          ttl_ms: 120000
+        })
+      },
+      async hold => {
+        // The index routes retained test logs even after action deletion.
+        if (args.test_action && !(await tx.get(`job-index:${args.name}`))) {
+          await tx.put(`job-index:${args.name}`, { name: args.name, account: args.account, updated_at: now });
+        }
+        return prepared(hold);
       }
-      return prepared(hold);
-    });
+    );
     return args.dry_run && args.freeze_definition ? { ...result, definition_hash: definitionHash } : result;
   } catch (error) {
-    if (error.code !== 'price_changed' && keyId && keyId === job.creator_key_id) error.details = { ...error.details, creator_bound: true };
+    if (error.code !== 'price_changed' && keyId && keyId === job.creator_key_id) {
+      error.details = { ...error.details, creator_bound: true };
+    }
     throw error;
   }
 }

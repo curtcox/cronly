@@ -43,6 +43,112 @@ export class JobDO {
   async reconcile() {
     return reconcileJob(this);
   }
+  async enforceCostBrake() {
+    assert(this.env.COST_SAFETY_HARD_STOP !== 'true', 'cost_brake', 'Runs are paused by the operator', 503);
+    if (!this.env.SAFETY || !(await doRpc(this.env, 'SAFETY', 'global', 'status')).brake) return;
+    const prior = await this.storage.get('settings');
+    if (prior) {
+      const settings = { ...prior, paused: 'cost_brake' };
+      delete settings.resume_at;
+      // Keep the due schedule retryable until the account sees the pause.
+      // Otherwise a failed publication/alarm could hide it until recovery.
+      await this.publish(settings);
+      if (JSON.stringify(settings) !== JSON.stringify(prior)) await this.storage.put('settings', settings);
+      await this.arm();
+    }
+    assert(false, 'cost_brake', 'Runs are paused pending cost reconciliation', 503);
+  }
+  shouldPauseForRefusal(error, args) {
+    const moneyRefusal =
+      error.status === 402 && ['insufficient_balance', 'budget_day', 'budget_month'].includes(error.code);
+    const creatorRefusal =
+      error.details?.creator_bound &&
+      ((error.status === 401 && error.code === 'invalid_auth') ||
+        (error.status === 402 && ['key_budget_day', 'key_budget_month'].includes(error.code)));
+    const scheduledInputRefusal = error.code === 'missing_input' && args.trigger === 'schedule';
+    return Boolean(moneyRefusal || scheduledInputRefusal || creatorRefusal || error.code === 'job_creator_unknown');
+  }
+  pauseResumeAt(settings, code) {
+    if (['budget_day', 'key_budget_day'].includes(code)) {
+      return Date.parse(new Date(Date.now() + DAY).toISOString().slice(0, 10));
+    }
+    if (['budget_month', 'key_budget_month'].includes(code)) {
+      const date = new Date();
+      return Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
+    }
+    // Money is added in tally, which does not tell cronly. A schedule refused for funds looks
+    // again hourly (one lease request to tally), and the user can resume it at once.
+    if (code === 'insufficient_balance') {
+      // Repeated refusals keep the first deadline.
+      return settings.paused === 'insufficient_balance' && settings.resume_at > Date.now()
+        ? settings.resume_at
+        : Date.now() + BALANCE_RECHECK_MS;
+    }
+    return undefined;
+  }
+  async pauseOnRefusal(settings, args, error, rearm, finalize) {
+    if (finalize) settings.last_outcome = finalize.last_outcome;
+    const prior = JSON.stringify(settings);
+    const resumeAt = this.pauseResumeAt(settings, error.code);
+    settings.paused = error.code;
+    delete settings.resume_at;
+    if (resumeAt !== undefined) settings.resume_at = resumeAt;
+    // Publish before committing the pause: a failed publication must leave
+    // the due schedule available for alarm redelivery, even without a hold.
+    await this.publish(settings);
+    // One durable log records each transition. An input-dependent schedule
+    // cannot supply its own input, so it must not keep retrying unpaid.
+    if (JSON.stringify(settings) !== prior) {
+      const pausedRun = {
+        id: args.id,
+        status: 'paused',
+        reason: error.code,
+        created_at: Date.now(),
+        cost_microdollars: 0,
+        job: settings.name
+      };
+      await this.history(pausedRun, false, settings, undefined, finalize?.summary);
+      if (finalize) error.finalized = true;
+    }
+    // The pause's transaction already committed its resumption wakeup. Callers passing
+    // rearm=false (alarm, completion) arm once at the end of the same turn.
+    if (rearm) await this.arm();
+  }
+  async verifyUnattendedCreator(run, settings, reservation, args, rearm) {
+    try {
+      await this.checkDbaCredential(reservation.pending.key_id);
+      return null;
+    } catch (error) {
+      // A status-provider outage is a failed, paid run (without customer HTTP or JS
+      // activation). Terminal revocations release the hold and pause only its creator's
+      // schedule: a separate run-only caller cannot disable somebody else's schedule.
+      if (![401, 403].includes(error.status)) {
+        await this.history(run, false, null, reservation.retry);
+        const completed = await this.result({
+          id: run.id,
+          result: {
+            status: 'failure',
+            error: 'Creating credential status could not be checked',
+            charge_microdollars: price(
+              args.trigger === 'webhook' ? 'hook' : 'run',
+              {},
+              { dba: true, unattended: true }
+            )
+          }
+        });
+        return { run: completed, cost_microdollars: completed.cost_microdollars || 0 };
+      }
+      await doRpc(this.env, 'ACCOUNTS', settings.account, 'settle', { id: args.id, actual: 0 });
+      if (reservation.job?.creator_key_id === reservation.pending.key_id) {
+        settings.paused = 'invalid_auth';
+        delete settings.resume_at;
+        await this.publish(settings);
+        await this.storage.put('settings', settings);
+      }
+      if (rearm) await this.arm();
+      throw error;
+    }
+  }
   /**
    * Reserve and enqueue a run. `rearm` is false when the caller arms once at the end of its turn.
    * `finalize` ({ summary, last_outcome }) is a completed parent whose retry this is: a budget or
@@ -50,20 +156,7 @@ export class JobDO {
    * thrown error `finalized`.
    */
   async start(args, rearm = true, finalize = null) {
-    assert(this.env.COST_SAFETY_HARD_STOP !== 'true', 'cost_brake', 'Runs are paused by the operator', 503);
-    if (this.env.SAFETY && (await doRpc(this.env, 'SAFETY', 'global', 'status')).brake) {
-      const prior = await this.storage.get('settings');
-      if (prior) {
-        const settings = { ...prior, paused: 'cost_brake' };
-        delete settings.resume_at;
-        // Keep the due schedule retryable until the account sees the pause.
-        // Otherwise a failed publication/alarm could hide it until recovery.
-        await this.publish(settings);
-        if (JSON.stringify(settings) !== JSON.stringify(prior)) await this.storage.put('settings', settings);
-        await this.arm();
-      }
-      assert(false, 'cost_brake', 'Runs are paused pending cost reconciliation', 503);
-    }
+    await this.enforceCostBrake();
     const settings = await this.storage.get('settings');
     assert(settings?.job, 'not_found', 'Job not found', 404);
     const prior = await this.readRun(args.id);
@@ -77,56 +170,14 @@ export class JobDO {
         test_action: settings.job.test_action
       });
     } catch (error) {
-      const moneyRefusal =
-        error.status === 402 && ['insufficient_balance', 'budget_day', 'budget_month'].includes(error.code);
-      const creatorRefusal =
-        error.details?.creator_bound &&
-        ((error.status === 401 && error.code === 'invalid_auth') ||
-          (error.status === 402 && ['key_budget_day', 'key_budget_month'].includes(error.code)));
-      const scheduledInputRefusal = error.code === 'missing_input' && args.trigger === 'schedule';
-      if (moneyRefusal || scheduledInputRefusal || creatorRefusal || error.code === 'job_creator_unknown') {
-        if (finalize) settings.last_outcome = finalize.last_outcome;
-        const prior = JSON.stringify(settings);
-        const recheck =
-          settings.paused === 'insufficient_balance' && settings.resume_at > Date.now()
-            ? settings.resume_at
-            : Date.now() + BALANCE_RECHECK_MS;
-        settings.paused = error.code;
-        delete settings.resume_at;
-        if (['budget_day', 'key_budget_day'].includes(error.code))
-          settings.resume_at = Date.parse(new Date(Date.now() + DAY).toISOString().slice(0, 10));
-        if (['budget_month', 'key_budget_month'].includes(error.code)) {
-          const date = new Date();
-          settings.resume_at = Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 1);
-        }
-        // Money is added in tally, which does not tell cronly. A schedule refused for funds looks
-        // again hourly (one lease request to tally), and the user can resume it at once.
-        if (error.code === 'insufficient_balance') settings.resume_at = recheck; // repeated refusals keep the first deadline
-        // Publish before committing the pause: a failed publication must leave
-        // the due schedule available for alarm redelivery, even without a hold.
-        await this.publish(settings);
-        // One durable log records each transition. An input-dependent schedule
-        // cannot supply its own input, so it must not keep retrying unpaid.
-        if (JSON.stringify(settings) !== prior) {
-          const pausedRun = {
-            id: args.id,
-            status: 'paused',
-            reason: error.code,
-            created_at: Date.now(),
-            cost_microdollars: 0,
-            job: settings.name
-          };
-          await this.history(pausedRun, false, settings, undefined, finalize?.summary);
-          if (finalize) error.finalized = true;
-        }
-        // The pause's transaction already committed its resumption wakeup. Callers passing
-        // rearm=false (alarm, completion) arm once at the end of the same turn.
-        if (rearm) await this.arm();
+      if (this.shouldPauseForRefusal(error, args)) {
+        await this.pauseOnRefusal(settings, args, error, rearm, finalize);
       }
       throw error;
     }
-    if (reservation.duplicate && reservation.settled)
+    if (reservation.duplicate && reservation.settled) {
       return { id: args.id, duplicate: true, cost_microdollars: 0 };
+    }
     const run = {
       id: args.id,
       job: settings.name,
@@ -135,38 +186,8 @@ export class JobDO {
       ...reservation.pending
     };
     if (isDbaKeyId(reservation.pending.key_id) && !args.dba) {
-      try {
-        await this.checkDbaCredential(reservation.pending.key_id);
-      } catch (error) {
-        // A status-provider outage is a failed, paid run (without customer HTTP or JS
-        // activation). Terminal revocations release the hold and pause only its creator's
-        // schedule: a separate run-only caller cannot disable somebody else's schedule.
-        if (![401, 403].includes(error.status)) {
-          await this.history(run, false, null, reservation.retry);
-          const completed = await this.result({
-            id: run.id,
-            result: {
-              status: 'failure',
-              error: 'Creating credential status could not be checked',
-              charge_microdollars: price(
-                args.trigger === 'webhook' ? 'hook' : 'run',
-                {},
-                { dba: true, unattended: true }
-              )
-            }
-          });
-          return { run: completed, cost_microdollars: completed.cost_microdollars || 0 };
-        }
-        await doRpc(this.env, 'ACCOUNTS', settings.account, 'settle', { id: args.id, actual: 0 });
-        if (reservation.job?.creator_key_id === reservation.pending.key_id) {
-          settings.paused = 'invalid_auth';
-          delete settings.resume_at;
-          await this.publish(settings);
-          await this.storage.put('settings', settings);
-        }
-        if (rearm) await this.arm();
-        throw error;
-      }
+      const stopped = await this.verifyUnattendedCreator(run, settings, reservation, args, rearm);
+      if (stopped) return stopped;
     }
     await this.history(run, false, null, reservation.retry);
     if (run.expires_at <= Date.now()) {
@@ -188,6 +209,41 @@ export class JobDO {
     const retry = (await this.storage.get(`history:${run.id}`))?.retry;
     await this.history({ ...run, enqueued: true }, false, null, retry);
   }
+  async loadRetryPayload(id, run, outcome, settings) {
+    // Keep new runs' retry input with the pending outbox: settlement removes the
+    // account's execution snapshot before this object's completion can commit.
+    const shouldRetry =
+      run.trigger !== 'once' && outcome.status === 'failure' && run.attempt < (settings.job?.retries || 0);
+    if (!shouldRetry) return null;
+    const retryData =
+      (await this.storage.get(`history:${id}`))?.retry ||
+      (await doRpc(this.env, 'ACCOUNTS', settings.account, 'retry-data', { id }));
+    return {
+      input: retryData.input || {},
+      key_id: run.key_id,
+      attempt: run.attempt + 1,
+      trigger: run.trigger,
+      scheduled_at: run.scheduled_at
+    };
+  }
+  async finalizeCompletedRun(id, result, settings, changed, retry) {
+    if (!retry) {
+      await this.history(result, true, changed ? settings : null);
+      return;
+    }
+    // S4: the retry is reserved before the parent finalizes, so no outbox row is written and
+    // cleared. Until the final row commits the parent stays pending with its staged outcome
+    // and retry input; redelivery settles idempotently and finds the deterministic retry id.
+    if (await this.startRetry(id, retry, { summary: result, last_outcome: result.status })) return;
+    // Starting the retry awaited other objects, so finalize against current settings. A retry
+    // that already finished (its reservation had expired) recorded the newer outcome.
+    const latest = await this.storage.get('settings');
+    const child = await this.storage.get(`history:${id}:retry`);
+    const update =
+      !['success', 'failure', 'expired'].includes(child?.status) && latest.last_outcome !== result.status;
+    if (update) latest.last_outcome = result.status;
+    await this.history(result, true, update ? latest : null);
+  }
   async result(args, recover = false) {
     const summary = await this.storage.get(`history:${args.id}`);
     // The compact completion is authoritative. Redelivery must not load the
@@ -205,14 +261,7 @@ export class JobDO {
     // Persist the observed result before settlement can remove its execution hold.
     // Redelivery and the existing pending alarm can now finish the same outcome.
     if (!staged?.completion) await this.storage.put(`run:${args.id}`, { ...run, completion: outcome });
-    // Keep new runs' retry input with the pending outbox: settlement removes the
-    // account's execution snapshot before this object's completion can commit.
-    const shouldRetry =
-      run.trigger !== 'once' && outcome.status === 'failure' && run.attempt < (settings.job?.retries || 0);
-    const retryData = shouldRetry
-      ? (await this.storage.get(`history:${args.id}`))?.retry ||
-        (await doRpc(this.env, 'ACCOUNTS', settings.account, 'retry-data', { id: args.id }))
-      : {};
+    const retry = await this.loadRetryPayload(args.id, run, outcome, settings);
     const receipt = await doRpc(this.env, 'ACCOUNTS', settings.account, 'settle', {
       id: args.id,
       actual: outcome.charge_microdollars ?? run.reserved_microdollars,
@@ -231,29 +280,7 @@ export class JobDO {
     delete result.key_id;
     const changed = settings.last_outcome !== result.status;
     settings.last_outcome = result.status;
-    // S4: the retry is reserved before the parent finalizes, so no outbox row is written and
-    // cleared. Until the final row commits the parent stays pending with its staged outcome
-    // and retry input; redelivery settles idempotently and finds the deterministic retry id.
-    const retry = shouldRetry
-      ? {
-          input: retryData.input || {},
-          key_id: run.key_id,
-          attempt: run.attempt + 1,
-          trigger: run.trigger,
-          scheduled_at: run.scheduled_at
-        }
-      : null;
-    if (!retry) await this.history(result, true, changed ? settings : null);
-    else if (!(await this.startRetry(args.id, retry, { summary: result, last_outcome: result.status }))) {
-      // Starting the retry awaited other objects, so finalize against current settings. A retry
-      // that already finished (its reservation had expired) recorded the newer outcome.
-      const latest = await this.storage.get('settings');
-      const child = await this.storage.get(`history:${args.id}:retry`);
-      const update =
-        !['success', 'failure', 'expired'].includes(child?.status) && latest.last_outcome !== result.status;
-      if (update) latest.last_outcome = result.status;
-      await this.history(result, true, update ? latest : null);
-    }
+    await this.finalizeCompletedRun(args.id, result, settings, changed, retry);
     await this.prune();
     await this.arm();
     return result;
