@@ -279,7 +279,7 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
 - [ ] Meter the unmetered operations, or document why a fixed charge is cheaper ^unmetered-ops
   §4.1.2. Web-session reads, cron explain, quotes, dry runs, and DBA link finish and unlink are unmetered ("Bounded fixed operating cost") with no documented cost comparison.
   Owner approved a bounded first-link bootstrap exception on 2026-12-13: identify the payer through OIDC, then charge and activate atomically; failed or abandoned first links are free. Include these bounded authentication costs in the comparison.
-- [ ] Generate prices from the cost model, with a ceiling warning ^price-generator
+- [/] Generate prices from the cost model, with a ceiling warning ^price-generator who:claude
   §4.2.3. Prices are hand-set "approved launch defaults, corrected upward". The CI floor test exists (src/utils/pricing.test.js); nothing warns above the ceiling.
 - [x] Serve the SDK at exact-version paths and pin the released hash in a test ^sdk-versions who:claude done:2026-12-20
   §8.3.2. The only versioned path is the major-only /sdk/v1/cronly.js, and npm run docs:generate rewrites its SRI for whatever bytes are there. Plan: /sdk/v1.0.0/.
