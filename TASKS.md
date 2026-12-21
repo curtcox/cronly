@@ -203,7 +203,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Provide operator-authorized REST operations to publish, inspect and remove a DBA proof at /.well-known/devicebasedauth.json on configured cronly hostnames. Bind permissions to the exact hostname and environment so staging credentials cannot publish on production. Evaluate a thin MCP wrapper using the same authorization. Coordinate the contract with curtcox/device-based-auth ^dba-domain-proof.
   Update OpenAPI, the API reference, docs/devicebasedauth.md and the deployment runbook, plus MCP tool docs if exposed. Add an executable DBA verification example and tests for unauthorized writes, host isolation, idempotent retries and cleanup.
   Operator PUT/GET/DELETE publisher + public well-known document; unit tests pass, and DBA's joined check verified REST and MCP publish/cleanup on the local Worker
-- [ ] Keep constants and per-operation rules in one declarative place (architecture review 2026-12-20) ^arch
+- [x] Keep constants and per-operation rules in one declarative place (architecture review 2026-12-20) ^arch done:2026-12-20
   Each operation, route and DO operation is defined once in a table that tests read; call sites never repeat its rules. The review found drift already (^max-run-price).
   - [x] Compute a job's max run price in one place, and stop storing it ^max-run-price needs:js who:claude done:2026-12-20
     Bug: services/definitions.js:71 prices without unattended:true, durable-objects/definitions.js:19 with it, so DBA-created jobs differ by dbaUnattendedCheck (11 µ$) between validation and reads. The derived field is then deleted by hand in services/config.js:19 and api/prose.js:20. Derive it in one function on read only.
@@ -223,10 +223,12 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] Declare which layers may import which, and fix the violations ^layering needs:js,docs who:claude done:2026-12-20
     src/api and src/auth import src/durable-objects 68 times. Write the allowed graph (api/auth -> services -> durable-objects -> utils, or as decided) in AGENTS.md.
     Documented the allowed production import graph, separated the RPC wire contract from server code, and moved shared helpers and storage code to their owning layers. The audit found zero violations across 505 imports. Evidence: docs/acceptance/2026-12-20.md.
-  - [/] Split dense files and lines instead of packing them under the size limit ^dense-code needs:js who:claude
+  - [x] Split dense files and lines instead of packing them under the size limit ^dense-code needs:js who:claude done:2026-12-20
     74 non-vendor lines are over 300 characters; index.js (25.8 KiB) and job-do.js (30.8 KiB) near the 32 KiB limit.
+    Split dense Worker/DO/OpenAPI/MCP/frontend modules and reduced non-vendor JS lines over 300 chars from 74 to 0. Verified 1336 unit + 42 browser tests, lint, file sizes. Evidence: docs/acceptance/2026-12-20.md.
   - [x] AGENTS.md: new per-operation rules go into the registry, never a call site ^arch-rules needs:docs after:op-registry,metered-helper who:claude done:2026-12-20
     AGENTS.md directs contributors to the operation registry and shared quote and metering helpers. Evidence: docs/acceptance/2026-12-20.md.
+  All eight architecture-review tasks completed; constants, routes, DO RPCs, metering, layers and dense files are now declarative and split. Evidence: docs/acceptance/2026-12-20.md.
 - [ ] Tools in the build and release process that flag duplication and boundary bypasses ^arch-tools
   Each tool runs in npm test or npm run lint (and so before deploy in .github/workflows/deploy.yml), with a baseline that may only shrink, as check-file-sizes does.
   - [ ] Survey tools that would have flagged the 2026-12-20 review findings ^tool-survey needs:js

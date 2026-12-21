@@ -189,7 +189,15 @@ it('adds any-origin CORS for device credentials only', async () => {
 it('drops a queued retry whose credential DBA has since revoked', async () => {
   const messages = []; env.RUN_QUEUE = { send: async body => messages.push(body) };
   env.OUTBOUND_FETCH = async () => new Response('failed', { status: 500 });
-  await rpc(env.ACCOUNTS, 'alice', 'mutate', { account: 'alice', id: 'defs', operations: [{ kind: 'actions', name: 'ping', value: { url: 'https://example.com' } }, { kind: 'jobs', name: 'j', value: { action: 'ping', cron: null, retries: 1 } }, { kind: 'jobs', name: 'k', value: { action: 'ping', cron: null, retries: 1 } }] });
+  await rpc(env.ACCOUNTS, 'alice', 'mutate', {
+    account: 'alice',
+    id: 'defs',
+    operations: [
+      { kind: 'actions', name: 'ping', value: { url: 'https://example.com' } },
+      { kind: 'jobs', name: 'j', value: { action: 'ping', cron: null, retries: 1 } },
+      { kind: 'jobs', name: 'k', value: { action: 'ping', cron: null, retries: 1 } }
+    ]
+  });
   await rpc(env.ACCOUNTS, 'alice', 'sync-jobs');
 
   const live = await dba.device({ acct: 'dba_alice', grants: grants('run') });

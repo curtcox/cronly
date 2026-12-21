@@ -5,7 +5,21 @@ const base = { id: 'a:pages--a:manual:k:1', job: 'pages--a', trigger: 'manual', 
 const KEYS = ['id', 'job', 'status', 'trigger', 'created_at', 'scheduled_at', 'finished_at', 'duration_ms', 'cost_microdollars', 'http_status', 'error', 'reason', 'output'];
 
 it('states an HTTP run with its output, content type and timing', () => {
-  const result = runResult({ ...base, status: 'success', finished_at: 1500, duration_ms: 420, cost_microdollars: 61, http_status: 200, response_excerpt: '{"ok":true}', content_type: 'application/json', response_truncated: false, request: 'not shown', response_headers: '{}', key_id: 'crd_1', input: { n: 1 } });
+  const result = runResult({
+    ...base,
+    status: 'success',
+    finished_at: 1500,
+    duration_ms: 420,
+    cost_microdollars: 61,
+    http_status: 200,
+    response_excerpt: '{"ok":true}',
+    content_type: 'application/json',
+    response_truncated: false,
+    request: 'not shown',
+    response_headers: '{}',
+    key_id: 'crd_1',
+    input: { n: 1 }
+  });
   expect(Object.keys(result)).toEqual(KEYS);
   expect(result).toEqual({ ...base, status: 'success', finished_at: 1500, duration_ms: 420, cost_microdollars: 61, http_status: 200, error: null, reason: null, output: { type: 'http', text: '{"ok":true}', content_type: 'application/json', truncated: false } });
 });

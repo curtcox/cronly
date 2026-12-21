@@ -11,7 +11,19 @@ it('initializes stateless MCP, lists tools and denies foreign origins', async ()
 });
 it('never applies a proposal when its reviewed quote changed', async () => {
   let calls = 0;
-  const response = await mcp(new Request('https://cronly.org/mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'apply_change', arguments: { id: 'p', quote_microdollars: 100 } } }) }), { APP_ORIGIN: 'https://cronly.org' }, { session: false }, async () => { calls++; return Response.json({ quote_microdollars: 200 }); });
+  const req = new Request('https://cronly.org/mcp', {
+    method: 'POST',
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'apply_change', arguments: { id: 'p', quote_microdollars: 100 } }
+    })
+  });
+  const response = await mcp(req, { APP_ORIGIN: 'https://cronly.org' }, { session: false }, async () => {
+    calls++;
+    return Response.json({ quote_microdollars: 200 });
+  });
   expect(calls).toBe(1); expect((await response.json()).result.isError).toBe(true);
 });
 

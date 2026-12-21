@@ -96,7 +96,19 @@ it('quotes paid reads without returning content, balance or charging, including 
 });
 it('answers the J8 dry run over MCP with the ?dry_run=1 quote and runs nothing (DBA B17 VX8)', async () => {
   const auth = await key(['prose']); const before = await account('account');
-  const call = async (name, args) => (await (await worker.fetch(new Request('http://localhost:8788/mcp', { method: 'POST', headers: { Authorization: auth }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args, _meta: { 'org.devicebasedauth/dry_run': true } } }) }), env)).json()).result;
+  const call = async (name, args) => {
+    const req = new Request('http://localhost:8788/mcp', {
+      method: 'POST',
+      headers: { Authorization: auth },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name, arguments: args, _meta: { 'org.devicebasedauth/dry_run': true } }
+      })
+    });
+    return (await (await worker.fetch(req, env)).json()).result;
+  };
   const quoted = await call('prose_to_cron', { text: 'Weekdays at nine' });
   expect(quoted.isError).toBe(false);
   expect(quoted.structuredContent).toEqual({ dry_run: true, operation: expect.any(String), price_microdollars: expect.any(Number), balance_microdollars: expect.any(Number), sufficient: expect.any(Boolean) });

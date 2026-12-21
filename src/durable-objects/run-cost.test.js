@@ -42,7 +42,16 @@ for (const activityMode of ['ordinary', 'eviction']) for (const holdMode of ['co
         vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-30T23:59:00Z'));
         const usage = { writes: 0, requests: 0, reads: 0, workerRequests: 0 }; const messages = []; let fetches = 0;
         const withRetry = recovery.startsWith('retry'); const refusedRetry = recovery.startsWith('retry-budget');
-        const env = { ENVIRONMENT: 'local', TOKEN_SIGNING_KEY: 'test', APP_ORIGIN: 'https://cronly.org', RUN_QUEUE: { send: async body => messages.push(body) }, OUTBOUND_FETCH: async () => ++fetches % 6 ? new Response(null, { status: 302, headers: { location: `https://example.com/${fetches}` } }) : new Response('ok', { status: withRetry && fetches === 6 ? 500 : 200 }) };
+        const env = {
+          ENVIRONMENT: 'local',
+          TOKEN_SIGNING_KEY: 'test',
+          APP_ORIGIN: 'https://cronly.org',
+          RUN_QUEUE: { send: async body => messages.push(body) },
+          OUTBOUND_FETCH: async () =>
+            ++fetches % 6
+              ? new Response(null, { status: 302, headers: { location: `https://example.com/${fetches}` } })
+              : new Response('ok', { status: withRetry && fetches === 6 ? 500 : 200 })
+        };
         env.ACCOUNTS = namespace(AccountDO, env); env.JOBS = namespace(JobDO, env);
         env.SAFETY = namespace(SafetyDO, env);
         meter(env.ACCOUNTS, usage); meter(env.JOBS, usage); meter(env.SAFETY, usage);
@@ -54,7 +63,25 @@ for (const activityMode of ['ordinary', 'eviction']) for (const holdMode of ['co
           expect(response.status).toBe(200); return response.json();
         };
         await account('init', { account: 'a' }); await account('deposit', { id: 'fund', amount: 100000 });
-        await account('mutate', { account: 'a', id: 'defs', operations: [{ kind: 'actions', name: 'ping', value: { url: 'https://example.com', follow_redirects: true, ...(holdMode === 'standalone' ? { method: 'POST', body: 'x'.repeat(9000) } : {}) } }, { kind: 'jobs', name: 'j', value: { action: 'ping', cron: '* * * * *', retries: withRetry ? 1 : 0, ...(refusedRetry ? { budget: { day: PRICES.run + (mode === 'hook' ? PRICES.hook : 0) } } : {}) } }] });
+        const pingAction = {
+          url: 'https://example.com',
+          follow_redirects: true,
+          ...(holdMode === 'standalone' ? { method: 'POST', body: 'x'.repeat(9000) } : {})
+        };
+        const jobDef = {
+          action: 'ping',
+          cron: '* * * * *',
+          retries: withRetry ? 1 : 0,
+          ...(refusedRetry ? { budget: { day: PRICES.run + (mode === 'hook' ? PRICES.hook : 0) } } : {})
+        };
+        await account('mutate', {
+          account: 'a',
+          id: 'defs',
+          operations: [
+            { kind: 'actions', name: 'ping', value: pingAction },
+            { kind: 'jobs', name: 'j', value: jobDef }
+          ]
+        });
         await account('sync-jobs');
         const token = mode === 'hook' ? (await api('/api/jobs/j/triggers')).token : null;
         if (summaryMode !== 'compact') vi.setSystemTime(new Date('2026-12-01T00:01:00Z'));

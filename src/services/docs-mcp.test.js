@@ -10,7 +10,20 @@ const assets = (seen = []) => ({
     try { return new Response(readFileSync(new URL(`../../frontend${path}`, import.meta.url))); } catch { return new Response('not found', { status: 404 }); }
   }
 });
-const call = (env, args, meta) => mcp(new Request('https://cronly.org/mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'docs_search', arguments: args, ...(meta ? { _meta: meta } : {}) } }) }), env, { session: false, scopes: ['read'] }, async () => { throw new Error('docs_search must not call the API'); });
+const call = (env, args, meta) => {
+  const req = new Request('https://cronly.org/mcp', {
+    method: 'POST',
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'docs_search', arguments: args, ...(meta ? { _meta: meta } : {}) }
+    })
+  });
+  return mcp(req, env, { session: false, scopes: ['read'] }, async () => {
+    throw new Error('docs_search must not call the API');
+  });
+};
 beforeEach(() => resetDocsCache());
 
 it('docs_search answers from the published search index, free and without calling the API', async () => {

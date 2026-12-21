@@ -111,7 +111,14 @@ it('uses the minimum proof surcharge that passes its measured floor', () => {
   for (const op of ['run', 'hook']) for (let dba = 0; dba <= 6; dba++) expect(passesFloor(op, normalize('actions', action()), { dba })).toBe(true);
 });
 it('accepts only whole Authorization templates and refuses keys in bodies, URLs or DPoP', () => {
-  const invalid = [action({ body: '{{dba.hashbin.org}}' }), action({ url: 'https://hashbin.org/{{dba.hashbin.org}}' }), action({ headers: { Authorization: 'DBA {{dba.hashbin.org}}' } }), action({ headers: { Authorization: '{{dba.hashbin.org}}', DPoP: 'custom-proof' } }), action({ headers: { Authorization: '{{dba.cronly.org}}' } }), action({ headers: { Authorization: '{{dba.hashbin.org}}', authorization: '{{dba.subetha.us}}' } })];
+  const invalid = [
+    action({ body: '{{dba.hashbin.org}}' }),
+    action({ url: 'https://hashbin.org/{{dba.hashbin.org}}' }),
+    action({ headers: { Authorization: 'DBA {{dba.hashbin.org}}' } }),
+    action({ headers: { Authorization: '{{dba.hashbin.org}}', DPoP: 'custom-proof' } }),
+    action({ headers: { Authorization: '{{dba.cronly.org}}' } }),
+    action({ headers: { Authorization: '{{dba.hashbin.org}}', authorization: '{{dba.subetha.us}}' } })
+  ];
   for (const value of invalid) expect(() => validateConfig({ actions: { upload: normalize('actions', value) }, jobs: {}, secrets: {}, variables: {} }, { created_at: Date.now() })).toThrow();
 });
 

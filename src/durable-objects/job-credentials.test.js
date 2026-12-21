@@ -125,7 +125,17 @@ it('rotates retained keys after deletion/unlink, skips current versions and fail
 });
 it('pages retained identities without returning private state or losing filtered pages', async () => {
   const tx = storage();
-  for (let i = 0; i < 33; i++) await tx.put(`dba-job:job-${String(i).padStart(2, '0')}`, i < 32 ? { phase: 'retired' } : { phase: 'needs_attention', identity: { jkt: 'thumbprint', sealed: { key_version: 'old', ciphertext: 'private' } }, sealed: { key_version: 'old', ciphertext: 'credential' }, retention_deadline: 123 });
+  for (let i = 0; i < 33; i++) {
+    const entry = i < 32
+      ? { phase: 'retired' }
+      : {
+          phase: 'needs_attention',
+          identity: { jkt: 'thumbprint', sealed: { key_version: 'old', ciphertext: 'private' } },
+          sealed: { key_version: 'old', ciphertext: 'credential' },
+          retention_deadline: 123
+        };
+    await tx.put(`dba-job:job-${String(i).padStart(2, '0')}`, entry);
+  }
   const page = await account('job-dba-key-plan'); expect(page.items).toEqual([]); expect(page.next_cursor).toBeTypeOf('string');
   const next = await account('job-dba-key-plan', { cursor: page.next_cursor });
   expect(next.items).toEqual([{ name: 'job-32', jkt: 'thumbprint', key_version: 'old', state_key_version: 'old', status: 'needs_attention', retained_until: 123 }]);
