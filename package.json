@@ -12,6 +12,7 @@
     "deploy": "wrangler deploy",
     "lint": "eslint src scripts frontend workers test-utils --no-error-on-unmatched-pattern",
     "check:file-sizes": "node scripts/check-file-sizes.mjs",
+    "check:duplication": "node scripts/check-duplication.mjs",
     "test": "vitest run",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
@@ -36,6 +37,7 @@
   "devDependencies": {
     "@playwright/test": "1.57.0",
     "eslint": "8.57.1",
+    "jscpd": "^5.4.4",
     "todo": "github:curtcox/todo#v0.1.0",
     "vitest": "5.0.3",
     "wrangler": "4.153.0"

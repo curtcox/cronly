@@ -234,7 +234,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] Survey tools that would have flagged the 2026-12-20 review findings ^tool-survey needs:js who:claude done:2026-12-20
     Try each on the current tree and record what it finds against ^arch's findings: jscpd (duplication), dependency-cruiser (layers), ESLint rules (max-len, complexity, max-statements-per-line, no-restricted-syntax), tsc --checkJs with JSDoc types, knip (dead code), semgrep or repo tests for custom rules. Pick the ones worth their noise.
     Evaluated jscpd, dependency-cruiser vs AST layer check, ESLint density/complexity rules, tsc --checkJs, knip, and semgrep vs Vitest arch tests; recorded findings and selections in docs/ops/tool-survey-2026-12-20.md.
-  - [/] Duplicate-code detection in CI ^tool-duplication needs:js after:tool-survey who:claude
+  - [x] Duplicate-code detection in CI ^tool-duplication needs:js after:tool-survey who:claude done:2026-12-20
+    Added jscpd + scripts/check-duplication.mjs with shrinking baseline (6 pairs, 47 lines / 0.33%) wired into ci.yml and npm test (scripts/check-duplication.test.js). Evidence: docs/acceptance/2026-12-20.md.
   - [ ] Enforce the declared import layers in CI ^tool-layers needs:js after:tool-survey,layering
   - [ ] Stricter ESLint rules for density, complexity and repeated literals ^tool-lint needs:js after:tool-survey
     e.g. max-len, max-statements-per-line, complexity, and no-restricted-syntax for inline op-name arrays outside the registry.

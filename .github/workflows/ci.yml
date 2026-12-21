@@ -12,6 +12,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run check:file-sizes
+      - run: npm run check:duplication
       - run: npm test
       - run: npm audit --omit=dev
       - run: npx playwright install --with-deps chromium

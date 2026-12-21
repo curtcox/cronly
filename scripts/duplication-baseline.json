@@ -1,0 +1,11 @@
+{
+  "note": "Grandfathered duplicate-code line counts by file pair; entries may only shrink or be removed. Run `npm run check:duplication -- --update-baseline` after deduplicating.",
+  "pairs": {
+    "frontend/js/history.js <-> frontend/js/history.js": 7,
+    "scripts/docs/docs-site.mjs <-> scripts/docs/docs-site.mjs": 15,
+    "src/api/config.js <-> src/api/jobs.js": 8,
+    "src/durable-objects/account-read-operations.js <-> src/durable-objects/account-read-operations.js": 5,
+    "src/durable-objects/job-schedule.js <-> src/durable-objects/site-event-outbox.js": 7,
+    "src/executor/ai.js <-> src/executor/provider.js": 5
+  }
+}
