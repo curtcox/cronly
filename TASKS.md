@@ -236,7 +236,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
     Evaluated jscpd, dependency-cruiser vs AST layer check, ESLint density/complexity rules, tsc --checkJs, knip, and semgrep vs Vitest arch tests; recorded findings and selections in docs/ops/tool-survey-2026-12-20.md.
   - [x] Duplicate-code detection in CI ^tool-duplication needs:js after:tool-survey who:claude done:2026-12-20
     Added jscpd + scripts/check-duplication.mjs with shrinking baseline (6 pairs, 47 lines / 0.33%) wired into ci.yml and npm test (scripts/check-duplication.test.js). Evidence: docs/acceptance/2026-12-20.md.
-  - [/] Enforce the declared import layers in CI ^tool-layers needs:js after:tool-survey,layering who:claude
+  - [x] Enforce the declared import layers in CI ^tool-layers needs:js after:tool-survey,layering who:claude done:2026-12-20
+    Added AST import-layer and cycle checker (scripts/check-layers.mjs + test) enforcing AGENTS.md layers across 156 production modules / 607 imports with 0 cycles; wired into ci.yml and npm test. Evidence: docs/acceptance/2026-12-20.md.
   - [ ] Stricter ESLint rules for density, complexity and repeated literals ^tool-lint needs:js after:tool-survey
     e.g. max-len, max-statements-per-line, complexity, and no-restricted-syntax for inline op-name arrays outside the registry.
   - [ ] Type-check JSDoc so operation and RPC names are checked ^tool-types needs:js after:tool-survey
