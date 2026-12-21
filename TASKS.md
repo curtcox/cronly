@@ -241,7 +241,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] Stricter ESLint rules for density, complexity and repeated literals ^tool-lint needs:js after:tool-survey who:claude done:2026-12-20
     e.g. max-len, max-statements-per-line, complexity, and no-restricted-syntax for inline op-name arrays outside the registry.
     Added hard ESLint max-len (300) and inline op-name array rules in .eslintrc.cjs plus shrinking-baseline ratchet (max-len 160, max-statements-per-line 1, complexity 15) in scripts/check-lint-ratchet.mjs and npm test. Evidence: docs/acceptance/2026-12-20.md.
-  - [ ] Type-check JSDoc so operation and RPC names are checked ^tool-types needs:js after:tool-survey
+  - [/] Type-check JSDoc so operation and RPC names are checked ^tool-types needs:js after:tool-survey who:claude
     tsc --noEmit --checkJs with string-literal union types for op names (^op-registry) and DO operations (^do-ops).
   - [ ] Architecture tests for this repo's own rules ^tool-arch-tests needs:js,tests after:tool-survey
     Like the API_ROUTES test: charge() only via the metered helper, price/op literals only in the registry, no derived money fields stored. Semgrep or Vitest source scans.
