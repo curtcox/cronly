@@ -8,7 +8,11 @@ export const COST_POLICY = Object.freeze({
   changeBase: 20, readBase: 12, readPerJob: 1.2,
   revenueKept: 0.92, minimumMargin: 1.5,
   maxJobs: 100, newAccountMaxJobs: 10, concurrency: 10,
-  destinationRequestsPerMinute: 60, projectionBrakeCents: 5000,
+  destinationRequestsPerMinute: 60,
+  // Annual loss budget (PRINCIPLES.md §4.3.1; owner 2026-12-16): $300/year, matching DBA.
+  // The 30-day projected-loss brake is one twelfth of that ($25/month).
+  lossBudgetCentsPerYear: 30000,
+  projectionBrakeCents: 2500,
   // Includes redirects, test-job setup, alarms, pruning, refused retries and redelivery.
   // The tally meter adds its lease row's write on reserve and on commit, and the settlement alarm
   // when a run opens a settlement window (2026-12-09).

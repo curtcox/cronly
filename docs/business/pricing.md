@@ -151,7 +151,8 @@ deviation in AGENTS.md.
 
 These are conservative engineering estimates, not measured costs. L12's daily monitor
 compares measured Worker/DO totals plus a ledger allowance for Queue and sandbox usage, and
-brakes on missing or stale analytics. S3 recalibrates from real bills; S4 continues to lower
+brakes on missing or stale analytics or whenever projected 30-day uncovered loss exceeds $25
+(one twelfth of the $300/year [loss budget](../ops/loss-budget.md)). S3 recalibrates from real bills; S4 continues to lower
 the run bound. A price change applies to new reservations and quotes; existing holds keep
 their original maximum.
 

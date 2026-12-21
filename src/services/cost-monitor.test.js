@@ -5,7 +5,52 @@ import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { rpc } from '../rpc/rpc.js';
 import { measuredCost, runCostMonitor } from './cost-monitor.js';
+import { COST_POLICY } from '../utils/cost-policy.js';
 afterEach(() => vi.useRealTimers());
+it('keeps the 30-day cost brake within the $300/year loss budget and trips above $25', async () => {
+  expect(COST_POLICY.lossBudgetCentsPerYear).toBe(30000);
+  expect(12 * COST_POLICY.projectionBrakeCents).toBeLessThanOrEqual(COST_POLICY.lossBudgetCentsPerYear);
+
+  const env = await recoverySetup();
+  // One day of 833,333 µ$ observed cost with zero revenue projects to 24,999,990 µ$ (≤ $25): brake off.
+  env.ANALYTICS_FETCH.mockImplementationOnce(async () =>
+    Response.json({
+      data: {
+        viewer: {
+          accounts: [
+            {
+              workers: [],
+              invocations: [],
+              periodic: [{ sum: { duration: 0, rowsRead: 0, rowsWritten: 833333 } }],
+              storage: []
+            }
+          ]
+        }
+      }
+    })
+  );
+  expect(await runCostMonitor(env)).toMatchObject({ brake: false, projected_loss_microdollars: 24999990 });
+
+  // One day of 833,334 µ$ observed cost with zero revenue projects to 25,000,020 µ$ (> $25): brake on.
+  env.ANALYTICS_FETCH.mockImplementationOnce(async () =>
+    Response.json({
+      data: {
+        viewer: {
+          accounts: [
+            {
+              workers: [],
+              invocations: [],
+              periodic: [{ sum: { duration: 0, rowsRead: 0, rowsWritten: 833334 } }],
+              storage: []
+            }
+          ]
+        }
+      }
+    })
+  );
+  expect(await runCostMonitor(env)).toMatchObject({ brake: true, projected_loss_microdollars: 25000020 });
+});
+
 it('fails closed on missing or stale analytics and missing credentials', async () => {
   const env = { ENVIRONMENT: 'production' }; env.SAFETY = namespace(SafetyDO, env);
   expect((await rpc(env.SAFETY, 'global', 'status')).brake).toBe(true);
