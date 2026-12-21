@@ -9,7 +9,8 @@ const indexKey = (name, deadline) => `${PREFIX}${String(deadline).padStart(16, '
 /** Bound even an interrupted setup whose ticket/credential response never reached Cronly. */
 export async function retainJobCredential(tx, name, row, lifetimeSeconds) {
   const deadline = Date.now() + lifetimeSeconds * 1000 + JOB_APPROVAL_WINDOW_MS;
-  const key = indexKey(name, deadline); const value = { name, deadline };
+  const key = indexKey(name, deadline);
+  const value = { name, deadline };
   assert(new TextEncoder().encode(key + JSON.stringify(value)).length <= 256, 'job_access_size', 'Job expiry index exceeds its storage allowance', 502);
   if (row.retention_deadline) await tx.delete(indexKey(name, row.retention_deadline));
   row.retention_deadline = deadline;

@@ -45,7 +45,8 @@ export const MCP_TOOLS = [
     thirdParty: [],
     scope: 'run',
     description:
-      'Schedule once using explicit scheduling/execution quotes and an idempotency key. Execution is separately prepaid when due; cancellation can be too late.',
+      'Schedule once using explicit scheduling/execution quotes and an idempotency key. ' +
+      'Execution is separately prepaid when due; cancellation can be too late.',
     inputSchema: object(
       {
         name: string,

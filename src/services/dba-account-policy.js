@@ -11,4 +11,6 @@ export function linkApprovalSeconds(value = DBA_STATE_TTL_MS / 1000) {
 }
 
 /** True for a DBA credential id used as a key id; cronly API-key ids are hex digests. */
-export function isDbaKeyId(id) { return typeof id === 'string' && id.startsWith('crd_'); }
+export function isDbaKeyId(id) {
+  return typeof id === 'string' && id.startsWith('crd_');
+}

@@ -46,7 +46,8 @@ export async function consentOp(tx, { dba_account, types, version, refused = fal
 export async function queueRunEvent(tx, env, { hold, outcome, alarmBy }) {
   const type = outcome === 'success' ? 'run.finished' : outcome === 'failure' ? 'run.failed' : null;
   if (!type || !hold?.job) return null;
-  const consent = await tx.get(CONSENT); const link = await tx.get('dba-link');
+  const consent = await tx.get(CONSENT);
+  const link = await tx.get('dba-link');
   if (!consent?.types?.includes(type) || !link?.dba_account || !env.DBA_EVENTS_KEY || !siteEventSigningReady(env)) return null;
   if ((await tx.list({ prefix: SITE_EVENT_OUTBOX, limit: MAX_PENDING })).size >= MAX_PENDING) return null;
   const amount = price('site_event');
@@ -55,7 +56,14 @@ export async function queueRunEvent(tx, env, { hold, outcome, alarmBy }) {
   const jti = `run_${(await digest(hold.id)).slice(0, 32)}`;
   await metered(tx, 'site_event', { id: `site-event:${jti}` });
   const profile = await tx.get('profile');
-  const message = { kind: 'site-event', account: profile.id, dba_account: link.dba_account, type, jti, data: { job: hold.job, outcome, charged_microdollars: amount } };
+  const message = {
+    kind: 'site-event',
+    account: profile.id,
+    dba_account: link.dba_account,
+    type,
+    jti,
+    data: { job: hold.job, outcome, charged_microdollars: amount }
+  };
   await tx.put(`${SITE_EVENT_OUTBOX}${jti}`, message);
   await alarmBy(tx, Date.now() + 1000);
   return message;
@@ -94,11 +102,22 @@ export async function checkLowBalance(tx, env, { id, alarmBy }) {
   const { balance_microdollars: balance, held_microdollars: held } = await funds(tx);
   const available = balance - held;
   const low = await tx.get(LOW);
-  if (available >= LOW_BALANCE_MICRODOLLARS) { if (low) await tx.delete(LOW); return null; }
+  if (available >= LOW_BALANCE_MICRODOLLARS) {
+    if (low) await tx.delete(LOW);
+    return null;
+  }
   if (low) return null;
   const consent = await tx.get(CONSENT);
   if (!consent?.types?.includes('balance.low')) return null;
-  const staged = await queueAccountEvent(tx, env, { type: 'balance.low', id, alarmBy, data: { balance_microdollars: Math.max(0, available - price('account_event')), threshold_microdollars: LOW_BALANCE_MICRODOLLARS } });
+  const staged = await queueAccountEvent(tx, env, {
+    type: 'balance.low',
+    id,
+    alarmBy,
+    data: {
+      balance_microdollars: Math.max(0, available - price('account_event')),
+      threshold_microdollars: LOW_BALANCE_MICRODOLLARS
+    }
+  });
   if (staged) await tx.put(LOW, { at: Date.now(), jti: staged.jti });
   return staged;
 }

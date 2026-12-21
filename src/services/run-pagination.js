@@ -16,8 +16,21 @@ export function parseRunCursor(value) {
   if (value === undefined || value === null) return null;
   let position;
   try {
-    if (typeof value === 'string' && value.length <= 4096 && /^[a-zA-Z0-9_-]+$/.test(value)) position = JSON.parse(new TextDecoder().decode(unbase64url(value)));
+    if (typeof value === 'string' && value.length <= 4096 && /^[a-zA-Z0-9_-]+$/.test(value)) {
+      position = JSON.parse(new TextDecoder().decode(unbase64url(value)));
+    }
   } catch { /* Malformed cursors use the same structured error as invalid positions. */ }
-  assert(Array.isArray(position) && position.length === 3 && position[0] === 1 && Number.isSafeInteger(position[1]) && position[1] >= 0 && typeof position[2] === 'string' && position[2].length > 0 && position[2].length <= 1024, 'invalid_cursor', 'Invalid run cursor');
+  assert(
+    Array.isArray(position) &&
+      position.length === 3 &&
+      position[0] === 1 &&
+      Number.isSafeInteger(position[1]) &&
+      position[1] >= 0 &&
+      typeof position[2] === 'string' &&
+      position[2].length > 0 &&
+      position[2].length <= 1024,
+    'invalid_cursor',
+    'Invalid run cursor'
+  );
   return { created_at: position[1], id: position[2] };
 }

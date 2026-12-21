@@ -5,7 +5,10 @@ export class ApiError extends Error {
   /** @type {any} */
   lease;
   constructor(status, code, message, details = {}) {
-    super(message); this.status = status; this.code = code; this.details = details;
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.details = details;
   }
 }
 /** Reject an invalid request without leaking internal details. */
@@ -15,21 +18,37 @@ export function assert(condition, code, message, status = 400, details) {
 /** Serialize only explicitly public error messages (and an ApiError's own response headers). */
 export function errorResponse(error) {
   const headers = error instanceof ApiError && error.headers ? error.headers : {};
-  return Response.json({ error: error instanceof ApiError ? error.message : 'Internal error', code: error.code || 'internal_error', ...(error.details || {}) }, { status: error.status || 500, headers });
+  return Response.json(
+    {
+      error: error instanceof ApiError ? error.message : 'Internal error',
+      code: error.code || 'internal_error',
+      ...(error.details || {})
+    },
+    { status: error.status || 500, headers }
+  );
 }
 /** Read bounded UTF-8, including chunked webhook requests. */
 export async function readText(request, maxBytes = 300000) {
   const reader = request.body?.getReader();
   if (!reader) return '';
-  let size = 0; const chunks = [];
+  let size = 0;
+  const chunks = [];
   while (true) {
-    const { value, done } = await reader.read(); if (done) break;
+    const { value, done } = await reader.read();
+    if (done) break;
     size += value.length;
-    if (size > maxBytes) { await reader.cancel(); throw new ApiError(413, 'body_too_large', 'Request body too large'); }
+    if (size > maxBytes) {
+      await reader.cancel();
+      throw new ApiError(413, 'body_too_large', 'Request body too large');
+    }
     chunks.push(value);
   }
-  const bytes = new Uint8Array(size); let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
   return new TextDecoder().decode(bytes);
 }
 /** Parse a bounded request object without trusting Content-Length. */
@@ -37,8 +56,11 @@ export async function readJson(request, maxBytes = 300000) {
   if (!request.body) return {};
   const text = await readText(request, maxBytes);
   let value;
-  try { value = JSON.parse(text); }
-  catch { throw new ApiError(400, 'invalid_json', 'Invalid JSON'); }
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new ApiError(400, 'invalid_json', 'Invalid JSON');
+  }
   assert(value !== null && typeof value === 'object' && !Array.isArray(value), 'invalid_json', 'Expected a JSON object');
   return value;
 }

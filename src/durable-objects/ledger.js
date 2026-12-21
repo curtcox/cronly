@@ -14,11 +14,18 @@ import { money } from '../utils/money.js';
  * may be spent right now is the local lease (`spendable_microdollars`).
  */
 export async function funds(tx) {
-  const state = await accountMoney(tx); const account = await tallyAccount(tx);
+  const state = await accountMoney(tx);
+  const account = await tallyAccount(tx);
   const holds = await listHolds(tx, state);
   const held = holds.reduce((sum, h) => sum + h.amount, 0);
   const meter = account ? await localFunds(tx).state(account) : null;
-  return { balance_microdollars: (meter?.allowance_microdollars || 0) + held, held_microdollars: held, spendable_microdollars: meter?.remaining_microdollars || 0, tally_account: account, holds };
+  return {
+    balance_microdollars: (meter?.allowance_microdollars || 0) + held,
+    held_microdollars: held,
+    spendable_microdollars: meter?.remaining_microdollars || 0,
+    tally_account: account,
+    holds
+  };
 }
 // Budget counters share the two account summary writes. Keep reading old counters
 // until each job/key first settles in that period; no bulk migration is needed.
@@ -27,19 +34,25 @@ async function budgetSpent(tx, metric, kind, id, period) {
 }
 // Both durable reservations and immediate charges enforce the same funds and caps.
 async function reservation(tx, args, now, immediate = false) {
-  money(args.amount); assert(args.amount > 0, 'invalid_money', 'Reservation must be positive');
+  money(args.amount);
+  assert(args.amount > 0, 'invalid_money', 'Reservation must be positive');
   const prior = await getHold(tx, args.id) || await tx.get(`receipt:${args.id}`);
   if (prior) return { ...prior, duplicate: true };
   const { holds, tally_account: account } = await funds(tx);
   if (!account) throw linkRequired(args.amount);
   // Funds first, then budgets, and nothing is written until both pass: a refusal stays write-free.
-  const local = localFunds(tx, now); const lease = await local.state(account);
-  if (lease.withdrawal_pending || lease.remaining_microdollars < args.amount) throw leaseShort(account, args.amount, { needed_microdollars: args.amount - lease.remaining_microdollars });
-  const day = new Date(now).toISOString().slice(0, 10); const month = day.slice(0, 7);
+  const local = localFunds(tx, now);
+  const lease = await local.state(account);
+  if (lease.withdrawal_pending || lease.remaining_microdollars < args.amount) {
+    throw leaseShort(account, args.amount, { needed_microdollars: args.amount - lease.remaining_microdollars });
+  }
+  const day = new Date(now).toISOString().slice(0, 10);
+  const month = day.slice(0, 7);
   for (const [kind, id, budget] of [['job', args.job, args.budget], ['key', args.key_id, args.key_budget]]) {
     if (!id || !budget) continue;
     for (const [window, period] of [['day', day], ['month', month]]) {
-      const limit = budget[window]; if (limit === undefined || limit === null) continue;
+      const limit = budget[window];
+      if (limit === undefined || limit === null) continue;
       money(limit);
       const metric = await accountMetric(tx, period);
       const spent = await budgetSpent(tx, metric, kind, id, period);
@@ -62,7 +75,8 @@ export async function reserve(tx, args, now = Date.now(), activity) {
 }
 /** Settle once, releasing unused credit. Expired holds are charged in full. */
 export async function settle(tx, id, actual, now = Date.now()) {
-  money(actual); const hold = await getHold(tx, id) || await tx.get(`receipt:${id}`);
+  money(actual);
+  const hold = await getHold(tx, id) || await tx.get(`receipt:${id}`);
   assert(hold, 'unknown_hold', 'Reservation not found', 404);
   return settleReservation(tx, hold, actual, now);
 }

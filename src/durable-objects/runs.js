@@ -20,7 +20,14 @@ function prepared(hold) {
   const execution = hold.execution;
   return {
     id: hold.id, amount: hold.amount, settled: hold.settled, job: execution?.job,
-    pending: { created_at: hold.created_at, expires_at: hold.expires_at, key_id: hold.key_id, trigger: execution?.trigger, scheduled_at: execution?.scheduled_at, attempt: execution?.attempt || 0 },
+    pending: {
+      created_at: hold.created_at,
+      expires_at: hold.expires_at,
+      key_id: hold.key_id,
+      trigger: execution?.trigger,
+      scheduled_at: execution?.scheduled_at,
+      attempt: execution?.attempt || 0
+    },
     retry: execution?.job.retries ? { input: execution.input || {} } : undefined
   };
 }

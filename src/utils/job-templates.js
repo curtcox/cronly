@@ -25,7 +25,11 @@ export function validateJobTemplate(action) {
   const contains = value => /\{\{\s*dba\./.test(String(value));
   assert(!contains(action.url) && !contains(action.body), 'invalid_job_template', 'Job credentials belong only in a whole Authorization header');
   for (const [name, value] of Object.entries(action.headers || {})) {
-    assert(!contains(value) || (name.toLowerCase() === 'authorization' && audience), 'invalid_job_template', 'Use {{dba.hashbin.org}}, {{dba.subetha.us}} or {{dba.devicebasedauth.org}} as the entire Authorization header');
+    assert(
+      !contains(value) || (name.toLowerCase() === 'authorization' && audience),
+      'invalid_job_template',
+      'Use {{dba.hashbin.org}}, {{dba.subetha.us}} or {{dba.devicebasedauth.org}} as the entire Authorization header'
+    );
     if (audience) assert(name.toLowerCase() !== 'dpop', 'invalid_job_template', 'Job DPoP proofs are generated for each request');
   }
 }

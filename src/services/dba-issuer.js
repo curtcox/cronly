@@ -17,7 +17,11 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
  */
 export function dbaIssuer(env) {
   let url;
-  try { url = new URL(env?.DBA_ISSUER || DBA_DEFAULT_ISSUER); } catch { return null; }
+  try {
+    url = new URL(env?.DBA_ISSUER || DBA_DEFAULT_ISSUER);
+  } catch {
+    return null;
+  }
   if (url.pathname !== '/' || url.search || url.hash || url.username || url.password) return null;
   const local = env?.ENVIRONMENT === 'local' && url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname);
   return url.protocol === 'https:' || local ? url.origin : null;
@@ -58,7 +62,8 @@ export function dbaVerifier(env) {
 
 /** OIDC client for linking a cronly account to a DBA account (authorization code + PKCE). */
 export function dbaOidc(env) {
-  const issuer = requireDbaIssuer(env); const redirectUri = `${env.APP_ORIGIN}/auth/dba/callback`;
+  const issuer = requireDbaIssuer(env);
+  const redirectUri = `${env.APP_ORIGIN}/auth/dba/callback`;
   const key = `${issuer} ${redirectUri}`;
   if (!oidcClients.has(key)) oidcClients.set(key, createOidcClient({ clientId: DBA_AUDIENCE, redirectUri, issuer, fetch: dbaFetch }));
   return oidcClients.get(key);
@@ -86,7 +91,9 @@ export async function pushedDbaRevoked(env, status) {
   } catch { return false; } // The signed status list remains authoritative on storage failure.
 }
 /** Forget pushed-status caches after a verified webhook delivery (and in tests). */
-export function forgetPushedDbaRevocations() { pushed = null; }
+export function forgetPushedDbaRevocations() {
+  pushed = null;
+}
 
 /**
  * Is this credential's status entry revoked (pushed, or set in DBA's status list)? Throws when

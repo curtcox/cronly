@@ -41,11 +41,13 @@ export async function closeAccount(tx, args) {
   if (profile.closed_at) return { closed: true, closed_at: profile.closed_at, previous_dba_account: null };
   const { held_microdollars } = await funds(tx);
   assert(held_microdollars === 0 && (await listHolds(tx)).length === 0, 'runs_in_progress', 'Wait for running work to settle, then delete the account', 409);
-  const now = Date.now(); let deleted = 0;
+  const now = Date.now();
+  let deleted = 0;
   for (const kind of COLLECTIONS) {
     for (const key of (await tx.list({ prefix: `def:${kind}:` })).keys()) {
       const name = key.slice(`def:${kind}:`.length);
-      await tx.delete(key); deleted++;
+      await tx.delete(key);
+      deleted++;
       if (kind === 'jobs') {
         await tx.put(`sync:${name}`, { name, account: profile.id, version: crypto.randomUUID() });
         await stopJobBroker(tx, profile.id, name);
@@ -54,12 +56,16 @@ export async function closeAccount(tx, args) {
   }
   let revoked = 0;
   for (const [key, record] of await tx.list({ prefix: 'key:' })) {
-    if (!record.revoked) { await tx.put(key, { ...record, revoked: true }); revoked++; }
+    if (!record.revoked) {
+      await tx.put(key, { ...record, revoked: true });
+      revoked++;
+    }
   }
   const { previous } = await dbaAccountOp(tx, { op: 'dba-unlink' });
   await dbaAccountOp(tx, { op: 'end-session', all: true });
   await tx.put('profile', { ...profile, closed_at: now });
   await tx.put(`audit:${now}:close`, { kind: 'account.closed', definitions_deleted: deleted, keys_revoked: revoked, created_at: now });
-  const alarm = await tx.getAlarm(); if (alarm === null || alarm > now + 1000) await tx.setAlarm(now + 1000);
+  const alarm = await tx.getAlarm();
+  if (alarm === null || alarm > now + 1000) await tx.setAlarm(now + 1000);
   return { closed: true, closed_at: now, definitions_deleted: deleted, keys_revoked: revoked, previous_dba_account: previous };
 }

@@ -16,7 +16,15 @@ async function eventToken(env, dbaAccount) {
     body: JSON.stringify({ account: dbaAccount, source: 'cronly.org' })
   });
   const body = await response.json().catch(() => ({}));
-  if (response.ok && typeof body.token === 'string' && typeof body.topic === 'string' && TOPIC.test(body.topic) && Array.isArray(body.types)) return { token: body.token, topic: body.topic, types: body.types };
+  if (
+    response.ok &&
+    typeof body.token === 'string' &&
+    typeof body.topic === 'string' &&
+    TOPIC.test(body.topic) &&
+    Array.isArray(body.types)
+  ) {
+    return { token: body.token, topic: body.topic, types: body.types };
+  }
   if (['events_paused', 'source_not_allowed'].includes(body.code)) return { refused: true };
   throw new Error('event token unavailable');
 }
@@ -40,8 +48,15 @@ export async function deliverSiteEvent(message, env) {
   const { account, dba_account: dbaAccount, type, jti, data } = message.body;
   try {
     const grant = await eventToken(env, dbaAccount);
-    if (grant.refused) { await doRpc(env, 'ACCOUNTS', account, 'site-events-consent', { dba_account: dbaAccount, refused: true }); message.ack(); return; }
-    if (!grant.types.includes(type)) { message.ack(); return; }
+    if (grant.refused) {
+      await doRpc(env, 'ACCOUNTS', account, 'site-events-consent', { dba_account: dbaAccount, refused: true });
+      message.ack();
+      return;
+    }
+    if (!grant.types.includes(type)) {
+      message.ack();
+      return;
+    }
     const event = await signCronlyEvent(env, { acct: dbaAccount, jti, type, data });
     const response = await (env.SUBETHA_FETCH || fetch)(jobTransportUrl(env, `https://subetha.us/${grant.topic}`), {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(3000),

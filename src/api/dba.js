@@ -39,7 +39,9 @@ export async function dbaLink(route, request, env, auth) {
       if (dryRun) return meterQuote('dba_link');
       await doRpc(env, 'ACCOUNTS', auth.account, 'rate-limit', { id: 'dba-link', limit: 10 });
       const { url, state } = await reach(() => dbaOidc(env).begin());
-      const { expires_at, cost_microdollars, charge_on_completion } = await doRpc(env, 'ACCOUNTS', auth.account, 'dba-link-begin', { oidc: state, approval_timeout_seconds });
+      const { expires_at, cost_microdollars, charge_on_completion } = await doRpc(
+        env, 'ACCOUNTS', auth.account, 'dba-link-begin', { oidc: state, approval_timeout_seconds }
+      );
       return { url, expires_at, cost_microdollars, charge_on_completion };
     }
     case 'dba-link-finish': {
@@ -77,9 +79,19 @@ async function claim(env, dbaAccount, account) {
   let result = await doRpc(env, 'DBA_LINKS', dbaAccount, 'claim', { account });
   if (result.claimed) return;
   const holder = await doRpc(env, 'ACCOUNTS', result.account, 'dba-link-status');
-  assert(holder.dba_account !== dbaAccount, 'dba_account_linked', 'This devicebasedauth.org account is already linked to another cronly account; unlink it there first', 409);
+  assert(
+    holder.dba_account !== dbaAccount,
+    'dba_account_linked',
+    'This devicebasedauth.org account is already linked to another cronly account; unlink it there first',
+    409
+  );
   result = await doRpc(env, 'DBA_LINKS', dbaAccount, 'claim', { account, replace: result.account });
-  assert(result.claimed, 'dba_account_linked', 'This devicebasedauth.org account is already linked to another cronly account; unlink it there first', 409);
+  assert(
+    result.claimed,
+    'dba_account_linked',
+    'This devicebasedauth.org account is already linked to another cronly account; unlink it there first',
+    409
+  );
 }
 
 /** The account's view, confirmed against the global index (a superseded link reads as unlinked). */

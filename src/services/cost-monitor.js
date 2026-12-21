@@ -5,19 +5,30 @@ import { assert } from '../utils/errors.js';
 // or truncated datasets. Namespace filters are required in a shared Cloudflare account.
 // cronly uses SQLite DOs. The legacy storage dataset groups namespace ID arrays;
 // SQL storage exposes individual namespaces, which must stay separate before summing maxima.
-export const USAGE_QUERY = `query Costs($account: string!, $start: Time!, $end: Time!, $scripts: [string!], $namespaces: [string!]) {
+export const USAGE_QUERY =
+  `query Costs($account: string!, $start: Time!, $end: Time!, $scripts: [string!], $namespaces: [string!]) {
  viewer { accounts(filter: {accountTag: $account}) {
   workers: workersInvocationsAdaptive(limit: 10, filter: {datetime_geq: $start, datetime_lt: $end, scriptName_in: $scripts}) { sum { requests cpuTimeUs } }
-  invocations: durableObjectsInvocationsAdaptiveGroups(limit: 10, filter: {datetime_geq: $start, datetime_lt: $end, namespaceId_in: $namespaces}) { sum { requests } }
-  periodic: durableObjectsPeriodicGroups(limit: 10, filter: {datetime_geq: $start, datetime_lt: $end, namespaceId_in: $namespaces}) { sum { duration rowsRead rowsWritten } }
-  storage: durableObjectsSqlStorageGroups(limit: 1000, filter: {datetime_geq: $start, datetime_lt: $end, namespaceId_in: $namespaces}) { max { storedBytes } dimensions { namespaceId } }
+` +
+  '  invocations: durableObjectsInvocationsAdaptiveGroups(limit: 10, ' +
+  'filter: {datetime_geq: $start, datetime_lt: $end, namespaceId_in: $namespaces}) { sum { requests } }\n' +
+  '  periodic: durableObjectsPeriodicGroups(limit: 10, ' +
+  'filter: {datetime_geq: $start, datetime_lt: $end, namespaceId_in: $namespaces}) ' +
+  '{ sum { duration rowsRead rowsWritten } }\n' +
+  '  storage: durableObjectsSqlStorageGroups(limit: 1000, ' +
+  'filter: {datetime_geq: $start, datetime_lt: $end, namespaceId_in: $namespaces}) ' +
+  `{ max { storedBytes } dimensions { namespaceId } }
  } }
 }`;
 /** Reject missing metrics rather than quietly substituting zero cost (hashbin convention). */
 export function measuredCost(account) {
   const sum = (rows, field, group = 'sum') => {
     assert(Array.isArray(rows) && rows.length < (group === 'max' ? 1000 : 10), 'analytics_incomplete', 'Analytics dataset missing or truncated', 503);
-    return rows.reduce((total, row) => { const value = row[group]?.[field]; assert(Number.isFinite(value) && value >= 0, 'analytics_incomplete', 'Billing metric is unavailable', 503); return total + value; }, 0);
+    return rows.reduce((total, row) => {
+      const value = row[group]?.[field];
+      assert(Number.isFinite(value) && value >= 0, 'analytics_incomplete', 'Billing metric is unavailable', 503);
+      return total + value;
+    }, 0);
   };
   return Math.ceil(
     sum(account.workers, 'requests') * C.workerRequest +

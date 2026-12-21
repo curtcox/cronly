@@ -16,7 +16,11 @@ export class OutboundGateway extends WorkerEntrypoint {
       const url = validateDestination(request.url);
       assert(!request.headers.has('upgrade'), 'unsupported_protocol', 'Protocol upgrades are disabled');
       await doRpc(this.env, 'ACCOUNTS', token.account, 'gateway-request', { id: token.id, host: destinationHostname(url) });
-      const headers = new Headers(request.headers); headers.delete('x-cronly-capability'); headers.delete('host'); headers.delete('connection'); headers.delete('content-length');
+      const headers = new Headers(request.headers);
+      headers.delete('x-cronly-capability');
+      headers.delete('host');
+      headers.delete('connection');
+      headers.delete('content-length');
       return fetch(new Request(request, { headers, redirect: 'manual', signal: AbortSignal.timeout(30000) }));
     } catch (error) { return errorResponse(error); }
   }

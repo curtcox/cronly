@@ -10,7 +10,10 @@ import { operationHandler } from '../utils/do-operation.js';
  * The claim alone authorizes nothing: the named AccountDO's `dba-link` row must confirm it.
  */
 export class DbaLinkDO {
-  constructor(ctx, env) { this.storage = ctx.storage; this.env = env; }
+  constructor(ctx, env) {
+    this.storage = ctx.storage;
+    this.env = env;
+  }
   async fetch(request) {
     try {
       const args = await request.json();

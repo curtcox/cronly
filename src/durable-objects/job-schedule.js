@@ -8,7 +8,10 @@ const OUTBOX = 'dba-job-outbox:';
 const RETIRE_WATCHDOG = 'dba-job-watchdog:';
 const WATCHDOG_MS = 10 * 60000;
 const bytes = value => new TextEncoder().encode(JSON.stringify(value)).length;
-async function alarmBy(tx, at) { const alarm = await tx.getAlarm(); if (alarm === null || alarm > at) await tx.setAlarm(at); }
+async function alarmBy(tx, at) {
+  const alarm = await tx.getAlarm();
+  if (alarm === null || alarm > at) await tx.setAlarm(at);
+}
 
 /** Keep at most 100 small active-job entries, charged to those jobs' broker operations. */
 export async function syncJobSchedule(tx, name, row) {
@@ -24,7 +27,8 @@ export async function syncJobSchedule(tx, name, row) {
   assert(entries.length <= 100, 'job_limit', 'At most 100 active job credentials');
   entries.sort((a, b) => a.at - b.at || a.name.localeCompare(b.name));
   if (JSON.stringify(entries) !== JSON.stringify(prior)) {
-    if (entries.length) await tx.put(SCHEDULE, entries); else await tx.delete(SCHEDULE);
+    if (entries.length) await tx.put(SCHEDULE, entries);
+    else await tx.delete(SCHEDULE);
   }
   if (entries.length) await alarmBy(tx, Math.max(Date.now() + 1000, entries[0].at));
 }
@@ -46,12 +50,16 @@ export async function queueJobTask(tx, account, name, row, task, id) {
 
 /** A definition deletion or account unlink stops access in the same transaction. */
 export async function stopJobBroker(tx, account, name) {
-  const key = `dba-job:${name}`; const row = await tx.get(key);
+  const key = `dba-job:${name}`;
+  const row = await tx.get(key);
   if (!row?.identity || ['retired', 'retiring', 'needs_attention'].includes(row.phase)) return;
-  row.phase = 'retiring'; row.retirement_attempts = 0;
-  delete row.approval_url; delete row.queue_deadline;
+  row.phase = 'retiring';
+  row.retirement_attempts = 0;
+  delete row.approval_url;
+  delete row.queue_deadline;
   assert(bytes(row) <= 20 * 1024, 'job_access_size', 'Job state exceeds its storage allowance', 502);
-  await tx.put(key, row); await syncJobSchedule(tx, name, row);
+  await tx.put(key, row);
+  await syncJobSchedule(tx, name, row);
   await queueJobTask(tx, account, name, row, 'retire', `retire:${row.identity.jkt}`);
 }
 
@@ -61,11 +69,18 @@ export async function runDueJobTask(object) {
   try {
     await object.storage.transaction(async tx => {
       due = (await tx.get(SCHEDULE) || [])[0];
-      if (!due || due.at > Date.now()) { due = null; return; }
+      if (!due || due.at > Date.now()) {
+        due = null;
+        return;
+      }
       const row = await tx.get(`dba-job:${due.name}`);
-      if (!row?.identity || row.identity.jkt !== due.jkt) { await syncJobSchedule(tx, due.name, row); return; }
+      if (!row?.identity || row.identity.jkt !== due.jkt) {
+        await syncJobSchedule(tx, due.name, row);
+        return;
+      }
       if (due.watchdog) {
-        await object.dispatch(tx, { op: 'job-dba-maintenance-pause', name: due.name, jkt: due.jkt, id: due.watchdog }); return;
+        await object.dispatch(tx, { op: 'job-dba-maintenance-pause', name: due.name, jkt: due.jkt, id: due.watchdog });
+        return;
       }
       const profile = await tx.get('profile');
       const id = `auto:${await digest(row.meta.jti || `${row.meta.cid}:${row.meta.exp}`)}`;
@@ -114,7 +129,9 @@ export async function runRetirementWatchdog(object) {
     if (!entry || entry[1].at > Date.now()) return;
     const [key, watch] = entry;
     const row = await tx.get(`dba-job:${watch.name}`);
-    if (row?.identity?.jkt === watch.jkt && row.phase === 'retiring') await object.dispatch(tx, { op: 'job-dba-maintenance-pause', name: watch.name, jkt: watch.jkt, retiring: true });
+    if (row?.identity?.jkt === watch.jkt && row.phase === 'retiring') {
+      await object.dispatch(tx, { op: 'job-dba-maintenance-pause', name: watch.name, jkt: watch.jkt, retiring: true });
+    }
     await tx.delete(key);
     const next = await nextRetirementWatchdog(tx);
     if (next) await alarmBy(tx, Math.max(Date.now() + 1000, next));

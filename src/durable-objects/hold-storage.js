@@ -20,7 +20,8 @@ export async function getHold(tx, id) {
 
 /** Small snapshots share the balance row; large or legacy holds stay standalone. */
 export async function putHold(tx, hold, activity) {
-  const state = await accountMoney(tx); const holds = state.holds || [];
+  const state = await accountMoney(tx);
+  const holds = state.holds || [];
   const activityChanged = activity && await recordRun(tx, activity.name, activity.now, activity.items, state);
   const maxBytes = state.run_activity ? ACCOUNT_STATE_LIMITS.holdsWithActivityBytes : ACCOUNT_STATE_LIMITS.holdBytes;
   const index = holds.findIndex(item => item.id === hold.id);

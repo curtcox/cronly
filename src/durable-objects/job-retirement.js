@@ -8,10 +8,15 @@ export const JOB_RETIREMENT_ATTEMPTS = 5;
 const sealedName = name => `dba:job:${name}:state`;
 const done = row => !row || row.phase === 'retired';
 function confirmed(row) {
-  row.phase = 'retired'; row.upstream_revoked = true;
+  row.phase = 'retired';
+  row.upstream_revoked = true;
   // Retried starts may have unknown tickets. Their key stays until the safe deadline.
-  if (row.start_attempts === 1) { delete row.identity; delete row.sealed; }
-  delete row.retire_nonce; delete row.request;
+  if (row.start_attempts === 1) {
+    delete row.identity;
+    delete row.sealed;
+  }
+  delete row.retire_nonce;
+  delete row.request;
 }
 
 async function handleJobStop(tx, args, { key, row, save }) {

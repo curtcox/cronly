@@ -11,12 +11,26 @@ import { assert } from '../utils/errors.js';
  */
 export async function readExcerpt(response, secrets, max = 8192) {
   if (!response.body) return { text: '', truncated: false };
-  const reader = response.body.getReader(); const decoder = new TextDecoder(); let text = ''; let bytes = 0; let complete = false; let cut = false;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let bytes = 0;
+  let complete = false;
+  let cut = false;
   try {
     while (bytes < 131072) {
-      const { value, done } = await reader.read(); if (done) { complete = true; break; }
-      const chunk = value.subarray(0, 131072 - bytes); bytes += chunk.length; text += decoder.decode(chunk, { stream: true });
-      if (chunk.length < value.length) { cut = true; break; }
+      const { value, done } = await reader.read();
+      if (done) {
+        complete = true;
+        break;
+      }
+      const chunk = value.subarray(0, 131072 - bytes);
+      bytes += chunk.length;
+      text += decoder.decode(chunk, { stream: true });
+      if (chunk.length < value.length) {
+        cut = true;
+        break;
+      }
     }
     // A body of exactly the cap is complete only if the next read ends it.
     if (!complete && !cut) complete = (await reader.read()).done;
@@ -90,18 +104,35 @@ export async function executeHttp(execution, context, env, secrets) {
   const audience = jobAudience(action);
   const redactions = { ...secrets };
   const broker = audience ? jobHttpSigner(env, context, redactions) : null;
-  const url = render(action.url, context); const headers = Object.fromEntries(Object.entries(action.headers).map(([name, value]) => [name, audience && name.toLowerCase() === 'authorization' ? value : render(value, context)]));
+  const url = render(action.url, context);
+  const headers = Object.fromEntries(
+    Object.entries(action.headers).map(([name, value]) => [
+      name,
+      audience && name.toLowerCase() === 'authorization' ? value : render(value, context)
+    ])
+  );
   const body = render(action.body, context);
   const request = new Request(url, { method: action.method, headers, body: ['GET', 'HEAD'].includes(action.method) ? undefined : body });
-  const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), action.timeout_seconds * 1000);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), action.timeout_seconds * 1000);
   const started = Date.now();
   try {
     const { response, subrequests } = await guardedFetch(request, env, context.account.id, controller.signal, action.follow_redirects ? 5 : 0, 6, broker);
     const excerpt = await readExcerpt(response, redactions);
     const contentType = response.headers.get('content-type');
-    return { status: action.success_status.some(([min, max]) => response.status >= min && response.status <= max) ? 'success' : 'failure', http_status: response.status, subrequests, duration_ms: Date.now() - started,
-      request: redact(JSON.stringify({ url, method: action.method, headers, body }), redactions).slice(0, 4096), response_headers: redact(JSON.stringify(Object.fromEntries(response.headers)), redactions).slice(0, 2048), response_excerpt: excerpt.text,
+    return {
+      status: action.success_status.some(([min, max]) => response.status >= min && response.status <= max)
+        ? 'success'
+        : 'failure',
+      http_status: response.status,
+      subrequests,
+      duration_ms: Date.now() - started,
+      request: redact(JSON.stringify({ url, method: action.method, headers, body }), redactions).slice(0, 4096),
+      response_headers: redact(JSON.stringify(Object.fromEntries(response.headers)), redactions).slice(0, 2048),
+      response_excerpt: excerpt.text,
       // Kept apart from the bounded headers so a run's result can always state them (services/run-result.js).
-      content_type: contentType === null ? null : redact(contentType, redactions).slice(0, 256), response_truncated: excerpt.truncated };
+      content_type: contentType === null ? null : redact(contentType, redactions).slice(0, 256),
+      response_truncated: excerpt.truncated
+    };
   } finally { clearTimeout(timeout); }
 }

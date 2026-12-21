@@ -37,11 +37,15 @@ export const DOCS_SEARCH_TOOL = docsSearchTool('cronly.org');
  * @returns {Promise<{ query: string, results: object[] }>}
  */
 export async function docsSearch(env, args) {
-  try { return await docsFor(env).search(args); } catch (error) {
+  try {
+    return await docsFor(env).search(args);
+  } catch (error) {
     if (error instanceof DocsMcpError) throw new ApiError(error.status, error.code, error.message);
     throw error;
   }
 }
 
 /** Forget the cached index (tests). */
-export function resetDocsCache() { docs = null; }
+export function resetDocsCache() {
+  docs = null;
+}

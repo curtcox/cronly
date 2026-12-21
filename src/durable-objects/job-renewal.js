@@ -11,7 +11,15 @@ import { keyBudget } from './definitions.js';
 import { meterQuote } from '../utils/pricing.js';
 
 export const JOB_RENEWAL_ATTEMPTS = 3;
-const meta = payload => ({ cid: payload.cid, sub: payload.sub, jti: payload.jti, aud: payload.aud, iat: payload.iat, exp: payload.exp, status: payload.status.status_list });
+const meta = payload => ({
+  cid: payload.cid,
+  sub: payload.sub,
+  jti: payload.jti,
+  aud: payload.aud,
+  iat: payload.iat,
+  exp: payload.exp,
+  status: payload.status.status_list
+});
 const sealedName = name => `dba:job:${name}:state`;
 
 async function assertRenewalPreconditions(tx, row, job, args, env) {

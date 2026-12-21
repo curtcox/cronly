@@ -26,7 +26,8 @@ function httpActionFields(action) {
       <label class="wide">Body<textarea name="body" rows="4">${e(action.body || '')}</textarea></label>
       <label class="wide">Success status ranges / JSON<textarea name="success_status" rows="2">${json(action.success_status || [[200, 299]])}</textarea></label>
     </div>
-    <label class="check"><input type="checkbox" name="follow_redirects" ${action.follow_redirects ? 'checked' : ''}>Follow redirects (up to five; destinations checked)</label>
+    <label class="check"><input type="checkbox" name="follow_redirects"
+      ${action.follow_redirects ? 'checked' : ''}>Follow redirects (up to five; destinations checked)</label>
   </div>`;
 }
 
@@ -53,11 +54,14 @@ function aiActionFields(action) {
       <label>Provider<select name="provider">${providers}</select></label>
       <label>Model<input name="model" placeholder="claude-haiku-5-5" value="${e(action.model || '')}"></label>
       <label>Max output tokens<input name="max_tokens" type="number" min="1" max="8192" value="${e(action.max_tokens || 1024)}"></label>
-      <label>Model timeout / seconds<input name="ai_timeout_seconds" type="number" min="1" max="60" value="${e(action.type === 'ai' ? action.timeout_seconds : 30)}"></label>
-      <label class="wide">Provider link (optional)<input name="link" placeholder="lnk_… (needed when several links serve this model)" value="${e(action.link || '')}"></label>
+      <label>Model timeout / seconds<input name="ai_timeout_seconds" type="number" min="1" max="60"
+        value="${e(action.type === 'ai' ? action.timeout_seconds : 30)}"></label>
+      <label class="wide">Provider link (optional)<input name="link"
+        placeholder="lnk_… (needed when several links serve this model)" value="${e(action.link || '')}"></label>
       <label class="wide">System (optional)<textarea name="system" rows="2">${e(action.system || '')}</textarea></label>
       <label class="wide">Prompt<textarea name="prompt" rows="5" placeholder="Summarize the alert for {{var.team}}">${e(action.prompt || '')}</textarea></label>
-      <label class="wide">Output schema / JSON (optional)<textarea name="output_schema" rows="4" placeholder='${schemaPlaceholder}'>${action.output_schema ? json(action.output_schema) : ''}</textarea></label>
+      <label class="wide">Output schema / JSON (optional)<textarea name="output_schema" rows="4"
+        placeholder='${schemaPlaceholder}'>${action.output_schema ? json(action.output_schema) : ''}</textarea></label>
     </div>
     <p class="note">
       Calls the model through devicebasedauth.org with this job's own access (give it devicebasedauth.org access below)
@@ -78,12 +82,15 @@ function agentSessionFields(action) {
       <label>Agent id<input name="agent" placeholder="agent_…" value="${e(action.agent || '')}"></label>
       <label>Environment id<input name="environment_id" placeholder="env_…" value="${e(action.environment_id || '')}"></label>
       <label>Session budget / cents (optional)<input name="budget_cents" type="number" min="1" max="100000" value="${e(action.budget_cents || '')}"></label>
-      <label>Wait timeout / seconds<input name="session_timeout_seconds" type="number" min="5" max="60" value="${e(isSession ? action.timeout_seconds : 60)}"></label>
+      <label>Wait timeout / seconds<input name="session_timeout_seconds" type="number" min="5" max="60"
+        value="${e(isSession ? action.timeout_seconds : 60)}"></label>
       <label class="wide">Provider link (optional)<input name="session_link" placeholder="lnk_…" value="${e(isSession ? action.link || '' : '')}"></label>
-      <label class="wide">Prompt<textarea name="session_prompt" rows="5" placeholder="Triage the alert for {{var.team}}">${e(isSession ? action.prompt || '' : '')}</textarea></label>
+      <label class="wide">Prompt<textarea name="session_prompt" rows="5"
+        placeholder="Triage the alert for {{var.team}}">${e(isSession ? action.prompt || '' : '')}</textarea></label>
       <label class="wide">Outcome rubric (optional)<textarea name="outcome_rubric" rows="3">${e(action.outcome_rubric || '')}</textarea></label>
     </div>
-    <label class="check"><input type="checkbox" name="wait" ${action.wait === false ? '' : 'checked'}>Wait for the session to stop and return its final message (up to 60 s)</label>
+    <label class="check"><input type="checkbox" name="wait"
+      ${action.wait === false ? '' : 'checked'}>Wait for the session to stop and return its final message (up to 60 s)</label>
     <p class="note">
       Starts one of your Claude Managed Agents through devicebasedauth.org with this job's access
       (grant <code>claude-agents/agent_…</code> below) and your Anthropic link.
@@ -158,7 +165,9 @@ function jobFields(nameField, value) {
 /** Renders the create/edit form for variables, secrets, actions or jobs. */
 export function definitionForm(kind) {
   const value = state.editing ? state.config[kind][state.editing] : undefined;
-  const nameField = `<label>Name<input name="name" pattern="[a-z0-9\\-]{1,64}" maxlength="64" required value="${e(state.editing || '')}" ${state.editing ? 'readonly' : ''}></label>`;
+  const nameField =
+    '<label>Name<input name="name" pattern="[a-z0-9\\-]{1,64}" maxlength="64" required ' +
+    `value="${e(state.editing || '')}" ${state.editing ? 'readonly' : ''}></label>`;
   let fields;
   if (kind === 'variables') {
     fields = `${nameField}

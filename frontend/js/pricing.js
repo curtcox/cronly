@@ -55,4 +55,6 @@ document.querySelector('#price-table').innerHTML = `<table>
     <thead><tr><th>Operation</th><th>Your price</th><th>Estimated worst-case cost</th></tr></thead>
     <tbody>${bodyRows}</tbody>
   </table>
-  <p class="note">An hourly HTTP job is approximately ${e(usd(p.run * 720))} per 30 days; an every-minute job is approximately ${e(usd(p.run * 43200))}. JavaScript holds the daily activation maximum each run, releasing it after activation is already covered.</p>`;
+  <p class="note">An hourly HTTP job is approximately ${e(usd(p.run * 720))} per 30 days; an every-minute job is
+    approximately ${e(usd(p.run * 43200))}. JavaScript holds the daily activation maximum each run, releasing it
+    after activation is already covered.</p>`;

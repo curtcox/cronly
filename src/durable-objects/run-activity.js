@@ -32,7 +32,11 @@ export async function recordRun(tx, name, now, activity, state) {
   // Leave room for both 50 KB summaries, the 16 KB ledger and 4 KB of holds.
   // Existing larger hold arrays keep their old layout until reservations drain.
   const limits = ACCOUNT_STATE_LIMITS;
-  const canCompact = bytes(recent) <= limits.activityBytes && (state.run_activity || bytes(state.holds || []) + limits.holdUpdateHeadroom * (state.holds?.length || 0) <= limits.holdsWithActivityBytes);
+  const canCompact =
+    bytes(recent) <= limits.activityBytes &&
+    (state.run_activity ||
+      bytes(state.holds || []) + limits.holdUpdateHeadroom * (state.holds?.length || 0) <=
+        limits.holdsWithActivityBytes);
   if (canCompact) {
     state.run_activity = recent;
     if (persist) await tx.put('balance', state);

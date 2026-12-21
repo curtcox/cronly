@@ -13,7 +13,9 @@ const integer = value => Number.isSafeInteger(value) ? value : null;
 function contentType(run) {
   if (run.content_type !== undefined) return text(run.content_type, SHORT_TEXT_MAX);
   if (typeof run.response_headers !== 'string') return null;
-  try { return text(JSON.parse(run.response_headers)['content-type'], SHORT_TEXT_MAX); } catch { /* Cut at 2 KB; look for it. */ }
+  try {
+    return text(JSON.parse(run.response_headers)['content-type'], SHORT_TEXT_MAX);
+  } catch { /* Cut at 2 KB; look for it. */ }
   const found = run.response_headers.match(/"content-type":"((?:[^"\\]|\\.)*)"/);
   return found ? text(found[1], SHORT_TEXT_MAX) : null;
 }
@@ -21,14 +23,26 @@ function contentType(run) {
 /** What the action produced, or null when it produced nothing (queued, running, expired, braked). */
 function output(run) {
   if (typeof run.return_value === 'string' || typeof run.console === 'string') {
-    const value = run.return_value || ''; const console = run.console || '';
-    return { type: 'javascript', text: value.slice(0, RESULT_TEXT_MAX), content_type: null, truncated: run.truncated === true || value.length > RESULT_TEXT_MAX || console.length > RESULT_TEXT_MAX, console: console.slice(0, RESULT_TEXT_MAX) };
+    const value = run.return_value || '';
+    const console = run.console || '';
+    return {
+      type: 'javascript',
+      text: value.slice(0, RESULT_TEXT_MAX),
+      content_type: null,
+      truncated: run.truncated === true || value.length > RESULT_TEXT_MAX || console.length > RESULT_TEXT_MAX,
+      console: console.slice(0, RESULT_TEXT_MAX)
+    };
   }
   if (typeof run.response_excerpt !== 'string') return null;
   const excerpt = run.response_excerpt;
   // Runs before S5 did not record truncation; a full-length excerpt probably was.
   const cut = run.response_truncated ?? excerpt.length >= RESULT_TEXT_MAX;
-  return { type: ['ai', 'agent_session', 'provider'].includes(run.output_type) ? run.output_type : 'http', text: excerpt.slice(0, RESULT_TEXT_MAX), content_type: contentType(run), truncated: cut === true || run.truncated === true || excerpt.length > RESULT_TEXT_MAX };
+  return {
+    type: ['ai', 'agent_session', 'provider'].includes(run.output_type) ? run.output_type : 'http',
+    text: excerpt.slice(0, RESULT_TEXT_MAX),
+    content_type: contentType(run),
+    truncated: cut === true || run.truncated === true || excerpt.length > RESULT_TEXT_MAX
+  };
 }
 
 /**

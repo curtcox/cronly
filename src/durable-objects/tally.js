@@ -75,7 +75,13 @@ export function tallyMeter(env, storage) {
   const send = tallyFetch(env);
   if (!send || !env.TALLY_KEY) {
     const unavailable = async (_acct, amount = 0) => ({ ok: false, code: 'ledger_unavailable', required_microdollars: amount });
-    return { ensure: unavailable, refresh: unavailable, flush: async () => ({ sent: 0, failed: 0, next_at: null }), nextFlushAt: async () => null, state: acct => localMeter({ storage }).state(acct) };
+    return {
+      ensure: unavailable,
+      refresh: unavailable,
+      flush: async () => ({ sent: 0, failed: 0, next_at: null }),
+      nextFlushAt: async () => null,
+      state: acct => localMeter({ storage }).state(acct)
+    };
   }
   return createMeter({
     service: SERVICE, storage,
@@ -85,7 +91,12 @@ export function tallyMeter(env, storage) {
 
 /** The API error for a meter refusal outside a transaction: 402 to add money, 503 if tally is down. */
 export function refusalError(refusal, env) {
-  if (refusal.code === 'ledger_unavailable') return new ApiError(503, 'ledger_unavailable', 'Billing is temporarily unavailable; try again shortly', { required_microdollars: refusal.required_microdollars, retry_after_seconds: 30 });
+  if (refusal.code === 'ledger_unavailable') {
+    return new ApiError(503, 'ledger_unavailable', 'Billing is temporarily unavailable; try again shortly', {
+      required_microdollars: refusal.required_microdollars,
+      retry_after_seconds: 30
+    });
+  }
   return new ApiError(402, 'insufficient_balance', 'Insufficient balance', {
     required_microdollars: refusal.required_microdollars,
     needed_microdollars: Math.max(refusal.required_microdollars - (refusal.available_microdollars || 0), 0),

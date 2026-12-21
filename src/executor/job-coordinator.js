@@ -13,10 +13,22 @@ function paidFailure(error, paid) {
   error.details = { ...error.details, cost_microdollars: paid.cost_microdollars || 0, balance_microdollars: paid.balance_microdollars };
   return error;
 }
-const publicResult = result => ({ ...result.view, ...Object.fromEntries(['cost_microdollars', 'balance_microdollars', 'quote_microdollars', 'needs_rotation', 'rotated'].filter(key => result[key] !== undefined).map(key => [key, result[key]])) });
+const publicResult = result => ({
+  ...result.view,
+  ...Object.fromEntries(
+    ['cost_microdollars', 'balance_microdollars', 'quote_microdollars', 'needs_rotation', 'rotated']
+      .filter(key => result[key] !== undefined)
+      .map(key => [key, result[key]])
+  )
+});
 async function linked(env, account, name) {
   const link = await doRpc(env, 'ACCOUNTS', account, 'job-dba-link', { name });
-  assert(env.DBA_LINKS && (await doRpc(env, 'DBA_LINKS', link.dba_account, 'get')).account === account, 'account_not_linked', 'Confirm this account’s devicebasedauth.org link before giving a job access', 409);
+  assert(
+    env.DBA_LINKS && (await doRpc(env, 'DBA_LINKS', link.dba_account, 'get')).account === account,
+    'account_not_linked',
+    'Confirm this account’s devicebasedauth.org link before giving a job access',
+    409
+  );
   return link;
 }
 function options(value, auth) {
@@ -28,7 +40,8 @@ function options(value, auth) {
 /** Prepay setup, create the job key atomically, then start one bounded issuer enrollment. */
 export async function beginJobAccess(env, account, name, value, auth = {}) {
   validateName(name);
-  const args = options(value, auth); const access = normalizeJobAccess(value.access);
+  const args = options(value, auth);
+  const access = normalizeJobAccess(value.access);
   // Preserve Cronly's anti-loop guard: job credentials do not authorize calling Cronly itself.
   for (const audience of access.aud) validateDestination(`https://${audience}/`);
   await linked(env, account, name);

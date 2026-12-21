@@ -12,7 +12,13 @@ const forwarded = new WeakMap();
  * It gets no online devicebasedauth.org decisions (the parent's proof names the parent's URL) and
  * pays one verification per call: the parent answered any timed challenges.
  */
-export function forwardAuth(request, auth) { forwarded.set(request, { ...auth, ...(auth.dba ? { dba: { ...auth.dba, online_scopes: [], verifications: 1 } } : {}) }); return request; }
+export function forwardAuth(request, auth) {
+  forwarded.set(request, {
+    ...auth,
+    ...(auth.dba ? { dba: { ...auth.dba, online_scopes: [], verifications: 1 } } : {})
+  });
+  return request;
+}
 /**
  * Authenticate local, Clerk, devicebasedauth.org and signed self-routing API credentials (hashbin
  * pattern). An agent browser's request (services/agent-traffic.js) carries `via`, the agent's
@@ -25,7 +31,9 @@ export async function authenticate(request, env) {
 }
 
 /** A deleted account (DELETE /api/account) never signs in again. */
-function assertOpen(profile) { assert(!profile?.closed_at, 'account_closed', 'This cronly account was deleted', 403); }
+function assertOpen(profile) {
+  assert(!profile?.closed_at, 'account_closed', 'This cronly account was deleted', 403);
+}
 
 async function identify(request, env) {
   if (forwarded.has(request)) return forwarded.get(request);
@@ -33,7 +41,10 @@ async function identify(request, env) {
   // DBA first: a Bearer token is Clerk's unless its JWS header says dba-access+jwt (or at+jwt with
   // svc "connector", an AI client's token for /mcp). Schemes are
   // case-insensitive (RFC 9110), as in the vendored verifier.
-  if (/^(dba|bearer) /i.test(header)) { const dba = await authenticateDba(request, env); if (dba) return dba; }
+  if (/^(dba|bearer) /i.test(header)) {
+    const dba = await authenticateDba(request, env);
+    if (dba) return dba;
+  }
   if (header.startsWith('LocalDev ')) {
     const account = header.slice(9).trim();
     assert(env.ENVIRONMENT === 'local', 'invalid_auth', 'Local authentication is disabled', 401);
@@ -55,10 +66,14 @@ async function identify(request, env) {
       const profile = await doRpc(env, 'ACCOUNTS', claims.sub, 'init', { account: claims.sub });
       assertOpen(profile);
       return { account: claims.sub, session: true };
-    } catch (error) { if (error?.code === 'account_closed') throw error; assert(false, 'invalid_auth', 'Invalid session', 401); }
+    } catch (error) {
+      if (error?.code === 'account_closed') throw error;
+      assert(false, 'invalid_auth', 'Invalid session', 401);
+    }
   }
   if (header.startsWith('ApiKey ')) {
-    const token = header.slice(7); const payload = await verifyToken(token, 'crk_', env.TOKEN_SIGNING_KEY);
+    const token = header.slice(7);
+    const payload = await verifyToken(token, 'crk_', env.TOKEN_SIGNING_KEY);
     assert(payload, 'invalid_auth', 'Invalid API key', 401);
     const key = await doRpc(env, 'ACCOUNTS', payload.account, 'authenticate-key', { id: payload.id, hash: await digest(token) });
     return { account: payload.account, key_id: payload.id, scopes: key.scopes, session: false };

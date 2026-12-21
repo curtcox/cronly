@@ -26,8 +26,16 @@ export const DBA_ACCOUNT_OPERATIONS = Object.freeze({
     const now = Date.now();
     // The PKCE verifier and nonce stay server-side; only `state` travels in the URL.
     let pending = 0;
-    for (const [key, row] of await tx.list({ prefix: 'dba-oidc:' })) { if (row.expires_at <= now) await tx.delete(key); else pending++; }
-    assert(pending < MAX_PENDING_STATES, 'rate_limited', 'Too many pending devicebasedauth.org link requests; finish one or wait for its approval window to expire', 429);
+    for (const [key, row] of await tx.list({ prefix: 'dba-oidc:' })) {
+      if (row.expires_at <= now) await tx.delete(key);
+      else pending++;
+    }
+    assert(
+      pending < MAX_PENDING_STATES,
+      'rate_limited',
+      'Too many pending devicebasedauth.org link requests; finish one or wait for its approval window to expire',
+      429
+    );
     // A first link has no payer until OIDC verifies one. Keep that bootstrap bounded;
     // its charge commits with the link, before the identity becomes usable.
     const charge_on_completion = !await tallyAccount(tx);
@@ -45,7 +53,8 @@ export const DBA_ACCOUNT_OPERATIONS = Object.freeze({
   async 'dba-link-take'(tx, args, _beforeLinkChange) {
     const now = Date.now();
     // Single use: a replayed callback cannot redeem the same state twice.
-    const key = `dba-oidc:${args.state}`; const row = await tx.get(key);
+    const key = `dba-oidc:${args.state}`;
+    const row = await tx.get(key);
     if (row) await tx.delete(key);
     assert(row && row.expires_at > now, 'invalid_state', 'This link request expired or is unknown; start again', 400);
     return { oidc: row.oidc, charge_on_completion: row.charge_on_completion === true };
@@ -54,7 +63,12 @@ export const DBA_ACCOUNT_OPERATIONS = Object.freeze({
     const now = Date.now();
     const prior = await tx.get('dba-link');
     if (prior && prior.dba_account !== args.dba_account) await beforeLinkChange?.(prior);
-    await tx.put('dba-link', { dba_account: args.dba_account, subject: args.subject, issuer: args.issuer, linked_at: prior?.dba_account === args.dba_account ? prior.linked_at : now });
+    await tx.put('dba-link', {
+      dba_account: args.dba_account,
+      subject: args.subject,
+      issuer: args.issuer,
+      linked_at: prior?.dba_account === args.dba_account ? prior.linked_at : now
+    });
     // This row and the charge share the transaction. A short lease rolls both back;
     // AccountDO renews outside it using the OIDC-verified payer, then retries.
     const receipt = args.deferred_charge_state
@@ -71,7 +85,8 @@ export const DBA_ACCOUNT_OPERATIONS = Object.freeze({
     const prior = await tx.get('dba-link');
     if (prior) {
       await beforeLinkChange?.(prior);
-      await tx.delete('dba-link'); await deleteCredentials(tx);
+      await tx.delete('dba-link');
+      await deleteCredentials(tx);
       await tx.put(`audit:${now}:dba-unlink`, { kind: 'unlink_dba', dba_account: prior.dba_account, created_at: now });
     }
     return { previous: prior?.dba_account || null };
@@ -87,10 +102,24 @@ export const DBA_ACCOUNT_OPERATIONS = Object.freeze({
   async 'dba-authenticate'(tx, args, _beforeLinkChange) {
     const now = Date.now();
     const link = await tx.get('dba-link');
-    assert(link?.dba_account === args.dba_account, 'account_not_linked', `Link devicebasedauth.org account ${args.dba_account} to your cronly account first`, 403, { dba_account: args.dba_account });
+    assert(
+      link?.dba_account === args.dba_account,
+      'account_not_linked',
+      `Link devicebasedauth.org account ${args.dba_account} to your cronly account first`,
+      403,
+      { dba_account: args.dba_account }
+    );
     if (args.service === 'joined-view') return {};
-    const key = `dba-key:${args.credential_id}`; const prior = await tx.get(key);
-    if (!prior) assert((await tx.list({ prefix: 'dba-key:', limit: MAX_CREDENTIALS })).size < MAX_CREDENTIALS, 'dba_credential_limit', `At most ${MAX_CREDENTIALS} devicebasedauth.org credentials per account`, 403);
+    const key = `dba-key:${args.credential_id}`;
+    const prior = await tx.get(key);
+    if (!prior) {
+      assert(
+        (await tx.list({ prefix: 'dba-key:', limit: MAX_CREDENTIALS })).size < MAX_CREDENTIALS,
+        'dba_credential_limit',
+        `At most ${MAX_CREDENTIALS} devicebasedauth.org credentials per account`,
+        403
+      );
+    }
     // Renewals share the credential id; keep the latest expiry, the presented cap and status
     // entry. The verifier just found this version unrevoked, so it clears an earlier mark.
     // A connector (an AI client's MCP token, DBA spec/credential.md §6d) has no device: its row
@@ -117,7 +146,8 @@ export const DBA_ACCOUNT_OPERATIONS = Object.freeze({
   },
   async 'dba-key-revoked'(tx, args, _beforeLinkChange) {
     const now = Date.now();
-    const key = `dba-key:${args.credential_id}`; const row = await tx.get(key);
+    const key = `dba-key:${args.credential_id}`;
+    const row = await tx.get(key);
     if (row && !row.revoked) await tx.put(key, { ...row, revoked: true, revoked_at: now });
     return {};
   },

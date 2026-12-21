@@ -26,7 +26,8 @@ export const DBA_SCOPES = Object.freeze([...USER_SCOPES, 'session', 'account']);
 const resolvers = new Map();
 const challengers = new Map();
 // Passing round trips a grant's latency.reuse_s lets us remember: "jkt peer" -> { rtt_ms, until (ms) }.
-const rttReuse = new Map(); const RTT_REUSE_MAX = 10000;
+const rttReuse = new Map();
+const RTT_REUSE_MAX = 10000;
 
 /**
  * Host names in cronly's grants' `net.client.addresses.dns`, resolved over DNS-over-HTTPS
@@ -66,7 +67,8 @@ async function timing(env, auth, request) {
   if (!rtt) return null;
   const network = /** @type {Record<string, any>} */ (networkLocation(request) ?? {});
   const bind = { jkt: auth.payload.cnf.jkt, peer: network.ip };
-  const reuseKey = `${bind.jkt} ${bind.peer ?? ''}`; const remembered = rttReuse.get(reuseKey);
+  const reuseKey = `${bind.jkt} ${bind.peer ?? ''}`;
+  const remembered = rttReuse.get(reuseKey);
   if (remembered && remembered.until <= Date.now()) rttReuse.delete(reuseKey);
   const fresh = await rtt.check(auth.proof?.nonce, bind);
   const measured = fresh ?? (remembered && remembered.until > Date.now() ? { rtt_ms: remembered.rtt_ms } : null);

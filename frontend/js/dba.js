@@ -45,7 +45,11 @@ export const dbaLink = () => api('/api/dba/link');
 function linkStatusHtml(link, device) {
   if (link.linked) {
     const unlinkButton = device ? '' : '<button class="secondary" id="dba-unlink">Unlink devicebasedauth.org</button>';
-    return `<p>Linked to devicebasedauth.org account <strong>${e(link.dba_account)}</strong> since ${e(date(link.linked_at))}. Device credentials it issues for <code>cronly.org</code> can use this account with the scopes their grants allow.</p>${unlinkButton}`;
+    return (
+      `<p>Linked to devicebasedauth.org account <strong>${e(link.dba_account)}</strong> since ${e(date(link.linked_at))}. ` +
+      'Device credentials it issues for <code>cronly.org</code> can use this account with the scopes their grants allow.</p>' +
+      unlinkButton
+    );
   }
   const superseded = link.superseded
     ? 'This devicebasedauth.org account is now linked to another cronly account. '
@@ -92,10 +96,12 @@ export function dbaSection(link, { device = false } = {}) {
     <h3>Device-bound keys</h3>
     <p class="note">
       A device key never leaves its device and every request carries a fresh signed proof, so a copied credential is useless.
-      Grants map to cronly scopes (<code>cronly:read</code>, <code>cronly:run</code>, <code>cronly:change</code>, <code>cronly:prose</code>, <code>cronly:secrets:write</code>);
+      Grants map to cronly scopes (<code>cronly:read</code>, <code>cronly:run</code>, <code>cronly:change</code>,
+      <code>cronly:prose</code>, <code>cronly:secrets:write</code>);
       <code>spend_usd_per_month</code> becomes the credential's monthly cap.
       A grant for <code>cronly:session</code> also opens this workspace's session routes, such as payments, but never API keys or this link.
-      Grants that only devicebasedauth.org can decide (step-up, gates, use limits, <code>require.online</code>) are billed one decision each time they are checked, allowed or not.
+      Grants that only devicebasedauth.org can decide (step-up, gates, use limits, <code>require.online</code>)
+      are billed one decision each time they are checked, allowed or not.
       Requests and reads by a device key cost slightly more than an API key's, for verifying the credential; see <a href="/pricing.html">pricing</a>.
     </p>
     <p>From a terminal, scripts or agents:</p>

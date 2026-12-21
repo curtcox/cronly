@@ -9,9 +9,18 @@ import { money } from '../utils/money.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 export const COLLECTIONS = ['variables', 'secrets', 'actions', 'jobs'];
 /** Return job settings without the read-time quote, including for legacy rows. */
-export function jobDefinition({ max_run_microdollars: _quote, ...definition }) { return definition; }
+export function jobDefinition({ max_run_microdollars: _quote, ...definition }) {
+  return definition;
+}
 /** Keep the same addressable name grammar across every definition. */
-export function validateName(name) { assert(typeof name === 'string' && /^[a-z0-9-]{1,64}$/.test(name), 'invalid_name', 'Names must contain 1–64 lowercase letters, numbers or hyphens'); return name; }
+export function validateName(name) {
+  assert(
+    typeof name === 'string' && /^[a-z0-9-]{1,64}$/.test(name),
+    'invalid_name',
+    'Names must contain 1–64 lowercase letters, numbers or hyphens'
+  );
+  return name;
+}
 const FORBIDDEN_HEADERS = ['host', 'connection', 'upgrade', 'content-length', 'transfer-encoding'];
 
 function normalizeJavascriptAction(value) {

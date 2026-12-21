@@ -20,7 +20,8 @@ export function describeDomainProof(operation, path, method) {
       ];
   operation.description = publicRead
     ? 'Serves the active proof without credentials, only on the exact configured origin. Proofs expire automatically.'
-    : 'Requires the operator publishing key in X-DBA-Domain-Proof-Key, only on the exact configured origin. Proofs expire automatically. Remove a proof using its current ETag.';
+    : 'Requires the operator publishing key in X-DBA-Domain-Proof-Key, only on the exact configured origin. ' +
+      'Proofs expire automatically. Remove a proof using its current ETag.';
   operation.security = publicRead ? [] : [{ DomainProofPublisher: [] }];
   if (!publicRead) operation['x-access'] = 'operator publishing key';
   operation.responses = {

@@ -27,7 +27,10 @@ async function readDocument(request, hostname) {
     for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
       const { value } = chunk;
       size += value.byteLength;
-      if (size > 4096) { await reader.cancel(); return null; }
+      if (size > 4096) {
+        await reader.cancel();
+        return null;
+      }
       text += decoder.decode(value, { stream: true });
     }
     const { format, hostname: name, account, challenge, expires_at } = JSON.parse(text + decoder.decode());

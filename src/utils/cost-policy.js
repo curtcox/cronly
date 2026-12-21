@@ -49,7 +49,9 @@ export function dbaVerifications(dba) {
   return Number.isSafeInteger(dba) && dba > 0 ? Math.min(dba, DBA_MAX_VERIFICATIONS) : 0;
 }
 /** The ledger's share of an action priced `price` µ$: one settlement per `tallySettleAmount`. */
-export function ledgerTerm(price) { return Math.ceil(price * COST_POLICY.tallySettlement / COST_POLICY.tallySettleAmount); }
+export function ledgerTerm(price) {
+  return Math.ceil(price * COST_POLICY.tallySettlement / COST_POLICY.tallySettleAmount);
+}
 
 /**
  * Conservative operation cost including inbound DBA verifications and unattended checks.
@@ -70,4 +72,6 @@ export function worstCaseCost(op, action = {}, { dba = false, unattended = false
  * and again after the hold. Each may wait for one status fetch (bounded by DBA_FETCH_TIMEOUT_MS,
  * 2 s, billed as DO duration) and reads the credential row from the account (one DO request).
  */
-export function dbaUnattendedCheckCost(c) { return 2 * (2 * c.doSecond + c.doRequest + 5 * c.rowRead); }
+export function dbaUnattendedCheckCost(c) {
+  return 2 * (2 * c.doSecond + c.doRequest + 5 * c.rowRead);
+}

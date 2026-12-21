@@ -154,11 +154,14 @@ export const PROVIDER_ACTIONS = Object.freeze({
 });
 export const PROVIDER_ACTION_TYPES = Object.keys(PROVIDER_ACTIONS);
 
-function pick(p, keys) { return Object.fromEntries(keys.filter(k => p[k] !== undefined).map(k => [k, p[k]])); }
+function pick(p, keys) {
+  return Object.fromEntries(keys.filter(k => p[k] !== undefined).map(k => [k, p[k]]));
+}
 
 function b64url(text) {
   const bytes = new TextEncoder().encode(text);
-  let bin = ''; for (const b of bytes) bin += String.fromCharCode(b);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 

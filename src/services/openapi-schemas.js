@@ -33,7 +33,8 @@ export const schemas = {
       execution_limit_microdollars: {
         ...integerMoney,
         description:
-          'Required when applying: explicit ceiling from the reviewed execution_quote_microdollars. An increased price or changed definition is refused before charging.'
+          'Required when applying: explicit ceiling from the reviewed execution_quote_microdollars. ' +
+          'An increased price or changed definition is refused before charging.'
       }
     }
   },
@@ -67,7 +68,9 @@ export const schemas = {
         type: ['string', 'null'],
         readOnly: true,
         description:
-          'Authorizing credential for unattended runs; null records explicit account authority. A missing field is an unclassified legacy job whose unattended work pauses until adoption or a fresh scoped save. Only an account session can adopt.'
+          'Authorizing credential for unattended runs; null records explicit account authority. ' +
+          'A missing field is an unclassified legacy job whose unattended work pauses until adoption or a fresh ' +
+          'scoped save. Only an account session can adopt.'
       },
       action: { type: 'string', pattern: '^[a-z0-9-]{1,64}$' },
       cron: { type: ['string', 'null'] },
@@ -86,7 +89,10 @@ export const schemas = {
       operation: {
         type: 'string',
         description:
-          "github/microsoft/google: an operation from the vendor table (e.g. create_issue, send_mail, append_sheet_row) or request (method, path, body); runs through devicebasedauth.org's proxy with the job's credential (audience github.com, graph.microsoft.com or googleapis.com)"
+          'github/microsoft/google: an operation from the vendor table (e.g. create_issue, send_mail, ' +
+          'append_sheet_row) or request (method, path, body); runs through ' +
+          "devicebasedauth.org's proxy with the job's credential (audience github.com, graph.microsoft.com or " +
+          'googleapis.com)'
       },
       params: {
         type: 'object',
@@ -101,7 +107,8 @@ export const schemas = {
       provider: {
         enum: ['anthropic', 'openai', 'google'],
         description:
-          "ai: the model family, called through devicebasedauth.org's broker with the job's credential and paid by the owner's provider link; agent_session: anthropic only"
+          "ai: the model family, called through devicebasedauth.org's broker with the job's credential and paid by " +
+          "the owner's provider link; agent_session: anthropic only"
       },
       agent: {
         type: 'string',
@@ -113,7 +120,8 @@ export const schemas = {
         enum: ['start', 'result'],
         default: 'start',
         description:
-          'agent_session: start a session, or (result) finish one another run started with wait: false, named by the run input (a Subetha delivery of an Anthropic session webhook, or session_id)'
+          'agent_session: start a session, or (result) finish one another run started with wait: false, named by ' +
+          'the run input (a Subetha delivery of an Anthropic session webhook, or session_id)'
       },
       agent_version: { type: 'integer', minimum: 1 },
       environment_id: { type: 'string', pattern: '^env_[A-Za-z0-9]{1,100}$' },
@@ -219,7 +227,9 @@ export const schemas = {
             items: {
               type: 'object',
               description:
-                'One grant per audience, explicit actions and finite limits.spend_usd_per_month; approval may only narrow it. On devicebasedauth.org only dba:models:invoke, with models as resources (claude/claude-haiku-*), for ai actions.'
+                'One grant per audience, explicit actions and finite limits.spend_usd_per_month; approval may only ' +
+                'narrow it. On devicebasedauth.org only dba:models:invoke, with models as resources ' +
+                '(claude/claude-haiku-*), for ai actions.'
             }
           },
           lifetime_seconds: { type: 'integer', minimum: 3600, maximum: 2592000, default: 2592000 }

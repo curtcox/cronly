@@ -45,7 +45,12 @@ export async function dbaLeakedKeys(request, env) {
     ).payload;
   let notice;
   try {
-    try { notice = await check(false); } catch (e) { if (e?.code !== 'unknown_kid') throw e; notice = await check(true); }
+    try {
+      notice = await check(false);
+    } catch (e) {
+      if (e?.code !== 'unknown_kid') throw e;
+      notice = await check(true);
+    }
   } catch (e) {
     if (e?.code === 'jwks_unavailable') throw new ApiError(503, 'dba_unavailable', 'devicebasedauth.org keys are unavailable');
     throw new ApiError(401, 'invalid_notice', e?.message || 'Invalid leaked-key notice', { dba_code: e?.code });

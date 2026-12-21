@@ -125,7 +125,10 @@ export function normalizeAgentSessionAction(value) {
 export function sessionRequestBody(action, prompt, rubric, input = {}, { job, run } = {}) {
   const data = Object.keys(input).length ? `${DATA_LABEL}\n${JSON.stringify(input)}` : null;
   const events = rubric
-    ? [...(data ? [{ type: 'user.message', content: [{ type: 'text', text: data }] }] : []), { type: 'user.define_outcome', description: prompt, rubric: { type: 'text', content: rubric } }]
+    ? [
+        ...(data ? [{ type: 'user.message', content: [{ type: 'text', text: data }] }] : []),
+        { type: 'user.define_outcome', description: prompt, rubric: { type: 'text', content: rubric } }
+      ]
     : [{ type: 'user.message', content: [prompt, data].filter(Boolean).map(text => ({ type: 'text', text })) }];
   return {
     agent: action.agent_version ? { type: 'agent', id: action.agent, version: action.agent_version } : action.agent,
@@ -142,10 +145,17 @@ export function sessionRequestBody(action, prompt, rubric, input = {}, { job, ru
  */
 export function sessionOutcome(page) {
   const events = Array.isArray(page?.data) ? page.data : [];
-  let message = null; let stopReason = null; let error = null;
+  let message = null;
+  let stopReason = null;
+  let error = null;
   for (const event of events) {
     if (event?.type === 'session.status_running') error = null;
-    if (event?.type === 'agent.message') message = (Array.isArray(event.content) ? event.content : []).filter(b => b?.type === 'text' && typeof b.text === 'string').map(b => b.text).join('');
+    if (event?.type === 'agent.message') {
+      message = (Array.isArray(event.content) ? event.content : [])
+        .filter(b => b?.type === 'text' && typeof b.text === 'string')
+        .map(b => b.text)
+        .join('');
+    }
     if (event?.type === 'session.status_idle' || event?.type === 'session.status_terminated') stopReason = event.stop_reason?.type ?? stopReason;
     if (event?.type === 'session.error') error = String(event.error?.message ?? event.message ?? 'Session error').slice(0, 200);
   }
@@ -179,7 +189,12 @@ export function sessionFromInput(input = {}) {
 /** The run result for a stopped session's events, shared by waiting start runs and result runs. */
 export function stoppedOutcome(status, outcome) {
   if (outcome.error) return { status: 'failure', error: `The session reported an error: ${outcome.error}` };
-  if (status === 'idle' && outcome.stopReason === 'requires_action') return { status: 'failure', error: 'The agent is waiting for a tool confirmation or custom tool result; give cronly agents always_allow tools' };
+  if (status === 'idle' && outcome.stopReason === 'requires_action') {
+    return {
+      status: 'failure',
+      error: 'The agent is waiting for a tool confirmation or custom tool result; give cronly agents always_allow tools'
+    };
+  }
   if (status === 'idle' && outcome.stopReason === 'budget_reached') return { status: 'failure', error: 'The session reached its budget (budget_cents)' };
   return { status: 'success' };
 }

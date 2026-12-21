@@ -256,7 +256,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Eliminated all 7 duplicate-code clones across 6 pairs; scripts/duplication-baseline.json is now empty (0 clones, 0.00%). Verified 1,389 unit tests, lint, and check:arch.
 - [x] Work down the ESLint complexity ratchet (complexity <= 15) to zero ^debt-complexity needs:js who:claude done:2026-12-21
   Refactored all 45 complexity > 15 functions across 39 files down to complexity <= 15 (complexity=0 in scripts/lint-baseline.json; max-len 373->228, max-statements-per-line 346->254). Verified 1,389 unit tests, lint, and check:arch.
-- [/] Work down the ESLint density and line-length ratchet (max-statements-per-line and max-len) ^debt-density needs:js who:claude
+- [x] Work down the ESLint density and line-length ratchet (max-statements-per-line and max-len) ^debt-density needs:js who:claude done:2026-12-21
+  Cleaned all remaining max-len (160) and max-statements-per-line (1) violations across 100 files; scripts/lint-baseline.json is now empty (complexity=0, max-len=0, max-statements-per-line=0 across 156 files). Verified 1,389 unit tests, lint, and check:arch.
 
 ## Ecosystem principles
 

@@ -3,10 +3,18 @@ import { assert } from '../utils/errors.js';
 /** Parse the single atomic keyring binding; legacy deployments keep reading v1. */
 export function secretKeyring(env) {
   let ring;
-  try { ring = env.SECRETS_KEYRING ? JSON.parse(env.SECRETS_KEYRING) : { active: 'v1', keys: { v1: env.SECRETS_MASTER_KEY } }; }
-  catch { assert(false, 'invalid_secret_keyring', 'Secret key configuration is invalid', 503); }
+  try {
+    ring = env.SECRETS_KEYRING ? JSON.parse(env.SECRETS_KEYRING) : { active: 'v1', keys: { v1: env.SECRETS_MASTER_KEY } };
+  } catch {
+    assert(false, 'invalid_secret_keyring', 'Secret key configuration is invalid', 503);
+  }
   const validVersion = value => typeof value === 'string' && /^[a-z0-9][a-z0-9-]{0,31}$/.test(value);
-  assert(ring && validVersion(ring.active) && ring.keys && typeof ring.keys === 'object' && !Array.isArray(ring.keys), 'invalid_secret_keyring', 'Secret key configuration is invalid', 503);
+  assert(
+    ring && validVersion(ring.active) && ring.keys && typeof ring.keys === 'object' && !Array.isArray(ring.keys),
+    'invalid_secret_keyring',
+    'Secret key configuration is invalid',
+    503
+  );
   const entries = Object.entries(ring.keys);
   assert(
     entries.length > 0 &&

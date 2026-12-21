@@ -6,7 +6,15 @@ import { validateGrants } from '../vendor/devicebasedauth/grants.js';
 import { generateKeyPair, exportPublicJwk, importJwk, publicJwk, jwkThumbprint, signJws } from '../vendor/devicebasedauth/jose.js';
 
 // Vendor audiences (DBA B17 VX11) are reached only through DBA's grant-enforcing proxy.
-const NAMESPACES = { 'hashbin.org': 'hashbin', 'cronly.org': 'cronly', 'subetha.us': 'subetha', 'devicebasedauth.org': 'dba', 'github.com': 'github', 'graph.microsoft.com': 'ms', 'googleapis.com': 'google' };
+const NAMESPACES = {
+  'hashbin.org': 'hashbin',
+  'cronly.org': 'cronly',
+  'subetha.us': 'subetha',
+  'devicebasedauth.org': 'dba',
+  'github.com': 'github',
+  'graph.microsoft.com': 'ms',
+  'googleapis.com': 'google'
+};
 // On devicebasedauth.org a job may only call models through the owner's links (the `ai` action):
 // never manage credentials, keys or the account.
 const DBA_JOB_ACTIONS = ['dba:models:invoke'];
@@ -95,7 +103,12 @@ export async function openJobIdentity(env, account, job, record) {
   const clear = JSON.parse(await decryptSecret(env, account, encryptionName(job), record.sealed));
   const jwk = publicJwk(clear.private_jwk);
   assert(await jwkThumbprint(jwk) === record.jkt, 'invalid_job_identity', 'Job identity metadata changed', 503);
-  return { privateKey: await importJwk(clear.private_jwk, 'sign'), publicJwk: jwk, requested_account: accountPin(clear.requested_account), access: normalizeJobAccess(clear.request) };
+  return {
+    privateKey: await importJwk(clear.private_jwk, 'sign'),
+    publicJwk: jwk,
+    requested_account: accountPin(clear.requested_account),
+    access: normalizeJobAccess(clear.request)
+  };
 }
 
 /** Sign the public enrollment request; account pin and revocation observer are broker-controlled. */
@@ -103,7 +116,12 @@ export async function jobEnrollmentRequest(env, account, job, record, now = Math
   const identity = await openJobIdentity(env, account, job, record);
   return signJws({ typ: 'dba-enroll+jwt', jwk: identity.publicJwk }, {
     iat: now, ...identity.access, requested_by: 'https://cronly.org', requested_account: identity.requested_account,
-    revocation_observers: ['cronly.org'], device: { name: job === PROSE_IDENTITY ? 'cronly.org prose' : `cronly.org job ${job}`, kind: 'server', key_protection: 'software' }
+    revocation_observers: ['cronly.org'],
+    device: {
+      name: job === PROSE_IDENTITY ? 'cronly.org prose' : `cronly.org job ${job}`,
+      kind: 'server',
+      key_protection: 'software'
+    }
   }, identity.privateKey);
 }
 

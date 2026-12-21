@@ -48,7 +48,11 @@ async function bill(tx, args, kind, hash) {
   return { cost_microdollars: paid.duplicate ? 0 : paid.charged, balance_microdollars: (await funds(tx)).balance_microdollars };
 }
 function idempotency(args) {
-  assert(typeof args.id === 'string' && args.id.length > 0 && args.id.length <= 128, 'invalid_idempotency_key', 'Send an Idempotency-Key header for paid prose access');
+  assert(
+    typeof args.id === 'string' && args.id.length > 0 && args.id.length <= 128,
+    'invalid_idempotency_key',
+    'Send an Idempotency-Key header for paid prose access'
+  );
 }
 
 function withProseAccess(handle) {
@@ -69,28 +73,57 @@ export const PROSE_ACCESS_OPERATIONS = Object.freeze({
   }),
   'prose-access-begin': withProseAccess(async (tx, args, env, profile, row) => {
     idempotency(args);
-    if (row?.start_id === args.id) return row.phase === 'starting' ? { view: proseAccessView(row), request: row.request } : { view: proseAccessView(row), cost_microdollars: 0 };
-    assert(!row || ['denied', 'expired', 'needs_reapproval'].includes(proseAccessView(row).status), 'prose_access_exists', 'Remove prose access before setting it up again', 409);
+    if (row?.start_id === args.id) {
+      return row.phase === 'starting'
+        ? { view: proseAccessView(row), request: row.request }
+        : { view: proseAccessView(row), cost_microdollars: 0 };
+    }
+    assert(
+      !row || ['denied', 'expired', 'needs_reapproval'].includes(proseAccessView(row).status),
+      'prose_access_exists',
+      'Remove prose access before setting it up again',
+      409
+    );
     const account = await linked(tx, env);
     if (args.dry_run) return meterQuote('dba_job', { dba: args.dba });
     const billing = await bill(tx, args, 'start', await digest(JSON.stringify(args.access)));
     const identity = await newJobIdentity(env, profile.id, PROSE_IDENTITY, account, args.access);
     const request = await jobEnrollmentRequest(env, profile.id, PROSE_IDENTITY, identity);
-    row = { phase: 'starting', issuer: dbaIssuer(env), dba_account: account, identity, resources: args.access.grants[0].resources, created_at: Date.now(), start_id: args.id, request };
+    row = {
+      phase: 'starting',
+      issuer: dbaIssuer(env),
+      dba_account: account,
+      identity,
+      resources: args.access.grants[0].resources,
+      created_at: Date.now(),
+      start_id: args.id,
+      request
+    };
     await save(tx, row);
     return { view: proseAccessView(row), request, ...billing };
   }),
   'prose-access-started': withProseAccess(async (tx, args, _env, _profile, row) => {
     assert(row?.phase === 'starting' && row.start_id === args.id, 'prose_access_changed', 'Prose access changed during setup', 409);
-    row.phase = 'pending'; row.enrollment = args.enrollment; delete row.request;
+    row.phase = 'pending';
+    row.enrollment = args.enrollment;
+    delete row.request;
     await save(tx, row);
     return proseAccessView(row);
   }),
   'prose-access-finish': withProseAccess(async (tx, args, env, _profile, row) => {
     idempotency(args);
     assert(row && ['pending', 'active'].includes(row.phase), 'prose_access_missing', 'Set up prose access first', 409);
-    if (row.phase === 'active' || args.dry_run) return row.phase === 'active' ? { view: proseAccessView(row), cost_microdollars: 0 } : meterQuote('dba_job', { dba: args.dba });
-    assert(row.issuer === dbaIssuer(env) && await linked(tx, env) === row.dba_account, 'prose_link_changed', 'The account link changed; set up prose access again', 409);
+    if (row.phase === 'active' || args.dry_run) {
+      return row.phase === 'active'
+        ? { view: proseAccessView(row), cost_microdollars: 0 }
+        : meterQuote('dba_job', { dba: args.dba });
+    }
+    assert(
+      row.issuer === dbaIssuer(env) && await linked(tx, env) === row.dba_account,
+      'prose_link_changed',
+      'The account link changed; set up prose access again',
+      409
+    );
     const billing = await bill(tx, args, `finish:${row.start_id}`, await digest(row.start_id));
     return { view: proseAccessView(row), enrollment: row.enrollment, identity: row.identity, ...billing };
   }),
@@ -98,7 +131,9 @@ export const PROSE_ACCESS_OPERATIONS = Object.freeze({
     assert(row?.phase === 'pending' && row.identity.jkt === args.jkt, 'prose_access_changed', 'Prose access changed during setup', 409);
     if (args.status === 'approved') {
       row.sealed = await encryptSecret(env, profile.id, PROSE_STATE, JSON.stringify({ credential: args.credential }));
-      row.meta = pick(args.payload); row.phase = 'active'; delete row.enrollment;
+      row.meta = pick(args.payload);
+      row.phase = 'active';
+      delete row.enrollment;
     } else if (['denied', 'expired'].includes(args.status)) row.phase = args.status;
     await save(tx, row);
     return proseAccessView(row);
@@ -106,12 +141,22 @@ export const PROSE_ACCESS_OPERATIONS = Object.freeze({
   'prose-access-renew': withProseAccess(async (tx, args, env, _profile, row) => {
     idempotency(args);
     assert(row?.phase === 'active' && row.meta.exp * 1000 > Date.now(), 'prose_access_expired', 'Prose access is not active; set it up again', 409);
-    assert(row.issuer === dbaIssuer(env) && await linked(tx, env) === row.dba_account, 'prose_link_changed', 'The account link changed; set up prose access again', 409);
+    assert(
+      row.issuer === dbaIssuer(env) && await linked(tx, env) === row.dba_account,
+      'prose_link_changed',
+      'The account link changed; set up prose access again',
+      409
+    );
     if (args.dry_run) return meterQuote('dba_job', { dba: args.dba });
     return { view: proseAccessView(row), ...await bill(tx, args, 'renew', await digest(`${row.meta.cid}:${row.meta.exp}`)) };
   }),
   'prose-access-renewed': withProseAccess(async (tx, args, env, profile, row) => {
-    assert(row?.phase === 'active' && row.identity.jkt === args.jkt && row.meta.cid === args.payload.cid, 'prose_access_changed', 'Prose access changed during renewal', 409);
+    assert(
+      row?.phase === 'active' && row.identity.jkt === args.jkt && row.meta.cid === args.payload.cid,
+      'prose_access_changed',
+      'Prose access changed during renewal',
+      409
+    );
     row.sealed = await encryptSecret(env, profile.id, PROSE_STATE, JSON.stringify({ credential: args.credential }));
     row.meta = pick(args.payload);
     await save(tx, row);
@@ -119,7 +164,10 @@ export const PROSE_ACCESS_OPERATIONS = Object.freeze({
   }),
   'prose-access-refused': withProseAccess(async (tx, args, _env, _profile, row) => {
     // DBA refused the credential (revoked, renewal refused): prose waits for a new setup.
-    if (row?.phase === 'active' && row.identity.jkt === args.jkt) { row.phase = 'needs_reapproval'; await save(tx, row); }
+    if (row?.phase === 'active' && row.identity.jkt === args.jkt) {
+      row.phase = 'needs_reapproval';
+      await save(tx, row);
+    }
     return proseAccessView(row);
   }),
   'prose-access-remove': withProseAccess(async (tx, _args, _env, profile, row) => {

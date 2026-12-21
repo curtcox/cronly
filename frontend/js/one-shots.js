@@ -32,7 +32,9 @@ export async function loadOneShots(name) {
     : '<p>No retained one-shots.</p>';
   const fee = state.deployment.prices.oneShot;
   target.innerHTML = `<h3>Run once later</h3>
-    <p>Choose a future time within 30 days. Scheduling and cancellation each cost ${e(fee)} µ$; execution is separately prepaid when due, capped at the quote you review. Editing the job or action refuses the run. Normal budgets and rate limits apply.</p>
+    <p>Choose a future time within 30 days. Scheduling and cancellation each cost ${e(fee)} µ$;
+      execution is separately prepaid when due, capped at the quote you review. Editing the job or action refuses
+      the run. Normal budgets and rate limits apply.</p>
     <form id="one-shot-form">
       <label>Time in your browser’s time zone (${e(zone)})<input name="at" type="datetime-local" step="1" required></label>
       <label>Input / JSON<textarea name="input" rows="3">{}</textarea></label>

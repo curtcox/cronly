@@ -16,7 +16,15 @@ export function dbaPreflight(request, path) {
   if (request.method !== 'OPTIONS' || !isDbaPath(path)) return null;
   const requested = (request.headers.get('Access-Control-Request-Headers') || '').toLowerCase().split(',').map(h => h.trim());
   if (!requested.includes('dpop')) return null;
-  return new Response(null, { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': ALLOW_HEADERS, 'Access-Control-Max-Age': '600' } });
+  return new Response(null, {
+    status: 204,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+      'Access-Control-Allow-Headers': ALLOW_HEADERS,
+      'Access-Control-Max-Age': '600'
+    }
+  });
 }
 
 /** Adds any-origin CORS to a response for a request carrying a device credential. */

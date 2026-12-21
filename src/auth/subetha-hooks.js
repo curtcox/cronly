@@ -20,7 +20,8 @@ export async function subethaSignatureValid(secret, body, header, now = Math.flo
   const time = Number(match[1]);
   if (!Number.isSafeInteger(time) || Math.abs(now - time) > 300) return false;
   const expected = [...await mac(secret, `${match[1]}.${body}`)].map(b => b.toString(16).padStart(2, '0')).join('');
-  let diff = 0; for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ match[2].charCodeAt(i);
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ match[2].charCodeAt(i);
   return diff === 0;
 }
 
@@ -29,10 +30,29 @@ export async function subethaHook(token, request, env) {
   assert(request.method === 'POST', 'invalid_trigger', 'Subetha triggers accept POST only', 405);
   const body = await readText(request, 8192);
   const secret = await subethaTriggerSecret(env, token.account, token.job, token.id);
-  assert(await subethaSignatureValid(secret, body, request.headers.get('X-Subetha-Signature')), 'invalid_signature', 'X-Subetha-Signature does not match this trigger or is stale', 401);
-  let message; try { message = JSON.parse(body); } catch { assert(false, 'invalid_json', 'Subetha delivery must be JSON'); }
+  assert(
+    await subethaSignatureValid(secret, body, request.headers.get('X-Subetha-Signature')),
+    'invalid_signature',
+    'X-Subetha-Signature does not match this trigger or is stale',
+    401
+  );
+  let message;
+  try {
+    message = JSON.parse(body);
+  } catch {
+    assert(false, 'invalid_json', 'Subetha delivery must be JSON');
+  }
   // The body id is HMAC-covered. An arbitrary header/idempotency key cannot replay it as a new run.
-  assert(message && !Array.isArray(message) && typeof message.id === 'string' && message.id.length >= 1 && message.id.length <= 128 && !/[^A-Za-z0-9_.:-]/.test(message.id), 'invalid_request', 'A bounded message id is required');
+  assert(
+    message &&
+      !Array.isArray(message) &&
+      typeof message.id === 'string' &&
+      message.id.length >= 1 &&
+      message.id.length <= 128 &&
+      !/[^A-Za-z0-9_.:-]/.test(message.id),
+    'invalid_request',
+    'A bounded message id is required'
+  );
   return doRpc(env, 'JOBS', `${token.account}:${token.job}`, 'hook', {
     token_id: token.id,
     verify: 'subetha',

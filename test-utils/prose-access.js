@@ -19,11 +19,31 @@ export async function withProseAccess(env, account, { finish = true, approve = '
     if (href.endsWith('/api/v1/enrollments')) {
       const { header, payload } = decodeJws(JSON.parse(init.body).request);
       state.enrollments.push(payload);
-      state.issued = await issuer.issueForKey({ publicJwk: header.jwk, acct: payload.requested_account, grants: payload.grants, aud: payload.aud, lifetime: payload.lifetime_seconds });
-      return Response.json({ enrollment_id: 'enr_prose123', approval_url: `${issuer.issuer}/approve.html#enr_ticket`, poll_url: `${issuer.issuer}/api/v1/enrollments/enr_prose123?poll_token=private-token`, expires_in: 900, interval: 5 });
+      state.issued = await issuer.issueForKey({
+        publicJwk: header.jwk,
+        acct: payload.requested_account,
+        grants: payload.grants,
+        aud: payload.aud,
+        lifetime: payload.lifetime_seconds
+      });
+      return Response.json({
+        enrollment_id: 'enr_prose123',
+        approval_url: `${issuer.issuer}/approve.html#enr_ticket`,
+        poll_url: `${issuer.issuer}/api/v1/enrollments/enr_prose123?poll_token=private-token`,
+        expires_in: 900,
+        interval: 5
+      });
     }
-    if (href.includes('?poll_token=')) return Response.json(state.approve === 'approved' ? { status: 'approved', credential: state.issued.credential } : { status: state.approve });
-    if (href.endsWith('/api/v1/self/revoke')) { state.revoked.push(init.headers.Authorization); return Response.json({ revoked: [state.issued.payload.cid] }); }
+    if (href.includes('?poll_token=')) {
+      const body = state.approve === 'approved'
+        ? { status: 'approved', credential: state.issued.credential }
+        : { status: state.approve };
+      return Response.json(body);
+    }
+    if (href.endsWith('/api/v1/self/revoke')) {
+      state.revoked.push(init.headers.Authorization);
+      return Response.json({ revoked: [state.issued.payload.cid] });
+    }
     if (href.includes('/renew')) {
       state.renewals++;
       if (state.refuseRenewal) return Response.json({ error: 'revoked', code: 'revoked' }, { status: 403 });

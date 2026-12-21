@@ -1,8 +1,12 @@
 let localUser = sessionStorage.getItem('cronly-local-user');
 let dbaSession = sessionStorage.getItem('cronly-dba-session');
-let clerk; let device; let onGate = () => {};
+let clerk;
+let device;
+let onGate = () => {};
 /** Fetch the public deployment settings; never exposes Worker secrets. */
-export async function settings() { return (await fetch('/api/public/config')).json(); }
+export async function settings() {
+  return (await fetch('/api/public/config')).json();
+}
 /** Bind Clerk, a devicebasedauth.org device session (an SDK client), a DBA OIDC token, or a local user. */
 export function setAuth(value) {
   if (typeof value === 'string') {
@@ -20,22 +24,36 @@ export function setAuth(value) {
   }
 }
 /** The device session in use, if the workspace signed in with devicebasedauth.org. */
-export function getDevice() { return device || null; }
+export function getDevice() {
+  return device || null;
+}
 /** Read the current DBA OIDC sign-in token (`crs_...`), if present. */
-export function getDbaSession() { return dbaSession; }
+export function getDbaSession() {
+  return dbaSession;
+}
 /** Called once per request whose devicebasedauth.org gates are still deciding. */
-export function onGatePending(callback) { onGate = callback; }
+export function onGatePending(callback) {
+  onGate = callback;
+}
 /** Read the current local development identity. */
-export function getLocalUser() { return localUser; }
+export function getLocalUser() {
+  return localUser;
+}
 /** Clear local/DBA/Clerk auth; DBA OIDC sessions are revoked server-side; device sessions delete their key. */
 export async function signOut() {
   const token = dbaSession;
-  sessionStorage.removeItem('cronly-local-user'); localUser = null;
-  sessionStorage.removeItem('cronly-dba-session'); dbaSession = null;
+  sessionStorage.removeItem('cronly-local-user');
+  localUser = null;
+  sessionStorage.removeItem('cronly-dba-session');
+  dbaSession = null;
   if (token) {
     await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
   }
-  if (device) { const { forgetDevice } = await import('./device.js'); await forgetDevice(device); device = null; }
+  if (device) {
+    const { forgetDevice } = await import('./device.js');
+    await forgetDevice(device);
+    device = null;
+  }
   if (clerk) await clerk.signOut();
   location.reload();
 }
@@ -71,6 +89,16 @@ export async function api(path, method = 'GET', body, idempotency) {
   return data;
 }
 /** Escape every dynamic string inserted into HTML. */
-export function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]); }
+export function escapeHtml(value) {
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(value ?? '').replace(/[&<>"']/g, char => entities[char]);
+}
 /** Keep integer accounting internal while displaying readable USD. */
-export function dollars(value) { return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 6 }).format((value || 0) / 1000000); }
+export function dollars(value) {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 6
+  }).format((value || 0) / 1000000);
+}

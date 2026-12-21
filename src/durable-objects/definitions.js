@@ -14,7 +14,12 @@ import { isDbaKeyId } from '../services/dba-account-policy.js';
 export async function loadConfig(tx, { publicView = false, includeRunPrices = false } = {}) {
   const config = {};
   for (const kind of COLLECTIONS) {
-    config[kind] = Object.fromEntries([...(await tx.list({ prefix: `def:${kind}:` }))].map(([key, value]) => [key.slice(`def:${kind}:`.length), kind === 'secrets' && publicView ? secretMetadata(value) : value]));
+    config[kind] = Object.fromEntries(
+      [...(await tx.list({ prefix: `def:${kind}:` }))].map(([key, value]) => [
+        key.slice(`def:${kind}:`.length),
+        kind === 'secrets' && publicView ? secretMetadata(value) : value
+      ])
+    );
   }
   // Quotes follow current prices even when a definition predates a price change.
   // Queued executions keep their already-reserved amount in the hold instead.
@@ -40,7 +45,10 @@ export async function putConfig(tx, args, env) {
   const receiptKey = `config-import:${args.key_id || 'session'}:${args.id}`;
   if (!args.dry_run) {
     const prior = await tx.get(receiptKey);
-    if (prior) { assert(prior.request_hash === requestHash, 'idempotency_conflict', 'Idempotency key used for a different import', 409); return prior.response; }
+    if (prior) {
+      assert(prior.request_hash === requestHash, 'idempotency_conflict', 'Idempotency key used for a different import', 409);
+      return prior.response;
+    }
   }
   const operations = configDiff(await loadConfig(tx, { publicView: true }), args.config);
   if (operations.some(op => op.kind === 'secrets')) assert(args.can_delete_secrets, 'insufficient_scope', 'secrets:write is required to remove secrets', 403);
@@ -59,11 +67,18 @@ export async function toggleJob(tx, args, env) {
   const receiptKey = `job-toggle:${args.key_id || 'session'}:${args.id}`;
   if (!args.dry_run) {
     const prior = await tx.get(receiptKey);
-    if (prior) { assert(prior.request_hash === requestHash, 'idempotency_conflict', 'Idempotency key used for a different job toggle', 409); return prior.response; }
+    if (prior) {
+      assert(prior.request_hash === requestHash, 'idempotency_conflict', 'Idempotency key used for a different job toggle', 409);
+      return prior.response;
+    }
   }
   const job = await tx.get(`def:jobs:${args.name}`);
   assert(job, 'not_found', 'Job not found', 404);
-  return mutate(tx, { ...args, operations: [{ kind: 'jobs', name: args.name, value: { ...job, enabled: args.enabled } }] }, env, { requestHash, receiptKey, chargeId: receiptKey });
+  return mutate(tx, { ...args, operations: [{ kind: 'jobs', name: args.name, value: { ...job, enabled: args.enabled } }] }, env, {
+    requestHash,
+    receiptKey,
+    chargeId: receiptKey
+  });
 }
 function assignJobCreator(normalized, previous, name, keyId, adoptJob) {
   // The creator of this saved definition authorizes its unattended work. A caller

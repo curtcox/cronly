@@ -8,6 +8,8 @@ import { metered } from './metered.js';
 import { getHold } from './hold-storage.js';
 
 const rotationId = args => `secret-rotation:${args.key_id || 'session'}:${args.id}`;
+const SECRET_CONFLICT = { code: 'secret_conflict', message: 'Secret changed during rotation; retry with a new idempotency key', status: 409 };
+const SECRET_CONFIG_ERROR = { code: 'secret_rotation_failed', message: 'Secret rotation configuration changed; retry with a new idempotency key', status: 409 };
 
 /** Hold a normal change price before handing ciphertext to the rotation executor. */
 export async function beginSecretRotation(tx, args, env) {
@@ -20,8 +22,12 @@ export async function beginSecretRotation(tx, args, env) {
     const hold = await getHold(tx, id);
     assert(hold && hold.expires_at > Date.now(), 'rotation_expired', 'Rotation expired; retry with a new idempotency key', 409);
     const record = await tx.get(`def:secrets:${args.name}`);
-    if (!record || await digest(JSON.stringify(record)) !== prior.source_hash) return { result: await completeRotation(tx, id, prior, hold, { code: 'secret_conflict', message: 'Secret changed during rotation; retry with a new idempotency key', status: 409 }) };
-    if (secretKeyring(env).active !== prior.target_version) return { result: await completeRotation(tx, id, prior, hold, { code: 'secret_rotation_failed', message: 'Secret rotation configuration changed; retry with a new idempotency key', status: 409 }) };
+    if (!record || await digest(JSON.stringify(record)) !== prior.source_hash) {
+      return { result: await completeRotation(tx, id, prior, hold, SECRET_CONFLICT) };
+    }
+    if (secretKeyring(env).active !== prior.target_version) {
+      return { result: await completeRotation(tx, id, prior, hold, SECRET_CONFIG_ERROR) };
+    }
     // Encryption has no external side effects. Reuse the held snapshot after a
     // lost reply; finalization compares it again and commits only one charge.
     return { record, target_version: prior.target_version };
@@ -56,12 +62,7 @@ export async function finishSecretRotation(tx, args, env) {
   const current = await tx.get(`def:secrets:${args.name}`);
   let error;
   if (!args.record) error = { code: 'secret_rotation_failed', message: 'Secret rotation failed', status: 503 };
-  else if (!current || (await digest(JSON.stringify(current))) !== rotation.source_hash)
-    error = {
-      code: 'secret_conflict',
-      message: 'Secret changed during rotation; retry with a new idempotency key',
-      status: 409
-    };
+  else if (!current || (await digest(JSON.stringify(current))) !== rotation.source_hash) error = SECRET_CONFLICT;
   else if (
     secretKeyring(env).active !== rotation.target_version ||
     args.record.version !== 2 ||
@@ -69,14 +70,17 @@ export async function finishSecretRotation(tx, args, env) {
     args.record.fingerprint !== current.fingerprint ||
     args.record.updated_at !== current.updated_at
   )
-    error = {
-      code: 'secret_rotation_failed',
-      message: 'Secret rotation configuration changed; retry with a new idempotency key',
-      status: 409
-    };
+    error = SECRET_CONFIG_ERROR;
   if (!error) {
     await tx.put(`def:secrets:${args.name}`, args.record);
-    await tx.put(`audit:${Date.now()}:${id}`, { kind: 'rotate_secret', name: args.name, from_key_version: current.key_version || 'v1', to_key_version: rotation.target_version, created_at: Date.now(), key_id: args.key_id || null });
+    await tx.put(`audit:${Date.now()}:${id}`, {
+      kind: 'rotate_secret',
+      name: args.name,
+      from_key_version: current.key_version || 'v1',
+      to_key_version: rotation.target_version,
+      created_at: Date.now(),
+      key_id: args.key_id || null
+    });
   }
   return completeRotation(tx, id, rotation, hold, error);
 }
@@ -86,7 +90,17 @@ export async function finishSecretRotation(tx, args, env) {
 async function completeRotation(tx, id, rotation, hold, error) {
   const cost = error ? 0 : hold.amount;
   await settle(tx, id, cost);
-  const result = { response: { name: rotation.name, rotated: !error, key_version: rotation.target_version, quote_microdollars: hold.amount, cost_microdollars: cost, balance_microdollars: (await funds(tx)).balance_microdollars }, ...(error ? { error } : {}) };
+  const result = {
+    response: {
+      name: rotation.name,
+      rotated: !error,
+      key_version: rotation.target_version,
+      quote_microdollars: hold.amount,
+      cost_microdollars: cost,
+      balance_microdollars: (await funds(tx)).balance_microdollars
+    },
+    ...(error ? { error } : {})
+  };
   await tx.put(id, { ...rotation, result });
   return result;
 }

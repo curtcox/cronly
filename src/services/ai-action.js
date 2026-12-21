@@ -89,15 +89,35 @@ export function aiRequestBody(action, prompt, system, input = {}) {
   const schema = action.output_schema;
   const link = action.link ? { link: action.link } : {};
   if (action.provider === 'anthropic') {
-    return { model: action.model, max_tokens: action.max_tokens, ...(system ? { system } : {}), messages: [{ role: 'user', content: texts.map(text => ({ type: 'text', text })) }],
-      ...(schema ? { output_config: { format: { type: 'json_schema', schema } } } : {}), ...link };
+    return {
+      model: action.model,
+      max_tokens: action.max_tokens,
+      ...(system ? { system } : {}),
+      messages: [{ role: 'user', content: texts.map(text => ({ type: 'text', text })) }],
+      ...(schema ? { output_config: { format: { type: 'json_schema', schema } } } : {}),
+      ...link
+    };
   }
   if (action.provider === 'openai') {
-    return { model: action.model, max_output_tokens: action.max_tokens, ...(system ? { instructions: system } : {}), input: [{ role: 'user', content: texts.map(text => ({ type: 'input_text', text })) }],
-      ...(schema ? { text: { format: { type: 'json_schema', name: 'output', schema, strict: true } } } : {}), ...link };
+    return {
+      model: action.model,
+      max_output_tokens: action.max_tokens,
+      ...(system ? { instructions: system } : {}),
+      input: [{ role: 'user', content: texts.map(text => ({ type: 'input_text', text })) }],
+      ...(schema ? { text: { format: { type: 'json_schema', name: 'output', schema, strict: true } } } : {}),
+      ...link
+    };
   }
-  return { model: action.model, ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}), contents: [{ role: 'user', parts: texts.map(text => ({ text })) }],
-    generationConfig: { maxOutputTokens: action.max_tokens, ...(schema ? { responseMimeType: 'application/json', responseSchema: schema } : {}) }, ...link };
+  return {
+    model: action.model,
+    ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+    contents: [{ role: 'user', parts: texts.map(text => ({ text })) }],
+    generationConfig: {
+      maxOutputTokens: action.max_tokens,
+      ...(schema ? { responseMimeType: 'application/json', responseSchema: schema } : {})
+    },
+    ...link
+  };
 }
 
 const GOOGLE_REFUSED = ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION', 'IMAGE_SAFETY'];
@@ -116,7 +136,11 @@ export function aiOutput(provider, answer) {
   }
   const candidate = list(answer?.candidates)[0];
   const text = list(candidate?.content?.parts).filter(p => typeof p?.text === 'string' && !p.thought).map(p => p.text).join('');
-  return { text, refused: Boolean(answer?.promptFeedback?.blockReason) || GOOGLE_REFUSED.includes(candidate?.finishReason), cut: candidate?.finishReason === 'MAX_TOKENS' };
+  return {
+    text,
+    refused: Boolean(answer?.promptFeedback?.blockReason) || GOOGLE_REFUSED.includes(candidate?.finishReason),
+    cut: candidate?.finishReason === 'MAX_TOKENS'
+  };
 }
 
 function jsonKind(value) {

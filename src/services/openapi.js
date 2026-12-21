@@ -31,9 +31,11 @@ const OPERATION_DESCRIPTION = Object.freeze({
     "provider link or DBA balance (dba_cost_microdollars reports DBA's charge); a refusal by devicebasedauth.org " +
     'is free.',
   'job-access-keys':
-    'Up to 32 retained broker key metadata rows, including deleted/unlinked jobs. No encrypted or plaintext key material. Normal metered API read; requires secrets:write.',
+    'Up to 32 retained broker key metadata rows, including deleted/unlinked jobs. No encrypted or plaintext key ' +
+    'material. Normal metered API read; requires secrets:write.',
   'adopt-job':
-    'Explicitly adopt this job to account authority. Clerk/account sessions only; API keys and DBA device sessions cannot adopt. Quoted and billed as one change.',
+    'Explicitly adopt this job to account authority. Clerk/account sessions only; API keys and DBA device sessions ' +
+    'cannot adopt. Quoted and billed as one change.',
   'one-shots':
     'Durable once-at-UTC execution of a saved job. Creation and cancellation are prepaid (58 microdollars each, plus ' +
     'DBA verification when applicable); execution is separately reserved at dispatch, capped at the creation quote. POST ' +
@@ -132,7 +134,8 @@ function applyRouteParameters(operation, route) {
       in: 'query',
       schema: { type: 'string', pattern: '^[a-z0-9-]{1,64}$' },
       description:
-        'Only jobs whose names start with this. Ignored by runs when job is set. A devicebasedauth.org grant limited to job resources (job:pages--*) sees only the jobs it allows.'
+        'Only jobs whose names start with this. Ignored by runs when job is set. A devicebasedauth.org grant ' +
+        'limited to job resources (job:pages--*) sees only the jobs it allows.'
     });
   }
   if (['runs', 'costs', 'upcoming'].includes(route.handler)) {
@@ -152,7 +155,8 @@ function customSuccessResponse(handler) {
   if (handler === 'oauth-resource') {
     return {
       description:
-        'RFC 9728 protected-resource metadata for /mcp: authorization_servers names devicebasedauth.org, which issues AI clients connector tokens (Bearer, typ at+jwt) accepted only on /mcp.',
+        'RFC 9728 protected-resource metadata for /mcp: authorization_servers names devicebasedauth.org, which ' +
+        'issues AI clients connector tokens (Bearer, typ at+jwt) accepted only on /mcp.',
       content: {
         'application/json': { schema: { type: 'object', required: ['resource', 'authorization_servers'] } }
       }
@@ -161,7 +165,8 @@ function customSuccessResponse(handler) {
   if (handler === 'site-event-jwks') {
     return {
       description:
-        'Public ES256 keys that verify cronly site-event+jwt envelopes (devicebasedauth.org spec/site-events.md). Empty keys when signing is not configured. Never contains private key material.',
+        'Public ES256 keys that verify cronly site-event+jwt envelopes (devicebasedauth.org spec/site-events.md). ' +
+        'Empty keys when signing is not configured. Never contains private key material.',
       content: {
         'application/json': {
           schema: { type: 'object', required: ['keys'], properties: { keys: { type: 'array', maxItems: 4 } } }

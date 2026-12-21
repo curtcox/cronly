@@ -27,14 +27,32 @@ export async function fakeDbaIssuer() {
   const issuerKey = { kid: 'test-1', jwk: await crypto.subtle.exportKey('jwk', pair.privateKey) };
   const signer = await issuerSigner(issuerKey);
   const statusUri = `${issuer}/v1/lists/1`;
-  let statusBytes = new Uint8Array(64); let nextIndex = 0;
-  const codes = new Map(); const calls = []; const catalog = []; const online = { answer: { allow: true }, status: 200, calls: [] };
+  let statusBytes = new Uint8Array(64);
+  let nextIndex = 0;
+  const codes = new Map();
+  const calls = [];
+  const catalog = [];
+  const online = { answer: { allow: true }, status: 200, calls: [] };
   const dns = {};
   forgetPushedDbaRevocations();
 
   const base = ({ acct, grants, aud = ['cronly.org'], lifetime = 3600 }) => {
-    const now = Math.floor(Date.now() / 1000); const cid = id('crd_');
-    return { iss: issuer, sub: id('dev_'), acct, aud, cid, jti: `${cid}.1`, iat: now, nbf: now, exp: now + lifetime, grants, status: { status_list: { idx: nextIndex++, uri: statusUri } }, ver: grantsNeedVersion2(grants) ? 2 : 1 };
+    const now = Math.floor(Date.now() / 1000);
+    const cid = id('crd_');
+    return {
+      iss: issuer,
+      sub: id('dev_'),
+      acct,
+      aud,
+      cid,
+      jti: `${cid}.1`,
+      iat: now,
+      nbf: now,
+      exp: now + lifetime,
+      grants,
+      status: { status_list: { idx: nextIndex++, uri: statusUri } },
+      ver: grantsNeedVersion2(grants) ? 2 : 1
+    };
   };
 
   return {
@@ -43,43 +61,75 @@ export async function fakeDbaIssuer() {
     signer,
     /** Sign a webhook event (spec/events.md at DBA) as the issuer. */
     signEvent(payload) {
-      return signJws({ typ: 'dba-event+jwt', kid: signer.kid }, { iss: issuer, aud: 'cronly.org', iat: Math.floor(Date.now() / 1000), jti: `evt_${crypto.randomUUID()}`, ...payload }, signer.key);
+      return signJws(
+        { typ: 'dba-event+jwt', kid: signer.kid },
+        { iss: issuer, aud: 'cronly.org', iat: Math.floor(Date.now() / 1000), jti: `evt_${crypto.randomUUID()}`, ...payload },
+        signer.key
+      );
     },
     /** Sign a test renewal while preserving the broker-owned device key and cid. */
     signDevice(payload) { return signCredential(payload, signer); },
     /** Approve a broker-owned public key without importing its private key into the issuer. */
     async issueForKey({ publicJwk, acct, grants, aud, lifetime }) {
-      const payload = { ...base({ acct, grants, aud, lifetime }), cnf: { jkt: await jwkThumbprint(publicJwk) }, device: { name: 'Broker job', kind: 'server', key_protection: 'software' } };
+      const payload = {
+        ...base({ acct, grants, aud, lifetime }),
+        cnf: { jkt: await jwkThumbprint(publicJwk) },
+        device: { name: 'Broker job', kind: 'server', key_protection: 'software' }
+      };
       return { credential: await signCredential(payload, signer), payload };
     },
     /** A new device key and a credential for it. */
     async device({ acct, grants, aud, lifetime, device = { name: 'Test laptop', kind: 'cli', key_protection: 'software' } }) {
-      const keys = await generateKeyPair(false); const publicJwk = await exportPublicJwk(keys.publicKey);
+      const keys = await generateKeyPair(false);
+      const publicJwk = await exportPublicJwk(keys.publicKey);
       const payload = { ...base({ acct, grants, aud, lifetime }), cnf: { jkt: await jwkThumbprint(publicJwk) }, device };
       const credential = await signCredential(payload, signer);
       return {
         credential, payload, publicJwk, privateKey: keys.privateKey,
         /** Authorization headers for one request (a fresh single-use proof each call). */
         async headers(method, url, overrides = {}) {
-          return { Authorization: `DBA ${credential}`, DPoP: await createProof({ privateKey: overrides.privateKey || keys.privateKey, publicJwk: overrides.publicJwk || publicJwk, method: overrides.method || method, url: overrides.url || url, credential, nonce: overrides.nonce }) };
+          const proof = await createProof({
+            privateKey: overrides.privateKey || keys.privateKey,
+            publicJwk: overrides.publicJwk || publicJwk,
+            method: overrides.method || method,
+            url: overrides.url || url,
+            credential,
+            nonce: overrides.nonce
+          });
+          return { Authorization: `DBA ${credential}`, DPoP: proof };
         }
       };
     },
     /** A short-lived bearer access token (no device key). */
     async accessToken({ acct, grants, service }) {
-      const payload = { ...base({ acct, grants, lifetime: service ? 300 : 600 }), ...(service ? { svc: service, device: { kind: 'service', name: 'devicebasedauth.org joined view' } } : {}) };
+      const serviceFields = service
+        ? { svc: service, device: { kind: 'service', name: 'devicebasedauth.org joined view' } }
+        : {};
+      const payload = { ...base({ acct, grants, lifetime: service ? 300 : 600 }), ...serviceFields };
       return { token: await signAccessToken(payload, signer), payload };
     },
     /** A connector token (spec/credential.md §6d at DBA): what an AI client holds for cronly's /mcp. */
     async connectorToken({ acct, grants, aud = ['cronly.org'], client_id = 'https://claude.ai/oauth/mcp-oauth-client-metadata' }) {
-      const payload = { ...base({ acct, grants, aud, lifetime: 3600 }), svc: 'connector', client_id, device: { name: 'Claude (connector)', kind: 'connector' } };
+      const payload = {
+        ...base({ acct, grants, aud, lifetime: 3600 }),
+        svc: 'connector',
+        client_id,
+        device: { name: 'Claude (connector)', kind: 'connector' }
+      };
       return { token: await signConnectorToken(payload, signer), payload };
     },
     revoke(payload) { statusBytes = setBit(statusBytes, payload.status.status_list.idx, 1); },
     /** Simulate the user approving the link at devicebasedauth.org; returns the redirect's code. */
     authorize(authorizationUrl, { acct }) {
-      const query = new URL(authorizationUrl).searchParams; const code = id('code_');
-      codes.set(code, { acct, nonce: query.get('nonce'), client_id: query.get('client_id'), redirect_uri: query.get('redirect_uri'), challenge: query.get('code_challenge') });
+      const query = new URL(authorizationUrl).searchParams;
+      const code = id('code_');
+      codes.set(code, {
+        acct,
+        nonce: query.get('nonce'),
+        client_id: query.get('client_id'),
+        redirect_uri: query.get('redirect_uri'),
+        challenge: query.get('code_challenge')
+      });
       return { code, state: query.get('state') };
     },
     async fetch(input, init = {}) {
@@ -148,7 +198,13 @@ async function handleTokenExchange(init, { issuer, codes, signer }) {
  * vendored client calls `stub.fetch(url, init)`, as Workers stubs allow).
  */
 export function dbaObjects(env) {
-  const replay = namespace(ReplayCacheDO, env); const get = replay.get.bind(replay);
-  replay.get = id => { const object = get(id); return { fetch: (input, init) => object.fetch(input instanceof Request ? input : new Request(input, init)) }; };
+  const replay = namespace(ReplayCacheDO, env);
+  const get = replay.get.bind(replay);
+  replay.get = id => {
+    const object = get(id);
+    return {
+      fetch: (input, init) => object.fetch(input instanceof Request ? input : new Request(input, init))
+    };
+  };
   return { DBA_REVOCATIONS: namespace(DbaRevocationsDO, env), DBA_REPLAY: replay };
 }

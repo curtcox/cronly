@@ -6,10 +6,18 @@ import { javascriptVersion, REDACTION_MODULE, SANDBOX_WRAPPER } from '../service
 /** Use a content-addressed isolate, enforced limits and zero native network access. */
 export async function executeJavaScript(execution, context, env, ctx, secrets) {
   assert(env.LOADER && ctx?.exports?.OutboundGateway, 'sandbox_unavailable', 'Sandbox is not configured', 503);
-  const action = execution.action; const version = await javascriptVersion(action);
+  const action = execution.action;
+  const version = await javascriptVersion(action);
   const gateway = ctx.exports.OutboundGateway({ props: { account: context.account.id } });
   const sandbox = env.LOADER.get(`${context.account.id}:${version}`, async () => ({
-    compatibilityDate: '2026-10-30', compatibilityFlags: ['no_nodejs_compat', 'no_nodejs_compat_v2', 'nodejs_als', 'disallow_importable_env'], mainModule: 'wrapper.js', modules: { 'wrapper.js': SANDBOX_WRAPPER, 'redaction.js': REDACTION_MODULE, 'user.js': action.source },
+    compatibilityDate: '2026-10-30',
+    compatibilityFlags: ['no_nodejs_compat', 'no_nodejs_compat_v2', 'nodejs_als', 'disallow_importable_env'],
+    mainModule: 'wrapper.js',
+    modules: {
+      'wrapper.js': SANDBOX_WRAPPER,
+      'redaction.js': REDACTION_MODULE,
+      'user.js': action.source
+    },
     env: { GATEWAY: gateway }, globalOutbound: null, limits: { cpuMs: action.cpu_ms, subRequests: action.subrequests + 1 }
   }));
   const capability = await signToken('eg_', { account: context.account.id, id: context.run.id }, env.TOKEN_SIGNING_KEY);

@@ -57,7 +57,8 @@ export async function askPage() {
     <p class="muted">Questions are read-only. Changes become a proposal for a separate, billed application.</p>
     <section class="panel">
       <form id="ask-form">
-        <label>What would you like to do?<textarea name="text" rows="5" required maxlength="4096" placeholder="What runs tonight? Or: move the report to 7am weekdays."></textarea></label>
+        <label>What would you like to do?<textarea name="text" rows="5" required maxlength="4096"
+          placeholder="What runs tonight? Or: move the report to 7am weekdays."></textarea></label>
         <label>Mode<select name="mode">
           <option value="ask">Ask about this account</option>
           <option value="change">Propose changes</option>
@@ -180,7 +181,9 @@ export async function accountPage() {
     <div class="grid">
       <section class="panel">
         <h2>Money</h2>
-        <p>Your money is held in tally, the ledger shared by devicebasedauth.org services. Add money there and set aside an allowance for cronly. cronly draws on that allowance as you use it, and you can withdraw what is unused at any time.</p>
+        <p>Your money is held in tally, the ledger shared by devicebasedauth.org services. Add money there and
+          set aside an allowance for cronly. cronly draws on that allowance as you use it, and you can withdraw
+          what is unused at any time.</p>
         <p>cronly allowance: <strong>${e(usd(available))}</strong></p>
         <a class="button" href="${e(topupUrl)}" rel="noopener">Add money in tally</a>
         ${localDeposit}
@@ -203,6 +206,7 @@ export async function accountPage() {
     ${dbaSection(dba, { device: !!device })}
     <section class="section">
       <h2>Statement</h2>
-      <p>Payments, refunds and cronly settlements are on your <a href="${e(topupUrl)}" rel="noopener">tally statement</a>. Each run's charge is in run history.</p>
+      <p>Payments, refunds and cronly settlements are on your <a href="${e(topupUrl)}" rel="noopener">tally statement</a>.
+        Each run's charge is in run history.</p>
     </section>`;
 }

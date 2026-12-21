@@ -14,7 +14,11 @@ import { flushSiteEvent, rearmLowBalance } from './site-event-outbox.js';
 export class AccountDO {
   /** @type {any} */
   tallyMeter;
-  constructor(ctx, env) { this.ctx = ctx; this.storage = ctx.storage; this.env = env; }
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.storage = ctx.storage;
+    this.env = env;
+  }
   async fetch(request) {
     try {
       const args = await request.json();
@@ -34,7 +38,9 @@ export class AccountDO {
    */
   async funded(work) {
     for (let attempt = 0; ; attempt++) {
-      try { return await this.storage.transaction(work); } catch (error) {
+      try {
+        return await this.storage.transaction(work);
+      } catch (error) {
         if (!error?.lease || attempt >= 2) throw error;
         const renewed = await this.meter().ensure(error.lease.account, error.lease.amount);
         // tally does not tell cronly when money arrives. A renewal it once refused and now grants
@@ -43,20 +49,27 @@ export class AccountDO {
           if (renewed.code === 'allowance_exhausted' && !(await this.storage.get('tally:refused'))) await this.storage.put('tally:refused', Date.now());
           throw refusalError(renewed, this.env);
         }
-        if (await this.storage.get('tally:refused')) await this.storage.transaction(async tx => { await tx.delete('tally:refused'); await this.nudge(tx); });
+        if (await this.storage.get('tally:refused')) {
+          await this.storage.transaction(async tx => {
+            await tx.delete('tally:refused');
+            await this.nudge(tx);
+          });
+        }
         await this.storage.transaction(tx => rearmLowBalance(tx));
       }
     }
   }
   async nudge(tx, reason = 'insufficient_balance') {
-    const profile = await tx.get('profile'); if (!profile) return;
+    const profile = await tx.get('profile');
+    if (!profile) return;
     const names = [...(await tx.list({ prefix: 'def:jobs:' })).keys()].map(key => key.slice('def:jobs:'.length));
     // One bounded outbox per cause replaces an account-wide row-write fanout.
     // Keep definition synchronization separate: a deposit must not clear a
     // budget/cost pause or supersede an unacknowledged edit or deletion.
     if (names.length) await tx.put(`wake:${reason}`, { account: profile.id, names, reason, version: crypto.randomUUID() });
     if (names.length || (await tx.list({ prefix: 'sync:' })).size || (await tx.list({ prefix: 'wake:' })).size) {
-      const next = Date.now() + 1000; const alarm = await tx.getAlarm();
+      const next = Date.now() + 1000;
+      const alarm = await tx.getAlarm();
       if (alarm === null || alarm > next) await tx.setAlarm(next);
     }
   }
@@ -64,18 +77,25 @@ export class AccountDO {
     for (const [key, item] of await this.storage.list({ prefix: 'sync:' })) {
       const job = await this.storage.get(`def:jobs:${item.name}`);
       await doRpc(this.env, 'JOBS', `${item.account}:${item.name}`, 'configure', { account: item.account, name: item.name, job: job || null });
-      await this.storage.transaction(async tx => { const current = await tx.get(key); if (current?.version === item.version) await tx.delete(key); });
+      await this.storage.transaction(async tx => {
+        const current = await tx.get(key);
+        if (current?.version === item.version) await tx.delete(key);
+      });
     }
     for (const [key, item] of await this.storage.list({ prefix: 'wake:' })) {
       for (const name of item.names) await doRpc(this.env, 'JOBS', `${item.account}:${name}`, 'wake', { reason: item.reason });
       // Partial delivery can replay safely. A concurrent deposit/recovery gets
       // a new version, so an older batch cannot acknowledge its wakeup.
-      await this.storage.transaction(async tx => { const current = await tx.get(key); if (current?.version === item.version) await tx.delete(key); });
+      await this.storage.transaction(async tx => {
+        const current = await tx.get(key);
+        if (current?.version === item.version) await tx.delete(key);
+      });
     }
   }
   async alarm() {
     await this.storage.transaction(async tx => {
-      const now = Date.now(); let next;
+      const now = Date.now();
+      let next;
       for (const hold of await listHolds(tx)) {
         if (hold.expires_at <= now) await settle(tx, hold.id, hold.amount, now);
         else next = Math.min(next || Infinity, hold.expires_at);
@@ -91,15 +111,24 @@ export class AccountDO {
     await runRetirementWatchdog(this);
     await runDueJobTask(this);
     await flushJobTask(this);
-    if (await flushSiteEvent(this)) await this.storage.transaction(async tx => { const at = Date.now() + 1000; const alarm = await tx.getAlarm(); if (alarm === null || alarm > at) await tx.setAlarm(at); });
+    if (await flushSiteEvent(this)) {
+      await this.storage.transaction(async tx => {
+        const at = Date.now() + 1000;
+        const alarm = await tx.getAlarm();
+        if (alarm === null || alarm > at) await tx.setAlarm(at);
+      });
+    }
     // Settle what is due with tally (batched per object); retries keep their own backoff.
     const flushed = await this.meter().flush().catch(() => ({ next_at: Date.now() + 60000 }));
     if (flushed.next_at !== null) await this.storage.transaction(tx => alarmBy(tx, Math.max(flushed.next_at, Date.now() + 1000)));
-    try { await this.syncJobs(); } catch {
+    try {
+      await this.syncJobs();
+    } catch {
       // Synchronization may yield to new reservations. Its retry must not delay
       // either the next existing expiry or a newly committed hold's deadline.
       await this.storage.transaction(async tx => {
-        const retry = Date.now() + 60000; const alarm = await tx.getAlarm();
+        const retry = Date.now() + 60000;
+        const alarm = await tx.getAlarm();
         if (alarm === null || alarm > retry) await tx.setAlarm(retry);
       });
     }

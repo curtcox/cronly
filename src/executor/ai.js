@@ -12,7 +12,9 @@ const RESULT_MAX = 8192;
 /** Read at most `max` bytes of a broker answer; longer answers are refused rather than cut. */
 export async function readCapped(response, max = MAX_ANSWER) {
   if (!response.body) return { text: '', complete: true };
-  const reader = response.body.getReader(); const chunks = []; let bytes = 0;
+  const reader = response.body.getReader();
+  const chunks = [];
+  let bytes = 0;
   try {
     for (;;) {
       const { value, done } = await reader.read();
@@ -22,8 +24,12 @@ export async function readCapped(response, max = MAX_ANSWER) {
       chunks.push(value);
     }
   } finally { await reader.cancel().catch(() => {}); }
-  const all = new Uint8Array(bytes); let at = 0;
-  for (const chunk of chunks) { all.set(chunk, at); at += chunk.length; }
+  const all = new Uint8Array(bytes);
+  let at = 0;
+  for (const chunk of chunks) {
+    all.set(chunk, at);
+    at += chunk.length;
+  }
   return { text: new TextDecoder().decode(all), complete: true };
 }
 

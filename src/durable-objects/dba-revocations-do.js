@@ -7,12 +7,21 @@ const PRUNE_EVERY_MS = 3600 * 1000;
 const watchKey = cid => `w:${cid}`;
 const statusKey = status => `r:${status.uri}#${status.idx}`;
 function validStatus(status) {
-  return typeof status?.uri === 'string' && new TextEncoder().encode(status.uri).length <= 2048 && Number.isSafeInteger(status.idx) && status.idx >= 0 && status.idx < 2 ** 31;
+  return (
+    typeof status?.uri === 'string' &&
+    new TextEncoder().encode(status.uri).length <= 2048 &&
+    Number.isSafeInteger(status.idx) &&
+    status.idx >= 0 &&
+    status.idx < 2 ** 31
+  );
 }
 
 /** Shared signed revocations and private per-job watches, retained until credential expiry. */
 export class DbaRevocationsDO {
-  constructor(ctx, env) { this.storage = ctx.storage; this.env = env; }
+  constructor(ctx, env) {
+    this.storage = ctx.storage;
+    this.env = env;
+  }
   async fetch(request) {
     try {
       const args = await request.json();
@@ -20,7 +29,11 @@ export class DbaRevocationsDO {
       // Never call back while the storage transaction is held. Watch registration returns an
       // existing revocation, allowing the coordinator to mark its account without a deadlock.
       if (result.callbacks) {
-        const delivered = await Promise.allSettled(result.callbacks.map(watch => doRpc(this.env, 'ACCOUNTS', watch.account, 'job-dba-revoked', { name: watch.name, cid: watch.cid })));
+        const delivered = await Promise.allSettled(
+          result.callbacks.map(watch =>
+            doRpc(this.env, 'ACCOUNTS', watch.account, 'job-dba-revoked', { name: watch.name, cid: watch.cid })
+          )
+        );
         assert(delivered.every(item => item.status === 'fulfilled'), 'unavailable', 'Could not notify every job; retry the signed event', 503);
         delete result.callbacks;
       }

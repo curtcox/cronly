@@ -73,7 +73,12 @@ const historyResource = job => typeof job === 'string' && job.startsWith('_test:
 async function dbaResources(request, env, auth, route) {
   if (route.handler === 'run-detail') {
     let job;
-    try { ({ job } = await doRpc(env, 'ACCOUNTS', auth.account, 'run-route', { id: route.params.id })); } catch (error) { if (error.code === 'not_found') return []; throw error; }
+    try {
+      ({ job } = await doRpc(env, 'ACCOUNTS', auth.account, 'run-route', { id: route.params.id }));
+    } catch (error) {
+      if (error.code === 'not_found') return [];
+      throw error;
+    }
     const resource = historyResource(job);
     return resource ? [resource] : [];
   }
@@ -88,7 +93,11 @@ async function dbaResources(request, env, auth, route) {
 }
 /** The JSON body of a request, read from a copy so the handler still reads the original. */
 async function requestJson(request) {
-  try { return JSON.parse(await readText(request.clone())); } catch { return null; }
+  try {
+    return JSON.parse(await readText(request.clone()));
+  } catch {
+    return null;
+  }
 }
 /**
  * Actions saved through a grant limited to resources may not reach account data the grant was
@@ -101,7 +110,11 @@ async function assertScopedAction(request, route) {
   const refused = message => new ApiError(403, 'resource_scoped_action', `Actions saved with a grant limited to resources ${message}`);
   if (!value || typeof value !== 'object' || !(value.type === undefined || value.type === 'http')) throw refused('must be HTTP actions');
   let refs;
-  try { refs = references([value.url, value.headers, value.body]); } catch { return; }
+  try {
+    refs = references([value.url, value.headers, value.body]);
+  } catch {
+    return;
+  }
   if (refs.some(ref => ref.type === 'var' || ref.type === 'secret')) throw refused('cannot use variables or secrets');
 }
 const routeScopes = route => (Array.isArray(route.access) ? route.access : [route.access]).filter(scope => USER_SCOPES.includes(scope));
@@ -239,7 +252,12 @@ export async function authorizeDbaOnline(request, env, auth, access) {
 async function challengeRtt(auth, scope) {
   const { nonce, rtt } = await auth.dba.challenge(scope);
   // `rtt.samples_left` is how DBA's SDK tells a timed nonce (answer at once, use once) from a plain one.
-  const error = new ApiError(401, 'use_dpop_nonce', 'This devicebasedauth.org grant limits round-trip time; retry at once with a DPoP proof carrying the DPoP-Nonce', { dpop_nonce: nonce, rtt });
+  const error = new ApiError(
+    401,
+    'use_dpop_nonce',
+    'This devicebasedauth.org grant limits round-trip time; retry at once with a DPoP proof carrying the DPoP-Nonce',
+    { dpop_nonce: nonce, rtt }
+  );
   error.headers = { 'WWW-Authenticate': 'DPoP error="use_dpop_nonce", algs="ES256"', 'DPoP-Nonce': nonce };
   throw error;
 }
@@ -249,13 +267,26 @@ async function decideOnline(request, env, auth, scope, resource) {
   const action = `${DBA_NAMESPACE}:${scope}`;
   // Dry runs are free and change nothing, so they never buy a decision; they also must not
   // reveal anything the grant's gates have not approved.
-  if (new URL(request.url).searchParams.get('dry_run') === '1') throw new ApiError(403, 'online_decision_required', `${action} needs a devicebasedauth.org decision, which dry runs do not make; send the request without dry_run`);
-  if (!env.DBA_API_KEY) throw new ApiError(403, 'online_required', `This devicebasedauth.org grant for ${action} needs an online check, which cronly.org has not enabled`);
+  if (new URL(request.url).searchParams.get('dry_run') === '1') {
+    throw new ApiError(
+      403,
+      'online_decision_required',
+      `${action} needs a devicebasedauth.org decision, which dry runs do not make; send the request without dry_run`
+    );
+  }
+  if (!env.DBA_API_KEY) {
+    throw new ApiError(
+      403,
+      'online_required',
+      `This devicebasedauth.org grant for ${action} needs an online check, which cronly.org has not enabled`
+    );
+  }
   const id = `dba-decision:${crypto.randomUUID()}`;
   const { amount } = await doRpc(env, 'ACCOUNTS', auth.account, 'reserve-dba-decision', { id, key_id: auth.key_id });
   let result;
-  try { result = await dbaVerifier(env).verifyOnline(request, { action, ...(resource ? { resource } : {}) }); }
-  catch {
+  try {
+    result = await dbaVerifier(env).verifyOnline(request, { action, ...(resource ? { resource } : {}) });
+  } catch {
     await doRpc(env, 'ACCOUNTS', auth.account, 'settle', { id, actual: 0 });
     throw new ApiError(503, 'dba_unavailable', 'Could not reach devicebasedauth.org for an online check');
   }
@@ -275,8 +306,27 @@ async function decideOnline(request, env, auth, scope, resource) {
     }
     return charged;
   }
-  if (result.code === 'gate_pending') throw new ApiError(403, 'gate_pending', 'Waiting for this grant\'s gates to approve; retry with a fresh proof', { ...details, gate_request: result.gate_request });
+  if (result.code === 'gate_pending') {
+    throw new ApiError(
+      403,
+      'gate_pending',
+      "Waiting for this grant's gates to approve; retry with a fresh proof",
+      { ...details, gate_request: result.gate_request }
+    );
+  }
   if (!decided) throw new ApiError(503, 'dba_unavailable', 'devicebasedauth.org could not decide', { ...details, dba_code: result.code });
-  if (result.status === 401) throw new ApiError(401, 'invalid_auth', result.message || 'devicebasedauth.org refused the credential', { ...details, dba_code: result.code });
-  throw new ApiError(403, 'dba_denied', `devicebasedauth.org did not allow ${action}`, { ...details, dba_code: result.code || 'forbidden', reasons: result.reasons || [] });
+  if (result.status === 401) {
+    throw new ApiError(
+      401,
+      'invalid_auth',
+      result.message || 'devicebasedauth.org refused the credential',
+      { ...details, dba_code: result.code }
+    );
+  }
+  throw new ApiError(
+    403,
+    'dba_denied',
+    `devicebasedauth.org did not allow ${action}`,
+    { ...details, dba_code: result.code || 'forbidden', reasons: result.reasons || [] }
+  );
 }

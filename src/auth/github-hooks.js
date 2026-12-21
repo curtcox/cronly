@@ -41,11 +41,30 @@ const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : typeof v ==
  * nothing user-written beyond titles.
  */
 export function githubSummary(event, delivery, payload) {
-  const repo = payload?.repository; const out = { event: str(event, 60), delivery: str(delivery, 80) };
-  const put = (k, v, n) => { const s = str(v, n); if (s !== undefined) out[k] = s; };
-  put('action', payload?.action, 60); put('repository_id', repo?.id); put('repository', repo?.full_name); put('repository_owner_id', repo?.owner?.id);
-  put('sender_id', payload?.sender?.id); put('sender', payload?.sender?.login, 100); put('ref', payload?.ref); put('before', payload?.before, 40); put('after', payload?.after, 40);
+  const repo = payload?.repository;
+  const out = { event: str(event, 60), delivery: str(delivery, 80) };
+  const put = (k, v, n) => {
+    const s = str(v, n);
+    if (s !== undefined) out[k] = s;
+  };
+  put('action', payload?.action, 60);
+  put('repository_id', repo?.id);
+  put('repository', repo?.full_name);
+  put('repository_owner_id', repo?.owner?.id);
+  put('sender_id', payload?.sender?.id);
+  put('sender', payload?.sender?.login, 100);
+  put('ref', payload?.ref);
+  put('before', payload?.before, 40);
+  put('after', payload?.after, 40);
   const item = payload?.pull_request ?? payload?.issue ?? payload?.release ?? payload?.workflow_run ?? payload?.check_run;
-  if (item) { put('number', item.number); put('id', item.id); put('title', item.title ?? item.name, 200); put('state', item.state ?? item.status, 40); put('conclusion', item.conclusion, 40); put('html_url', item.html_url, 300); put('head_sha', item.head?.sha ?? item.head_sha, 40); }
+  if (item) {
+    put('number', item.number);
+    put('id', item.id);
+    put('title', item.title ?? item.name, 200);
+    put('state', item.state ?? item.status, 40);
+    put('conclusion', item.conclusion, 40);
+    put('html_url', item.html_url, 300);
+    put('head_sha', item.head?.sha ?? item.head_sha, 40);
+  }
   return out;
 }

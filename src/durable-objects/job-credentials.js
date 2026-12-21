@@ -30,16 +30,30 @@ export function jobCredentialView(row) {
     ...(row.phase === 'pending' ? { approval_url: row.approval_url, request_expires_at: row.request_expires_at } : {}),
     ...(row.meta ? { cid: row.meta.cid, device_id: row.meta.sub, audiences: row.meta.aud, expires_at: row.meta.exp * 1000, renew_at: row.renew_at } : {}),
     ...(row.phase === 'active' && row.maintenance_id ? { maintenance_operation_id: row.maintenance_id } : {}),
-    maintenance_paused: !!row.maintenance_paused, created_at: row.created_at, retained_until: row.retention_deadline, ...(row.retirement_attempts !== undefined ? { cleanup_attempts: row.retirement_attempts } : {}) };
+    maintenance_paused: !!row.maintenance_paused,
+    created_at: row.created_at,
+    retained_until: row.retention_deadline,
+    ...(row.retirement_attempts !== undefined ? { cleanup_attempts: row.retirement_attempts } : {})
+  };
 }
 async function save(tx, key, row) {
-  assert(new TextEncoder().encode(JSON.stringify(row)).length <= JOB_BROKER_MAX_BYTES, 'job_access_size', 'Job credential state exceeds its storage allowance', 502);
+  assert(
+    new TextEncoder().encode(JSON.stringify(row)).length <= JOB_BROKER_MAX_BYTES,
+    'job_access_size',
+    'Job credential state exceeds its storage allowance',
+    502
+  );
   await syncJobSchedule(tx, key.slice(8), row);
   await tx.put(key, row);
 }
 async function linked(tx, env) {
   const link = await tx.get('dba-link');
-  assert(link?.dba_account && link.issuer === dbaIssuer(env), 'account_not_linked', 'Link the configured devicebasedauth.org issuer before giving a job access', 409);
+  assert(
+    link?.dba_account && link.issuer === dbaIssuer(env),
+    'account_not_linked',
+    'Link the configured devicebasedauth.org issuer before giving a job access',
+    409
+  );
   return link.dba_account;
 }
 async function identity(tx, env, profile, name, row) {
@@ -64,7 +78,9 @@ async function bill(tx, args, name, kind, hash, budget) {
   });
   return { cost_microdollars: paid.charged, balance_microdollars: (await funds(tx)).balance_microdollars };
 }
-const remember = (row, operation) => { row.operations = [...row.operations, operation].slice(-8); };
+const remember = (row, operation) => {
+  row.operations = [...row.operations, operation].slice(-8);
+};
 const reply = (row, operation) => ({ view: jobCredentialView(row), ...operation?.billing });
 
 function withJob(handle, { needsId = false, needsJob = false, needsRow = false } = {}) {
@@ -91,9 +107,15 @@ const renew = withJob(async (tx, args, env, { name, key, row, profile, job }) =>
 
 const updateMaintenance = withJob(async (tx, args, _env, { key, row }) => {
   if (!row?.identity || row.identity.jkt !== args.jkt || (args.id && row.maintenance_id !== args.id)) return jobCredentialView(row);
-  if (args.op === 'job-dba-queued') { row.queue_deadline = args.deadline; }
-  else { row.maintenance_paused = true; delete row.queue_deadline; if (args.retiring) row.phase = 'needs_attention'; }
-  await save(tx, key, row); return jobCredentialView(row);
+  if (args.op === 'job-dba-queued') {
+    row.queue_deadline = args.deadline;
+  } else {
+    row.maintenance_paused = true;
+    delete row.queue_deadline;
+    if (args.retiring) row.phase = 'needs_attention';
+  }
+  await save(tx, key, row);
+  return jobCredentialView(row);
 });
 
 const retire = withJob(async (tx, args, env, { name, key, row, profile }) => {
@@ -116,7 +138,13 @@ export const JOB_CREDENTIAL_OPERATIONS = Object.freeze({
   }),
   'job-dba-task': withJob(async (_tx, args, _env, { row }) => {
     const operation = row?.operations.find(item => item.kind === 'renew' && item.id === args.id);
-    return { stale: !row?.identity || row.identity.jkt !== args.jkt || (args.task === 'renew' && (row.maintenance_paused || row.maintenance_id !== args.id || operation?.done)), status: jobCredentialView(row).status };
+    return {
+      stale:
+        !row?.identity ||
+        row.identity.jkt !== args.jkt ||
+        (args.task === 'renew' && (row.maintenance_paused || row.maintenance_id !== args.id || operation?.done)),
+      status: jobCredentialView(row).status
+    };
   }),
   'job-dba-queued': updateMaintenance,
   'job-dba-maintenance-pause': updateMaintenance,
@@ -136,7 +164,8 @@ export const JOB_CREDENTIAL_OPERATIONS = Object.freeze({
   }),
   'job-dba-rotate': withJob(async (tx, args, env, { name, key, row, profile, job }) => {
     const hash = await digest(JSON.stringify({ name, jkt: row?.identity?.jkt, kind: 'rotate' }));
-    const prior = known(row, 'rotate', args.id, hash); if (prior && !args.dry_run) return { ...reply(row, prior), needs_rotation: true, rotated: true };
+    const prior = known(row, 'rotate', args.id, hash);
+    if (prior && !args.dry_run) return { ...reply(row, prior), needs_rotation: true, rotated: true };
     assert(row?.identity && profile, 'job_access_missing', 'This job has no retained key to rewrap', 409);
     const target = secretKeyring(env).active;
     const needed = row.identity.sealed.key_version !== target || (row.sealed && row.sealed.key_version !== target);
@@ -146,7 +175,9 @@ export const JOB_CREDENTIAL_OPERATIONS = Object.freeze({
     await openJobIdentity(env, profile.id, name, row.identity);
     row.identity = await rotateJobIdentity(env, profile.id, name, row.identity);
     if (row.sealed) row.sealed = await encryptSecret(env, profile.id, nameOf(name), await decryptSecret(env, profile.id, nameOf(name), row.sealed));
-    remember(row, operation); await save(tx, key, row); return { ...reply(row, operation), needs_rotation: true, rotated: true };
+    remember(row, operation);
+    await save(tx, key, row);
+    return { ...reply(row, operation), needs_rotation: true, rotated: true };
   }, { needsId: true }),
   'job-dba-begin': withJob(async (tx, args, env, state) => {
     let { name, key, row, profile, job } = state;
@@ -158,7 +189,8 @@ export const JOB_CREDENTIAL_OPERATIONS = Object.freeze({
       if (args.dry_run) return meterQuote('dba_job', { dba: args.dba });
       if (row.phase !== 'starting') return reply(row, prior);
       assert(row.start_attempts < JOB_BROKER_ATTEMPTS, 'job_attempt_limit', 'Enrollment retries exhausted; start a new setup', 409);
-      row.start_attempts++; await save(tx, key, row);
+      row.start_attempts++;
+      await save(tx, key, row);
       return { ...reply(row, prior), request: row.request, operation_id: args.id };
     }
     // A lost start reply or an expired poll ticket does not prove that the owner did
@@ -169,7 +201,16 @@ export const JOB_CREDENTIAL_OPERATIONS = Object.freeze({
     if (args.dry_run) return meterQuote('dba_job', { dba: args.dba });
     const billing = await bill(tx, args, name, 'start', hash, job.budget);
     const record = await newJobIdentity(env, profile.id, name, account, access);
-    row = { ...(row?.retention_deadline ? { retention_deadline: row.retention_deadline } : {}), phase: 'starting', issuer: dbaIssuer(env), dba_account: account, created_at: Date.now(), identity: record, operations: [], start_attempts: 1 };
+    row = {
+      ...(row?.retention_deadline ? { retention_deadline: row.retention_deadline } : {}),
+      phase: 'starting',
+      issuer: dbaIssuer(env),
+      dba_account: account,
+      created_at: Date.now(),
+      identity: record,
+      operations: [],
+      start_attempts: 1
+    };
     remember(row, { kind: 'start', id: args.id, hash, billing });
     row.request = await jobEnrollmentRequest(env, profile.id, name, record);
     await retainJobCredential(tx, name, row, access.lifetime_seconds);
@@ -184,9 +225,12 @@ export const JOB_CREDENTIAL_OPERATIONS = Object.freeze({
     // URL/timing validation is performed by the Worker issuer client before this private RPC.
     assert(args.enrollment && Number.isSafeInteger(args.enrollment.expires_at), 'invalid_job_enrollment', 'Invalid enrollment result', 502);
     row.sealed = await encryptSecret(env, profile.id, nameOf(name), JSON.stringify({ enrollment: args.enrollment }));
-    row.phase = 'pending'; row.approval_url = args.enrollment.approval_url; row.request_expires_at = args.enrollment.expires_at;
+    row.phase = 'pending';
+    row.approval_url = args.enrollment.approval_url;
+    row.request_expires_at = args.enrollment.expires_at;
     delete row.request;
-    await save(tx, key, row); return reply(row, operation);
+    await save(tx, key, row);
+    return reply(row, operation);
   }, { needsJob: true, needsRow: true }),
   'job-dba-poll': withJob(async (tx, args, env, { name, key, row, profile, job }) => {
     assert(['pending', 'approved', 'active'].includes(row.phase), 'job_not_pending', 'This job has no approval waiting', 409);
@@ -196,14 +240,27 @@ export const JOB_CREDENTIAL_OPERATIONS = Object.freeze({
     if (operation?.done || row.phase === 'active') return args.dry_run ? { quote_microdollars: 0, cost_microdollars: 0 } : reply(row, operation);
     assert(['pending', 'approved'].includes(row.phase), 'job_not_pending', 'This job has no approval waiting', 409);
     if (args.dry_run) return meterQuote('dba_job', { dba: args.dba });
-    if (!operation) { operation = { kind: 'poll', id: args.id, hash, attempts: 0, billing: await bill(tx, args, name, 'poll', hash, job.budget) }; remember(row, operation); }
+    if (!operation) {
+      operation = {
+        kind: 'poll',
+        id: args.id,
+        hash,
+        attempts: 0,
+        billing: await bill(tx, args, name, 'poll', hash, job.budget)
+      };
+      remember(row, operation);
+    }
     assert(operation.attempts < JOB_BROKER_ATTEMPTS, 'job_attempt_limit', 'Completion retries exhausted; use a new idempotency key', 409);
     operation.attempts++;
     const opened = await identity(tx, env, profile, name, row);
     const secret = JSON.parse(await decryptSecret(env, profile.id, nameOf(name), row.sealed));
     await save(tx, key, row);
-    return { ...reply(row, operation), operation_id: args.id, ...(row.phase === 'approved' ? { needs_watch: true, meta: row.meta } : { enrollment: secret.enrollment }),
-      expected: { jkt: row.identity.jkt, requested_account: opened.requested_account, access: opened.access } };
+    return {
+      ...reply(row, operation),
+      operation_id: args.id,
+      ...(row.phase === 'approved' ? { needs_watch: true, meta: row.meta } : { enrollment: secret.enrollment }),
+      expected: { jkt: row.identity.jkt, requested_account: opened.requested_account, access: opened.access }
+    };
   }, { needsId: true, needsJob: true, needsRow: true }),
   'job-dba-polled': withJob(async (tx, args, env, { name, key, row, profile }) => {
     const operation = row.operations.find(op => op.kind === 'poll' && op.id === args.id);
@@ -216,23 +273,50 @@ export const JOB_CREDENTIAL_OPERATIONS = Object.freeze({
       // Only the trusted coordinator supplies this, after verifyJobCredential. Check the
       // binding again locally before encrypting, never accept a public API's claimed payload.
       const payload = args.verified_payload;
-      assert(payload?.cnf?.jkt === row.identity.jkt && payload.acct === await linked(tx, env) && typeof args.credential === 'string' && args.credential.length <= 16384, 'invalid_job_credential', 'Approval does not match the job key and account', 502);
-      row.meta = { cid: payload.cid, sub: payload.sub, jti: payload.jti, aud: payload.aud, iat: payload.iat, exp: payload.exp, status: payload.status.status_list };
+      assert(
+        payload?.cnf?.jkt === row.identity.jkt &&
+          payload.acct === await linked(tx, env) &&
+          typeof args.credential === 'string' &&
+          args.credential.length <= 16384,
+        'invalid_job_credential',
+        'Approval does not match the job key and account',
+        502
+      );
+      row.meta = {
+        cid: payload.cid,
+        sub: payload.sub,
+        jti: payload.jti,
+        aud: payload.aud,
+        iat: payload.iat,
+        exp: payload.exp,
+        status: payload.status.status_list
+      };
       row.renew_at = Math.floor((payload.iat + (payload.exp - payload.iat) * 2 / 3) * 1000);
       row.sealed = await encryptSecret(env, profile.id, nameOf(name), JSON.stringify({ credential: args.credential }));
       row.phase = 'approved';
       delete row.approval_url;
     } else {
       operation.done = true;
-      if (args.status !== 'pending') { row.phase = args.status; delete row.approval_url; }
+      if (args.status !== 'pending') {
+        row.phase = args.status;
+        delete row.approval_url;
+      }
     }
-    await save(tx, key, row); return reply(row, operation);
+    await save(tx, key, row);
+    return reply(row, operation);
   }, { needsJob: true, needsRow: true }),
   'job-dba-activate': withJob(async (tx, args, env, { name, key, row, profile }) => {
     const operation = row.operations.find(op => op.kind === 'poll' && op.id === args.id);
-    assert(operation && row.meta?.cid === args.cid && ['approved', 'active'].includes(row.phase), 'job_operation_changed', 'Job approval changed before activation', 409);
+    assert(
+      operation && row.meta?.cid === args.cid && ['approved', 'active'].includes(row.phase),
+      'job_operation_changed',
+      'Job approval changed before activation',
+      409
+    );
     await identity(tx, env, profile, name, row);
-    row.phase = 'active'; operation.done = true; await save(tx, key, row);
+    row.phase = 'active';
+    operation.done = true;
+    await save(tx, key, row);
     return reply(row, operation);
   }, { needsJob: true, needsRow: true })
 });

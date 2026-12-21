@@ -16,13 +16,29 @@ const FLAG = 'cronly-device-session';
 const SLOT = 'cronly-workspace';
 
 const flag = {
-  get() { try { return localStorage.getItem(FLAG) === '1'; } catch { return false; } },
-  set(on) { try { if (on) localStorage.setItem(FLAG, '1'); else localStorage.removeItem(FLAG); } catch { /* storage blocked: sign in each visit */ } }
+  get() {
+    try {
+      return localStorage.getItem(FLAG) === '1';
+    } catch {
+      return false;
+    }
+  },
+  set(on) {
+    try {
+      if (on) localStorage.setItem(FLAG, '1');
+      else localStorage.removeItem(FLAG);
+    } catch {
+      /* storage blocked: sign in each visit */
+    }
+  }
 };
 
 let sdk;
 /** Load the SDK module once (same origin, so the page's CSP and no third party are involved). */
-export function loadSdk() { sdk ||= import('../vendor/devicebasedauth.js'); return sdk; }
+export function loadSdk() {
+  sdk ||= import('../vendor/devicebasedauth.js');
+  return sdk;
+}
 
 /** A client for this workspace's slot at the deployment's DBA issuer. */
 async function client(deployment) {
@@ -38,7 +54,8 @@ export async function savedDevice(deployment) {
   if (!deployment.dba_issuer || !flag.get()) return null;
   const dba = await client(deployment);
   if (await dba.ready()) return started(dba);
-  flag.set(false); return null;
+  flag.set(false);
+  return null;
 }
 
 /**
@@ -74,5 +91,8 @@ export function deviceSummary(dba) {
   const p = dba?.payload || {};
   const name = typeof p.device?.name === 'string' ? p.device.name : 'this browser';
   const expires = p.exp ? new Date(p.exp * 1000).toLocaleString() : 'unknown';
-  return `Signed in with devicebasedauth.org device <strong>${e(name)}</strong> (account ${e(p.acct || '?')}, credential ${e(p.cid || '?')}, expires ${e(expires)} unless renewed).`;
+  return (
+    `Signed in with devicebasedauth.org device <strong>${e(name)}</strong> ` +
+    `(account ${e(p.acct || '?')}, credential ${e(p.cid || '?')}, expires ${e(expires)} unless renewed).`
+  );
 }

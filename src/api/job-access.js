@@ -5,7 +5,11 @@ import { doRpc } from '../rpc/rpc-client.js';
 
 /** Public broker routes select fixed RPC inputs; private keys, tokens and payloads stay private. */
 export async function jobAccess(route, request, env, auth) {
-  if (route.handler === 'job-access-keys') return doRpc(env, 'ACCOUNTS', auth.account, 'job-dba-key-plan', { cursor: new URL(request.url).searchParams.get('cursor') });
+  if (route.handler === 'job-access-keys') {
+    return doRpc(env, 'ACCOUNTS', auth.account, 'job-dba-key-plan', {
+      cursor: new URL(request.url).searchParams.get('cursor')
+    });
+  }
   const name = validateName(route.params.name);
   const dry_run = new URL(request.url).searchParams.get('dry_run') === '1';
   if (route.handler === 'job-access-status') return doRpc(env, 'ACCOUNTS', auth.account, 'job-dba-status', { name });

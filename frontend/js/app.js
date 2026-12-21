@@ -303,7 +303,8 @@ async function deviceSignIn(button) {
         }
         approval.hidden = false;
         approval.innerHTML =
-          `The approval window was blocked. <a href="${e(target.href)}" target="_blank" rel="noopener">Open devicebasedauth.org to approve this browser</a>; this page continues once you do.`;
+          `The approval window was blocked. <a href="${e(target.href)}" target="_blank" rel="noopener">` +
+          'Open devicebasedauth.org to approve this browser</a>; this page continues once you do.';
       }
     });
     clearNotice();

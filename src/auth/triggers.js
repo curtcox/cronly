@@ -51,20 +51,34 @@ export async function hook(route, request, env) {
   if (token.v === 'github') return githubHook(token, request, env);
   if (token.v === 'subetha') return subethaHook(token, request, env);
   const input = request.method === 'POST' ? await readJson(request, 8192) : {};
-  return doRpc(env, 'JOBS', `${token.account}:${token.job}`, 'hook', { token_id: token.id, id: `${token.account}:${token.job}:webhook:${token.id}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`, input, dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
+  return doRpc(env, 'JOBS', `${token.account}:${token.job}`, 'hook', {
+    token_id: token.id,
+    id: `${token.account}:${token.job}:webhook:${token.id}:${request.headers.get('Idempotency-Key') || crypto.randomUUID()}`,
+    input,
+    dry_run: new URL(request.url).searchParams.get('dry_run') === '1'
+  });
 }
 /** A GitHub-verified trigger: signature first, then the delivery id as the idempotency key. */
 async function githubHook(token, request, env) {
   assert(request.method === 'POST', 'invalid_trigger', 'GitHub triggers accept POST only', 405);
   const body = await readText(request, GITHUB_HOOK_BYTES);
   const secret = await githubTriggerSecret(env, token.account, token.job, token.id);
-  assert(await githubSignatureValid(secret, body, request.headers.get('X-Hub-Signature-256')), 'invalid_signature', 'X-Hub-Signature-256 does not match this trigger\'s secret', 401);
+  assert(
+    await githubSignatureValid(secret, body, request.headers.get('X-Hub-Signature-256')),
+    'invalid_signature',
+    "X-Hub-Signature-256 does not match this trigger's secret",
+    401
+  );
   const event = request.headers.get('X-GitHub-Event') || '';
   const delivery = request.headers.get('X-GitHub-Delivery') || '';
   assert(/^[A-Za-z0-9-]{1,80}$/.test(delivery) && /^[a-z_]{1,60}$/.test(event), 'invalid_request', 'X-GitHub-Event and X-GitHub-Delivery are required');
   if (event === 'ping') return { ok: true, ping: true };
   let payload;
-  try { payload = JSON.parse(body); } catch { assert(false, 'invalid_json', 'Set the webhook\'s content type to application/json'); }
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    assert(false, 'invalid_json', "Set the webhook's content type to application/json");
+  }
   return doRpc(env, 'JOBS', `${token.account}:${token.job}`, 'hook', {
     token_id: token.id,
     verify: 'github',

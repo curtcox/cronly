@@ -18,7 +18,8 @@ function siteFieldset({ aud, action, resources }, index) {
   return `<fieldset>
     <legend><label class="check"><input type="checkbox" name="site" value="${index}">${aud}</label></legend>
     <label>Actions for ${aud}<input name="actions_${index}" value="${action}" placeholder="Comma-separated explicit actions"></label>
-    <label>Resources for ${aud} (optional)<input name="resources_${index}" value="${e(resources || '')}" placeholder="Comma-separated resources; blank allows any for these actions"></label>
+    <label>Resources for ${aud} (optional)<input name="resources_${index}" value="${e(resources || '')}"
+      placeholder="Comma-separated resources; blank allows any for these actions"></label>
     <label>Monthly budget for ${aud} / µ$<input name="budget_${index}" type="number" min="0" step="1" max="9007199254740991" value="1000000" required></label>
   </fieldset>`;
 }
@@ -37,9 +38,11 @@ function activeControls(name, value) {
   const needsRenew = value.status === 'active' && (value.maintenance_paused || value.renew_at <= Date.now());
   const canRetryStart = value.status === 'starting' && retries.has(`${name}:start`);
   const attention = ATTENTION_STATUSES.includes(value.status)
-    ? `<p class="note">Access may need reapproval or cleanup. A retained key remains until ${e(date(value.retained_until))} unless upstream revocation is confirmed. Removal stops local access first; needs attention means upstream cleanup is not confirmed.</p>`
+    ? `<p class="note">Access may need reapproval or cleanup. A retained key remains until ${e(date(value.retained_until))} ` +
+      'unless upstream revocation is confirmed. Removal stops local access first; needs attention means upstream cleanup is not confirmed.</p>'
     : '';
-  return `<p class="note">Enabled jobs renew automatically at two-thirds of the credential lifetime, within the job and authorizing credential budgets. Disabling stops renewal; deletion or unlinking stops access and schedules cleanup.</p>
+  return `<p class="note">Enabled jobs renew automatically at two-thirds of the credential lifetime, within the job and
+      authorizing credential budgets. Disabling stops renewal; deletion or unlinking stops access and schedules cleanup.</p>
     ${value.approval_url ? `<p>${approvalLink(value.approval_url, APPROVAL_FALLBACK)}</p>` : ''}
     <div class="form-actions">
       ${pending ? '<button data-job-access="finish">Review approval check</button>' : ''}

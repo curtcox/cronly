@@ -23,27 +23,71 @@ const PAYERS = ['link', 'linked', 'balance'];
 
 /** The grant prose asks the owner to approve: one model, its tools and output limit, a budget. */
 export function proseAccessRequest(body) {
-  assert(body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).every(key => ['budget_usd_per_month', 'payers', 'lifetime_seconds'].includes(key)), 'invalid_prose_access', 'Expected budget_usd_per_month and optional payers and lifetime_seconds');
+  assert(
+    body &&
+      typeof body === 'object' &&
+      !Array.isArray(body) &&
+      Object.keys(body).every(key => ['budget_usd_per_month', 'payers', 'lifetime_seconds'].includes(key)),
+    'invalid_prose_access',
+    'Expected budget_usd_per_month and optional payers and lifetime_seconds'
+  );
   const budget = body.budget_usd_per_month;
-  assert(typeof budget === 'number' && budget > 0 && budget <= 100 && Number(budget.toFixed(6)) === budget, 'invalid_prose_access', 'budget_usd_per_month (what prose may spend through devicebasedauth.org each month) must be more than 0 and at most 100');
+  assert(
+    typeof budget === 'number' && budget > 0 && budget <= 100 && Number(budget.toFixed(6)) === budget,
+    'invalid_prose_access',
+    'budget_usd_per_month (what prose may spend through devicebasedauth.org each month) must be more than 0 and at most 100'
+  );
   const payers = body.payers;
-  assert(payers === undefined || (Array.isArray(payers) && payers.length > 0 && payers.length <= 3 && new Set(payers).size === payers.length && payers.every(p => PAYERS.includes(p))), 'invalid_prose_access', 'payers lists link, linked or balance in order of preference');
-  const limits = { spend_usd_per_month: budget, max_output_tokens: LLM_POLICY.maxOutputTokens, tools: PROSE_TOOLS.map(name => `function:${name}`), ...(payers ? { payers } : {}) };
-  return normalizeJobAccess({ aud: ['devicebasedauth.org'], grants: [{ actions: ['dba:models:invoke'], resources: [`claude/${LLM_POLICY.model}`], limits }], ...(body.lifetime_seconds === undefined ? {} : { lifetime_seconds: body.lifetime_seconds }) });
+  assert(
+    payers === undefined ||
+      (Array.isArray(payers) &&
+        payers.length > 0 &&
+        payers.length <= 3 &&
+        new Set(payers).size === payers.length &&
+        payers.every(p => PAYERS.includes(p))),
+    'invalid_prose_access',
+    'payers lists link, linked or balance in order of preference'
+  );
+  const limits = {
+    spend_usd_per_month: budget,
+    max_output_tokens: LLM_POLICY.maxOutputTokens,
+    tools: PROSE_TOOLS.map(name => `function:${name}`),
+    ...(payers ? { payers } : {})
+  };
+  return normalizeJobAccess({
+    aud: ['devicebasedauth.org'],
+    grants: [{ actions: ['dba:models:invoke'], resources: [`claude/${LLM_POLICY.model}`], limits }],
+    ...(body.lifetime_seconds === undefined ? {} : { lifetime_seconds: body.lifetime_seconds })
+  });
 }
 
 const caller = auth => ({ ...(auth.key_id ? { key_id: auth.key_id } : {}), ...(auth.dba ? { dba: auth.dba.verifications || true } : {}) });
-const paidFailure = (error, paid) => { error.details = { ...error.details, cost_microdollars: paid.cost_microdollars || 0 }; return error; };
+const paidFailure = (error, paid) => {
+  error.details = { ...error.details, cost_microdollars: paid.cost_microdollars || 0 };
+  return error;
+};
 
 async function confirmLink(env, account, dbaAccount) {
-  assert(dbaAccount && env.DBA_LINKS && (await doRpc(env, 'DBA_LINKS', dbaAccount, 'get')).account === account, 'account_not_linked', 'Confirm this account’s devicebasedauth.org link before setting up prose', 409);
+  assert(
+    dbaAccount && env.DBA_LINKS && (await doRpc(env, 'DBA_LINKS', dbaAccount, 'get')).account === account,
+    'account_not_linked',
+    'Confirm this account’s devicebasedauth.org link before setting up prose',
+    409
+  );
 }
 
 /** The opened identity and current credential of active prose access, or a 409 saying what to do. */
 export async function proseCredential(env, account) {
   const { row, profile_id } = await doRpc(env, 'ACCOUNTS', account, 'prose-access-get');
   assert(row, 'prose_access_needed', 'Set up prose access first (POST /api/prose/access): prose runs through devicebasedauth.org with your approval', 409);
-  assert(row.phase === 'active', row.phase === 'needs_reapproval' ? 'prose_access_refused' : 'prose_access_needed', row.phase === 'pending' ? 'Approve prose access on devicebasedauth.org, then POST /api/prose/access/finish' : 'Set up prose access again (POST /api/prose/access)', 409);
+  assert(
+    row.phase === 'active',
+    row.phase === 'needs_reapproval' ? 'prose_access_refused' : 'prose_access_needed',
+    row.phase === 'pending'
+      ? 'Approve prose access on devicebasedauth.org, then POST /api/prose/access/finish'
+      : 'Set up prose access again (POST /api/prose/access)',
+    409
+  );
   assert(row.meta.exp * 1000 > Date.now(), 'prose_access_expired', 'Prose access ended; set it up again (POST /api/prose/access)', 409);
   assert(row.issuer === dbaIssuer(env), 'prose_link_changed', 'The devicebasedauth.org issuer changed; set up prose access again', 409);
   const identity = await openJobIdentity(env, profile_id, PROSE_IDENTITY, row.identity);
@@ -56,9 +100,18 @@ async function signedPost(env, access, url, body, fetcher) {
   let nonce;
   for (let attempt = 0; attempt < 2; attempt++) {
     const proof = await createProof({ ...access.identity, method: 'POST', url, credential: access.credential, nonce });
-    const response = await fetcher(url, { method: 'POST', headers: { Authorization: `DBA ${access.credential}`, DPoP: proof, 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(45000) });
+    const response = await fetcher(url, {
+      method: 'POST',
+      headers: { Authorization: `DBA ${access.credential}`, DPoP: proof, 'Content-Type': 'application/json' },
+      body,
+      signal: AbortSignal.timeout(45000)
+    });
     const challenge = response.headers.get('DPoP-Nonce');
-    if (response.status === 401 && challenge && !nonce && challenge.length <= 2048) { await response.body?.cancel(); nonce = challenge; continue; }
+    if (response.status === 401 && challenge && !nonce && challenge.length <= 2048) {
+      await response.body?.cancel();
+      nonce = challenge;
+      continue;
+    }
     return response;
   }
 }
@@ -74,12 +127,23 @@ export function proseBroker(env, account, access) {
     const dbaCost = Number(response.headers.get('DBA-Cost-Microdollars') || 0) || 0;
     if (response.ok) return { data: await response.json(), dba_cost_microdollars: dbaCost };
     let code = '';
-    try { code = String((await response.json())?.code || ''); } catch { /* not JSON */ }
+    try {
+      code = String((await response.json())?.code || '');
+    } catch {
+      /* not JSON */
+    }
     if (response.status === 401) {
       await doRpc(env, 'ACCOUNTS', account, 'prose-access-refused', { jkt: access.jkt });
       throw new ApiError(409, 'prose_access_refused', 'devicebasedauth.org refused prose access; set it up again (POST /api/prose/access)', { dba_code: code });
     }
-    if (response.status === 402 || response.status === 403) throw new ApiError(response.status === 402 ? 402 : 409, 'prose_broker_refused', `devicebasedauth.org refused the model call${code ? ` (${code})` : ''}: check the provider link, budget and payers of prose access`, { dba_code: code });
+    if (response.status === 402 || response.status === 403) {
+      throw new ApiError(
+        response.status === 402 ? 402 : 409,
+        'prose_broker_refused',
+        `devicebasedauth.org refused the model call${code ? ` (${code})` : ''}: check the provider link, budget and payers of prose access`,
+        { dba_code: code }
+      );
+    }
     throw new ApiError(502, 'prose_provider_error', 'Prose provider could not complete the request', { dba_code: code });
   };
 }
@@ -203,7 +267,10 @@ async function removeProseAccess(env, auth) {
       for (let attempt = 0, nonce; attempt < 2; attempt++) {
         const proof = await createProof(/** @type {any} */ ({ ...identity, method: 'POST', url, credential, nonce }));
         const result = await revokeJobCredential(env, { credential, cid: row.meta.cid, proof });
-        if (result.status !== 'nonce') { revoked = result.status === 'revoked'; break; }
+        if (result.status !== 'nonce') {
+          revoked = result.status === 'revoked';
+          break;
+        }
         nonce = result.nonce;
       }
     } catch { /* The credential still ends at its expiry; the owner can revoke it on devicebasedauth.org. */ }

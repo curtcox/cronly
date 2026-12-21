@@ -11,7 +11,18 @@ const object = properties => ({ type: 'object', properties, required: Object.key
 export const PROSE_SCHEMAS = {
   'to-cron': object({ cron: { type: 'string' }, confidence: { type: 'number' }, alternatives: { type: 'array', items: { type: 'string' } } }),
   ask: object({ answer: { type: 'string' }, citations: { type: 'array', items: { type: 'string' } } }),
-  change: object({ explanation: { type: 'string' }, operations: { type: 'array', items: object({ kind: { type: 'string', enum: ['variables', 'actions', 'jobs'] }, name: { type: 'string' }, delete: { type: 'boolean' }, value_json: { type: 'string' } }) } })
+  change: object({
+    explanation: { type: 'string' },
+    operations: {
+      type: 'array',
+      items: object({
+        kind: { type: 'string', enum: ['variables', 'actions', 'jobs'] },
+        name: { type: 'string' },
+        delete: { type: 'boolean' },
+        value_json: { type: 'string' }
+      })
+    }
+  })
 };
 /**
  * Prose's price: a flat site fee (owner 2026-12-14, DBA B13). The model runs through DBA's Claude
@@ -19,7 +30,10 @@ export const PROSE_SCHEMAS = {
  * DBA balance and DBA's broker fee by their DBA balance; cronly pays neither. The mode is kept so
  * callers need not change if modes are ever priced apart.
  */
-export function proseQuote(mode) { void mode; return price('prose'); }
+export function proseQuote(mode) {
+  void mode;
+  return price('prose');
+}
 /**
  * Bounded structured Claude requests through DBA's broker (`broker`, api/prose-access.js); tools
  * can only read an injected account view. Returns DBA's reported charges for the user's records.
@@ -32,7 +46,13 @@ export async function callProse(mode, input, readTool, broker) {
     const payload = { model: LLM_POLICY.model, max_tokens: LLM_POLICY.maxOutputTokens,
       system: [{ type: 'text', text: PROSE_SYSTEM, cache_control: { type: 'ephemeral' } }], messages,
       output_config: { effort: 'low', format: { type: 'json_schema', schema: PROSE_SCHEMAS[mode] } } };
-    if (mode === 'ask') payload.tools = ['list_jobs', 'recent_runs', 'projection'].map(name => ({ name, description: `Read caller's ${name}; no mutations.`, input_schema: object({}) }));
+    if (mode === 'ask') {
+      payload.tools = ['list_jobs', 'recent_runs', 'projection'].map(name => ({
+        name,
+        description: `Read caller's ${name}; no mutations.`,
+        input_schema: object({})
+      }));
+    }
     const body = JSON.stringify(payload);
     assert(new TextEncoder().encode(body).length + 4096 <= LLM_POLICY.maxInputBytes, 'prose_context_limit', 'Account context is too large for this request');
     const { data, dba_cost_microdollars } = await broker(body);
@@ -49,7 +69,8 @@ export async function callProse(mode, input, readTool, broker) {
         assert(result.length <= 12000, 'prose_context_limit', 'Tool result exceeds the context limit');
         results.push({ type: 'tool_result', tool_use_id: call.id, content: result });
       }
-      messages.push({ role: 'user', content: results }); continue;
+      messages.push({ role: 'user', content: results });
+      continue;
     }
     assert(data.stop_reason === 'end_turn', 'incomplete_prose', 'Model output was incomplete', 502);
     const value = JSON.parse(data.content.filter(b => b.type === 'text').map(b => b.text).join(''));

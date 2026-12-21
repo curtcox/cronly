@@ -89,4 +89,6 @@ export const OPERATIONS = Object.freeze({
  * @param {OperationName | string} op
  * @returns {Record<string, any> | undefined}
  */
-export function operationRule(op) { return Object.hasOwn(OPERATIONS, op) ? OPERATIONS[op] : undefined; }
+export function operationRule(op) {
+  return Object.hasOwn(OPERATIONS, op) ? OPERATIONS[op] : undefined;
+}

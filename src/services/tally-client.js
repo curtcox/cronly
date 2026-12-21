@@ -37,8 +37,22 @@ export async function devFund(env, account, amount, key) {
   const send = tallyFetch(env);
   if (!send) throw new ApiError(503, 'ledger_unavailable', 'No local tally is configured (TALLY_ORIGIN)');
   const origin = env.TALLY_ORIGIN || DEFAULT_ORIGIN;
-  for (const [path, body, suffix] of [['/v1/dev/topups', { credit_microdollars: amount }, 'topup'], [`/v1/allowances/${SERVICE}`, { amount_microdollars: amount }, 'allowance']]) {
-    const response = await send(new Request(`${origin}${path}`, { method: 'POST', headers: { Authorization: `LocalDev ${account}`, 'Content-Type': 'application/json', 'Idempotency-Key': `cronly-dev-${suffix}-${key}` }, body: JSON.stringify(body) }));
+  const requests = [
+    ['/v1/dev/topups', { credit_microdollars: amount }, 'topup'],
+    [`/v1/allowances/${SERVICE}`, { amount_microdollars: amount }, 'allowance']
+  ];
+  for (const [path, body, suffix] of requests) {
+    const response = await send(
+      new Request(`${origin}${path}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `LocalDev ${account}`,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': `cronly-dev-${suffix}-${key}`
+        },
+        body: JSON.stringify(body)
+      })
+    );
     if (!response.ok) throw new ApiError(502, 'ledger_refused', `Local tally refused ${path}`, { status: response.status });
   }
 }

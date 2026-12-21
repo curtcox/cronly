@@ -8,7 +8,10 @@ const PAGE_SIZE = 100;
 
 /** Small platform registry and a fail-closed cost brake, isolated from account authority. */
 export class SafetyDO {
-  constructor(ctx, env) { this.storage = ctx.storage; this.env = env; }
+  constructor(ctx, env) {
+    this.storage = ctx.storage;
+    this.env = env;
+  }
   async fetch(request) {
     try {
       const args = await request.json();
@@ -21,7 +24,8 @@ export class SafetyDO {
 /** Private platform registry and cost-monitor operations. */
 export const SAFETY_OPERATIONS = Object.freeze({
   async 'register'(tx, args) {
-    await tx.put(`account:${args.account}`, { account: args.account }); return {};
+    await tx.put(`account:${args.account}`, { account: args.account });
+    return {};
   },
   async 'accounts'(tx, args) {
     const entries = [...await tx.list({ prefix: 'account:', limit: PAGE_SIZE, ...(args.cursor ? { startAfter: args.cursor } : {}) })];
@@ -67,7 +71,8 @@ export const SAFETY_OPERATIONS = Object.freeze({
     return { items, more: !!await tx.get('recovery') || items.length === PAGE_SIZE };
   },
   async 'resumed-account'(tx, args) {
-    const key = `resume:${args.account}`; const item = await tx.get(key);
+    const key = `resume:${args.account}`;
+    const item = await tx.get(key);
     // An older monitor must not acknowledge a newer brake recovery.
     if (item?.version === args.version) await tx.delete(key);
     return {};

@@ -15,30 +15,43 @@ function issuer(env) {
   return value;
 }
 async function bytes(response, max) {
-  const chunks = []; let size = 0;
+  const chunks = [];
+  let size = 0;
   const reader = response.body?.getReader();
   if (!reader) return new Uint8Array();
   try {
     for (;;) {
-      const part = await reader.read(); if (part.done) break;
+      const part = await reader.read();
+      if (part.done) break;
       size += part.value.byteLength;
       assert(size <= max, 'job_issuer_response', 'The credential issuer returned an oversized response', 502);
       chunks.push(part.value);
     }
   } finally { await reader.cancel().catch(() => {}); }
-  const result = new Uint8Array(size); let offset = 0;
-  for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.byteLength; }
+  const result = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
   return result;
 }
 async function boundedFetch(env, url, init = {}, max = JSON_LIMIT) {
   try {
     const response = await (env.JOB_DBA_FETCH || fetch)(url, { ...init, redirect: 'manual', signal: AbortSignal.timeout(3000) });
     if (response.status >= 300 && response.status < 400) {
-      await response.body?.cancel(); throw new ApiError(502, 'job_issuer_redirect', 'The credential issuer redirected a request');
+      await response.body?.cancel();
+      throw new ApiError(502, 'job_issuer_redirect', 'The credential issuer redirected a request');
     }
     // Only parsed content reaches the verifier; upstream encoding/length headers describe the
     // original stream and cannot be reused after buffering a decoded response.
-    return new Response(await bytes(response, max), { status: response.status, headers: { 'Content-Type': response.headers.get('Content-Type') || 'application/json', ...(response.headers.has('DPoP-Nonce') ? { 'DPoP-Nonce': response.headers.get('DPoP-Nonce') } : {}) } });
+    return new Response(await bytes(response, max), {
+      status: response.status,
+      headers: {
+        'Content-Type': response.headers.get('Content-Type') || 'application/json',
+        ...(response.headers.has('DPoP-Nonce') ? { 'DPoP-Nonce': response.headers.get('DPoP-Nonce') } : {})
+      }
+    });
   } catch (error) {
     if (error instanceof ApiError) throw error;
     throw new ApiError(503, 'job_issuer_unavailable', 'The credential issuer could not be reached');
@@ -46,12 +59,26 @@ async function boundedFetch(env, url, init = {}, max = JSON_LIMIT) {
 }
 async function json(env, url, init) {
   const target = new URL(url);
-  assert(target.origin === issuer(env) && !target.username && !target.password && !target.hash, 'invalid_job_issuer_url', 'Credential requests must stay on the configured issuer', 502);
+  assert(
+    target.origin === issuer(env) && !target.username && !target.password && !target.hash,
+    'invalid_job_issuer_url',
+    'Credential requests must stay on the configured issuer',
+    502
+  );
   const response = await boundedFetch(env, target.href, init);
   let data;
-  try { data = await response.json(); } catch { throw new ApiError(502, 'job_issuer_response', 'The credential issuer returned invalid JSON'); }
+  try {
+    data = await response.json();
+  } catch {
+    throw new ApiError(502, 'job_issuer_response', 'The credential issuer returned invalid JSON');
+  }
   assert(data && typeof data === 'object' && !Array.isArray(data), 'job_issuer_response', 'The credential issuer returned an invalid object', 502);
-  assert(response.ok, response.status === 401 ? 'job_credential_refused' : 'job_issuer_refused', 'The credential issuer refused the request', response.status === 401 ? 401 : 502);
+  assert(
+    response.ok,
+    response.status === 401 ? 'job_credential_refused' : 'job_issuer_refused',
+    'The credential issuer refused the request',
+    response.status === 401 ? 401 : 502
+  );
   return data;
 }
 
@@ -128,10 +155,22 @@ export async function startJobEnrollment(env, request, now = Date.now()) {
 /** Poll once after explicit completion; never start an unpaid background polling loop. */
 export async function pollJobEnrollment(env, enrollment) {
   const url = new URL(enrollment.poll_url);
-  assert(url.pathname === `/api/v1/enrollments/${enrollment.id}` && url.searchParams.has('poll_token'), 'invalid_job_issuer_url', 'Invalid enrollment poll URL', 502);
+  assert(
+    url.pathname === `/api/v1/enrollments/${enrollment.id}` && url.searchParams.has('poll_token'),
+    'invalid_job_issuer_url',
+    'Invalid enrollment poll URL',
+    502
+  );
   const data = await json(env, url.href);
   assert(['pending', 'denied', 'expired', 'approved'].includes(data.status), 'job_issuer_response', 'Invalid enrollment result', 502);
-  if (data.status === 'approved') assert(typeof data.credential === 'string' && data.credential.length <= 16384, 'job_issuer_response', 'Invalid issued credential', 502);
+  if (data.status === 'approved') {
+    assert(
+      typeof data.credential === 'string' && data.credential.length <= 16384,
+      'job_issuer_response',
+      'Invalid issued credential',
+      502
+    );
+  }
   return data;
 }
 
@@ -141,13 +180,23 @@ function budgetNarrower(child, parent) {
   if (typeof childBudget !== 'number' || childBudget < 0 || childBudget > parentBudget) return false;
   // The shared delegator conservatively requires identical limits. Compare the decreasing
   // spend ceiling separately, retaining its exact checks for every other constraint.
-  const withoutBudget = grant => { const copy = structuredClone(grant); if (copy.limits) { delete copy.limits.spend_usd_per_month; if (!Object.keys(copy.limits).length) delete copy.limits; } return copy; };
+  const withoutBudget = grant => {
+    const copy = structuredClone(grant);
+    if (copy.limits) {
+      delete copy.limits.spend_usd_per_month;
+      if (!Object.keys(copy.limits).length) delete copy.limits;
+    }
+    return copy;
+  };
   return isNarrowing(withoutBudget(child), withoutBudget(parent));
 }
 function verifier(env, audience) {
   // A function binding exists only in tests; never share its cache with another fake issuer.
   let cache = verifiers;
-  if (typeof env.JOB_DBA_FETCH === 'function') { if (!CLIENTS.has(env.JOB_DBA_FETCH)) CLIENTS.set(env.JOB_DBA_FETCH, new Map()); cache = CLIENTS.get(env.JOB_DBA_FETCH); }
+  if (typeof env.JOB_DBA_FETCH === 'function') {
+    if (!CLIENTS.has(env.JOB_DBA_FETCH)) CLIENTS.set(env.JOB_DBA_FETCH, new Map());
+    cache = CLIENTS.get(env.JOB_DBA_FETCH);
+  }
   const key = `${issuer(env)} ${audience}`;
   if (!cache.has(key)) cache.set(key, createVerifier({ issuer: issuer(env), audience, fetch: (url, init) => boundedFetch(env, url, init, 131072) }));
   return cache.get(key);
@@ -211,25 +260,64 @@ export async function verifyJobCredential(env, expected, credential, previous = 
   return payload;
 }
 
+function dpopNonceResponse(response, data) {
+  const nonce = response.headers.get('DPoP-Nonce') || data?.dpop_nonce;
+  if (
+    response.status === 401 &&
+    data?.code === 'use_dpop_nonce' &&
+    typeof nonce === 'string' &&
+    nonce.length > 0 &&
+    nonce.length <= 2048
+  ) {
+    return { status: 'nonce', nonce };
+  }
+  return null;
+}
+
 /** Retire only this credential on the pinned issuer; challenges consume a bounded cleanup turn. */
 export async function revokeJobCredential(env, { credential, proof, cid }) {
-  const response = await boundedFetch(env, `${issuer(env)}/api/v1/self/revoke`, { method: 'POST', headers: { Authorization: `DBA ${credential}`, DPoP: proof } });
+  const response = await boundedFetch(env, `${issuer(env)}/api/v1/self/revoke`, {
+    method: 'POST',
+    headers: { Authorization: `DBA ${credential}`, DPoP: proof }
+  });
   let data;
-  try { data = await response.json(); } catch { throw new ApiError(502, 'job_issuer_response', 'The credential issuer returned invalid cleanup JSON'); }
-  const nonce = response.headers.get('DPoP-Nonce') || data?.dpop_nonce;
-  if (response.status === 401 && data?.code === 'use_dpop_nonce' && typeof nonce === 'string' && nonce.length > 0 && nonce.length <= 2048) return { status: 'nonce', nonce };
-  assert(response.ok && Array.isArray(data?.revoked) && data.revoked.includes(cid), 'job_retirement_unconfirmed', 'Upstream credential retirement has not been confirmed', 502);
+  try {
+    data = await response.json();
+  } catch {
+    throw new ApiError(502, 'job_issuer_response', 'The credential issuer returned invalid cleanup JSON');
+  }
+  const challenge = dpopNonceResponse(response, data);
+  if (challenge) return challenge;
+  assert(
+    response.ok && Array.isArray(data?.revoked) && data.revoked.includes(cid),
+    'job_retirement_unconfirmed',
+    'Upstream credential retirement has not been confirmed',
+    502
+  );
   return { status: 'revoked', cid };
 }
 
 /** One bounded issuer renewal; nonce/refusal responses never start a hidden retry loop. */
 export async function renewJobCredential(env, { cid, credential, proof }) {
-  const response = await boundedFetch(env, `${issuer(env)}/api/v1/credentials/${cid}/renew`, { method: 'POST', headers: { Authorization: `DBA ${credential}`, DPoP: proof, 'Content-Type': 'application/json' }, body: '{}' });
+  const response = await boundedFetch(env, `${issuer(env)}/api/v1/credentials/${cid}/renew`, {
+    method: 'POST',
+    headers: { Authorization: `DBA ${credential}`, DPoP: proof, 'Content-Type': 'application/json' },
+    body: '{}'
+  });
   let data;
-  try { data = await response.json(); } catch { throw new ApiError(502, 'job_issuer_response', 'The credential issuer returned invalid renewal JSON'); }
-  const nonce = response.headers.get('DPoP-Nonce') || data?.dpop_nonce;
-  if (response.status === 401 && data?.code === 'use_dpop_nonce' && typeof nonce === 'string' && nonce.length > 0 && nonce.length <= 2048) return { status: 'nonce', nonce };
+  try {
+    data = await response.json();
+  } catch {
+    throw new ApiError(502, 'job_issuer_response', 'The credential issuer returned invalid renewal JSON');
+  }
+  const challenge = dpopNonceResponse(response, data);
+  if (challenge) return challenge;
   if (response.status >= 400 && response.status < 500) return { status: 'refused' };
-  assert(response.ok && typeof data?.credential === 'string' && data.credential.length <= 16384, 'job_issuer_response', 'The issuer did not return a renewed credential', 502);
+  assert(
+    response.ok && typeof data?.credential === 'string' && data.credential.length <= 16384,
+    'job_issuer_response',
+    'The issuer did not return a renewed credential',
+    502
+  );
   return { status: 'renewed', credential: data.credential };
 }

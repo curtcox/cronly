@@ -68,11 +68,13 @@ function jobAuthority(job) {
   if (!job || (Object.hasOwn(job, 'creator_key_id') && job.creator_key_id === null)) return '';
   const unknown = !job.creator_key_id;
   const summary = unknown
-    ? 'This legacy job has no recorded authorizing credential. Unattended runs and credential renewals pause until it is adopted or saved with a fresh scoped credential.'
+    ? 'This legacy job has no recorded authorizing credential. ' +
+      'Unattended runs and credential renewals pause until it is adopted or saved with a fresh scoped credential.'
     : `Authorized by credential ${e(job.creator_key_id)}. Its expiry, revocation and spending caps apply to unattended work.`;
   const controls = state.device
     ? '<p class="note">Use your account sign-in to adopt this job.</p>'
-    : '<button class="secondary" id="adopt-job">Review account adoption</button><p class="note">Adoption explicitly makes the account responsible for future runs, within the job budget and balance.</p>';
+    : '<button class="secondary" id="adopt-job">Review account adoption</button>' +
+      '<p class="note">Adoption explicitly makes the account responsible for future runs, within the job budget and balance.</p>';
   return `<div class="section"><h3>Unattended authority</h3><p>${summary}</p>${controls}</div>`;
 }
 
@@ -176,7 +178,8 @@ export function updateJobPrice() {
   const maximum = maximumRunPrice(action) + verification;
   const hook = maximum + state.deployment.prices.hook;
   const jsNote = action.type === 'javascript'
-    ? ` Includes ${state.deployment.prices.jsActivation.toLocaleString()} µ$ daily activation, held each run and released if this account/action version is already covered for that UTC day.`
+    ? ` Includes ${state.deployment.prices.jsActivation.toLocaleString()} µ$ daily activation, ` +
+      'held each run and released if this account/action version is already covered for that UTC day.'
     : '';
   output.textContent = `${maximum.toLocaleString()} µ$ (${usd(maximum)})`;
   $('#job-hook-price').textContent = `${hook.toLocaleString()} µ$ (${usd(hook)})`;
@@ -226,7 +229,8 @@ function triggerRow(trigger) {
 export async function definitionsPage(kind) {
   const editing = state.editing;
   const jobsNote = kind === 'jobs'
-    ? '<p class="note">Spend uses UTC days and months. Pending holds also count toward budget enforcement. Projections are on <a href="#costs">Costs</a>. Runs start within a few seconds of the scheduled minute.</p>'
+    ? '<p class="note">Spend uses UTC days and months. Pending holds also count toward budget enforcement. ' +
+      'Projections are on <a href="#costs">Costs</a>. Runs start within a few seconds of the scheduled minute.</p>'
     : '';
   const jobExtras = editing && kind === 'jobs'
     ? `${jobAuthority(state.config.jobs[editing])}

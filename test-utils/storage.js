@@ -3,12 +3,24 @@ import { LOCAL_ACCOUNT } from '../src/durable-objects/tally.js';
 
 /** Transactional storage stub: isolates rollback and serializes concurrent calls. */
 export class MemoryStorage {
-  constructor() { this.rows = new Map(); this.alarm = null; this.pending = Promise.resolve(); }
+  constructor() {
+    this.rows = new Map();
+    this.alarm = null;
+    this.pending = Promise.resolve();
+  }
   async get(key) { return structuredClone(this.rows.get(key)); }
   async put(key, value) { this.rows.set(key, structuredClone(value)); }
   async delete(key) { return this.rows.delete(key); }
   async list({ prefix = '', limit = Infinity, reverse = false, start, startAfter, end } = {}) {
-    let entries = [...this.rows].filter(([key]) => key.startsWith(prefix) && (!start || key >= start) && (!startAfter || key > startAfter) && (!end || key < end)).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+    let entries = [...this.rows]
+      .filter(
+        ([key]) =>
+          key.startsWith(prefix) &&
+          (!start || key >= start) &&
+          (!startAfter || key > startAfter) &&
+          (!end || key < end)
+      )
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
     if (reverse) entries.reverse();
     return new Map(structuredClone(entries.slice(0, limit)));
   }
@@ -16,10 +28,23 @@ export class MemoryStorage {
   async setAlarm(time) { this.alarm = +time; }
   async deleteAlarm() { this.alarm = null; }
   async transaction(callback) {
-    const prior = this.pending; let release;
-    this.pending = new Promise(resolve => { release = resolve; }); await prior;
-    const snapshot = structuredClone(this.rows); const alarm = this.alarm;
-    try { return await callback(this); } catch (error) { this.rows = snapshot; this.alarm = alarm; throw error; } finally { release(); }
+    const prior = this.pending;
+    let release;
+    this.pending = new Promise(resolve => {
+      release = resolve;
+    });
+    await prior;
+    const snapshot = structuredClone(this.rows);
+    const alarm = this.alarm;
+    try {
+      return await callback(this);
+    } catch (error) {
+      this.rows = snapshot;
+      this.alarm = alarm;
+      throw error;
+    } finally {
+      release();
+    }
   }
 }
 /**
@@ -32,7 +57,8 @@ export function namespace(Class, env) {
   withTally(env);
   return { objects, idFromName: id => id, get(id) {
     if (!objects.has(id)) {
-      const storage = new MemoryStorage(); const object = new Class({ storage, blockConcurrencyWhile: fn => fn() }, env);
+      const storage = new MemoryStorage();
+      const object = new Class({ storage, blockConcurrencyWhile: fn => fn() }, env);
       if (Class.name === 'AccountDO') {
         const fetch = object.fetch.bind(object);
         object.fetch = async request => {
@@ -41,7 +67,9 @@ export function namespace(Class, env) {
             // Tests fund an account before linking it, under its own id. The money follows the
             // payer (the user), as it would in tally: settle what the old payer used, then move it.
             const payer = async () => (await storage.get('dba-link'))?.dba_account || await storage.get(LOCAL_ACCOUNT);
-            const before = await payer(); const response = await fetch(request); const after = await payer();
+            const before = await payer();
+            const response = await fetch(request);
+            const after = await payer();
             if (response.ok && before && after && before !== after) {
               await object.meter().flush(before, { all: true });
               withTally(env).merge(before, after);

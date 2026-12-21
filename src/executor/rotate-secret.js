@@ -4,7 +4,13 @@ import { decryptSecret, encryptSecret } from '../services/secrets.js';
 
 /** Re-encrypt a held ciphertext without sending plaintext through an API or DO. */
 export async function rotateSecret(request, env, auth, name) {
-  const args = { account: auth.account, key_id: auth.key_id, name, id: request.headers.get('Idempotency-Key') || crypto.randomUUID(), dry_run: new URL(request.url).searchParams.get('dry_run') === '1' };
+  const args = {
+    account: auth.account,
+    key_id: auth.key_id,
+    name,
+    id: request.headers.get('Idempotency-Key') || crypto.randomUUID(),
+    dry_run: new URL(request.url).searchParams.get('dry_run') === '1'
+  };
   const prepared = await doRpc(env, 'ACCOUNTS', auth.account, 'begin-secret-rotation', args);
   let result = prepared.result;
   if (!result) {

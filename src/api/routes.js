@@ -67,7 +67,9 @@ export const API_ROUTES = [
   { method: 'GET', path: '/api/prose/access', access: 'read', handler: 'prose-access-status', dispatch: proseAccess },
   { method: 'POST', path: '/api/prose/access', access: 'change', handler: 'prose-access-start', dispatch: proseAccess },
   { method: 'DELETE', path: '/api/prose/access', access: 'change', handler: 'prose-access-remove', dispatch: proseAccess },
-  ...['finish', 'renew'].map(operation => ({ method: 'POST', path: `/api/prose/access/${operation}`, access: 'change', handler: `prose-access-${operation}`, dispatch: proseAccess })),
+  ...['finish', 'renew'].map(operation => ({
+    method: 'POST', path: `/api/prose/access/${operation}`, access: 'change', handler: `prose-access-${operation}`, dispatch: proseAccess
+  })),
   { method: 'POST', path: '/api/prose/:mode', access: 'prose', handler: 'prose', dispatch: prose },
   { method: 'POST', path: '/api/changes/:id/apply', access: 'change', handler: 'apply-proposal', dispatch: applyProposal },
   { method: 'PUT', path: '/api/config', access: 'change', handler: 'config-write', dispatch: (_route, request, env, auth) => putConfig(request, env, auth) },
@@ -83,7 +85,9 @@ export const API_ROUTES = [
   { method: 'POST', path: '/api/dev/deposit', access: SESSION, handler: 'dev-deposit', dispatch: devDeposit },
   { method: 'POST', path: '/webhooks/clerk', access: PUBLIC, handler: 'clerk-webhook', dispatch: (_route, request, env) => clerkWebhook(request, env) },
   { method: 'GET', path: '/api/audit', access: 'read', handler: 'audit', dispatch: audit },
-  ...['GET', 'POST'].map(method => ({ method, path: '/api/jobs/:name/triggers', access: method === 'GET' ? 'read' : 'change', handler: 'triggers', dispatch: triggers })),
+  ...['GET', 'POST'].map(method => ({
+    method, path: '/api/jobs/:name/triggers', access: method === 'GET' ? 'read' : 'change', handler: 'triggers', dispatch: triggers
+  })),
   { method: 'DELETE', path: '/api/jobs/:name/triggers/:id', access: 'change', handler: 'triggers', dispatch: triggers },
   ...['GET', 'POST'].map(method => ({ method, path: '/hook/:token', access: PUBLIC, handler: 'hook', dispatch: hook })),
   ...['pause', 'resume'].map(op => ({ method: 'POST', path: `/api/jobs/:name/${op}`, access: 'change', handler: `${op}-job`, dispatch: toggleJob })),
@@ -117,9 +121,15 @@ export const API_ROUTES = [
   { method: 'POST', path: '/api/dba/link/finish', access: ACCOUNT_SESSION, handler: 'dba-link-finish', dispatch: dbaLink },
   { method: 'DELETE', path: '/api/dba/link', access: ACCOUNT_SESSION, handler: 'dba-link-delete', dispatch: dbaLink },
   // devicebasedauth.org's revocation webhook: public, but only an issuer-signed event applies.
-  { method: 'POST', path: '/api/dba/events', access: PUBLIC, handler: 'dba-events', dispatch: (_route, request, env) => dbaEvent(request, env), rawResponse: true },
+  {
+    method: 'POST', path: '/api/dba/events', access: PUBLIC, handler: 'dba-events',
+    dispatch: (_route, request, env) => dbaEvent(request, env), rawResponse: true
+  },
   // DBA GH8: cronly keys GitHub's secret scanning found in public; only an issuer-signed notice applies.
-  { method: 'POST', path: '/api/dba/leaked-keys', access: PUBLIC, handler: 'dba-leaked-keys', dispatch: (_route, request, env) => dbaLeakedKeys(request, env), rawResponse: true },
+  {
+    method: 'POST', path: '/api/dba/leaked-keys', access: PUBLIC, handler: 'dba-leaked-keys',
+    dispatch: (_route, request, env) => dbaLeakedKeys(request, env), rawResponse: true
+  },
   { method: 'POST', path: '/api/cron/explain', access: PUBLIC, handler: 'cron-explain', dispatch: cronExplain },
   ...['variables', 'secrets', 'actions', 'jobs'].flatMap(kind => ['GET', 'PUT', 'DELETE'].map(method => ({
     method, path: `/api/${kind}/:name`, access: method === 'GET' ? 'read' : kind === 'secrets' ? 'secrets:write' : 'change',
@@ -132,9 +142,26 @@ export function matchRoute(method, path) {
   for (const route of API_ROUTES) {
     if (route.method !== method) continue;
     const names = [];
-    const pattern = route.path.split('/').map(part => { if (part.startsWith(':')) { names.push(part.slice(1)); return '([^/]+)'; } return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('/');
+    const pattern = route.path
+      .split('/')
+      .map(part => {
+        if (part.startsWith(':')) {
+          names.push(part.slice(1));
+          return '([^/]+)';
+        }
+        return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      })
+      .join('/');
     const match = path.match(new RegExp(`^${pattern}$`));
-    if (match) return { ...route, params: { ...(route.kind ? { kind: route.kind } : {}), ...Object.fromEntries(names.map((name, i) => [name, decodeURIComponent(match[i + 1])])) } };
+    if (match) {
+      return {
+        ...route,
+        params: {
+          ...(route.kind ? { kind: route.kind } : {}),
+          ...Object.fromEntries(names.map((name, i) => [name, decodeURIComponent(match[i + 1])]))
+        }
+      };
+    }
   }
   return null;
 }

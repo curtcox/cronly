@@ -55,13 +55,18 @@ export function meterQuote(op, { action, dba, unattended, units = 1 } = {}) {
  * @param {{ dba?: boolean | number, unattended?: boolean }} [options]
  * @param {number} [p]
  */
-export function floorCost(op, action, options, p = price(op, action, options)) { return COST_POLICY.minimumMargin * (Math.ceil(worstCaseCost(op, action, options)) + ledgerTerm(p)); }
+export function floorCost(op, action, options, p = price(op, action, options)) {
+  return COST_POLICY.minimumMargin * (Math.ceil(worstCaseCost(op, action, options)) + ledgerTerm(p));
+}
 /**
  * @param {import('./operation-registry.js').OperationName} op
  * @param {Record<string, any>} [action]
  * @param {{ dba?: boolean | number, unattended?: boolean }} [options]
  */
-export function passesFloor(op, action, options) { const p = price(op, action, options); return p * COST_POLICY.revenueKept >= floorCost(op, action, options, p); }
+export function passesFloor(op, action, options) {
+  const p = price(op, action, options);
+  return p * COST_POLICY.revenueKept >= floorCost(op, action, options, p);
+}
 /**
  * Share of kept revenue remaining after worst-case marginal cost and tally settlement at price `p`.
  * @param {import('./operation-registry.js').OperationName} op

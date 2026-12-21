@@ -6,7 +6,9 @@ export async function jobKeyPlan(tx, cursor) {
   let after;
   if (cursor != null) {
     assert(typeof cursor === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(cursor), 'invalid_cursor', 'Invalid job key cursor');
-    try { after = new TextDecoder('utf-8', { fatal: true }).decode(unbase64url(cursor)); } catch { /* Refuse below. */ }
+    try {
+      after = new TextDecoder('utf-8', { fatal: true }).decode(unbase64url(cursor));
+    } catch { /* Refuse below. */ }
     assert(typeof after === 'string' && /^dba-job:[a-z0-9-]{1,64}$/.test(after), 'invalid_cursor', 'Invalid job key cursor');
   }
   const rows = [...await tx.list({ prefix: 'dba-job:', limit: 32, ...(after ? { startAfter: after } : {}) })];
