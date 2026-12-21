@@ -7,8 +7,8 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { Linter } from 'eslint';
+import { runCheckIfMain } from './ratchet-baseline.mjs';
 
 /** Allowed target layers for each production layer (mirrors AGENTS.md "Import layers"). */
 export const LAYER_RULES = {
@@ -190,21 +190,10 @@ export function checkLayers(root = process.cwd()) {
   return { ok: violations.length === 0, files, imports, cycles, violations };
 }
 
-function main(argv) {
-  const asJson = argv.includes('--json');
-  const result = checkLayers();
-  if (asJson) {
-    console.log(JSON.stringify(result, null, 2));
-    return result.ok ? 0 : 1;
-  }
-  if (!result.ok) {
-    console.error('Import layer check failed:\n' + result.violations.map(v => `  ${v}`).join('\n'));
-    return 1;
-  }
-  console.log(`✓ ${result.files} production modules (${result.imports} imports) conform to declared layers with 0 cycles.`);
-  return 0;
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.exitCode = main(process.argv.slice(2));
-}
+runCheckIfMain(import.meta.url, {
+  check: () => checkLayers(),
+  failureTitle: 'Import layer check failed',
+  formatFailure: result => result.violations.map(v => `  ${v}`).join('\n'),
+  okMessage: result =>
+    `✓ ${result.files} production modules (${result.imports} imports) conform to declared layers with 0 cycles.`
+});

@@ -50,7 +50,7 @@ async function resolvedNames(env, payload) {
 function rttChallenger(env) {
   const secret = env.DBA_RTT_SECRET;
   if (typeof secret !== 'string' || secret.length < 32) return null;
-  if (!challengers.has(secret)) challengers.set(secret, createRttChallenger({ secret }));
+  if (!challengers.has(secret)) challengers.set(secret, createRttChallenger(/** @type {any} */ ({ secret })));
   return challengers.get(secret);
 }
 
@@ -64,7 +64,7 @@ function rttChallenger(env) {
 async function timing(env, auth, request) {
   const rtt = auth.kind === 'device' ? rttChallenger(env) : null;
   if (!rtt) return null;
-  const network = networkLocation(request) ?? {};
+  const network = /** @type {Record<string, any>} */ (networkLocation(request) ?? {});
   const bind = { jkt: auth.payload.cnf.jkt, peer: network.ip };
   const reuseKey = `${bind.jkt} ${bind.peer ?? ''}`; const remembered = rttReuse.get(reuseKey);
   if (remembered && remembered.until <= Date.now()) rttReuse.delete(reuseKey);

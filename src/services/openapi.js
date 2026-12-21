@@ -3,6 +3,7 @@ import { describeDomainProof } from './openapi-domain-proof.js';
 import { integerMoney, schemas } from './openapi-schemas.js';
 
 function describeOperation(route, path) {
+  /** @type {Record<string, any>} */
   const operation = {
     operationId: `${route.method.toLowerCase()}_${route.path.replace(/[^a-z0-9]/gi, '_')}`,
     summary: route.handler,
@@ -48,6 +49,7 @@ function describeOperation(route, path) {
       { name: 'Idempotency-Key', in: 'header', schema: { type: 'string', maxLength: 128 } }
     );
   if (['PUT', 'POST'].includes(route.method)) {
+    /** @type {Record<string, any>} */
     let schema = { type: 'object' };
     if (route.handler === 'definitions')
       schema = {

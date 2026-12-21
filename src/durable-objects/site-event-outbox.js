@@ -63,6 +63,9 @@ export async function queueRunEvent(tx, env, { hold, outcome, alarmBy }) {
 /**
  * Stage one consented account event in the caller's transaction, charged `account_event` (idempotent
  * on the event id). `dbaAccount` defaults to the current link; unlinking passes the one it removes.
+ * @param {any} tx
+ * @param {Record<string, any>} env
+ * @param {{ type: string, id: string, data: Record<string, any>, dbaAccount?: string, alarmBy: Function }} event
  */
 export async function queueAccountEvent(tx, env, { type, id, data, dbaAccount, alarmBy }) {
   const consent = await tx.get(CONSENT);

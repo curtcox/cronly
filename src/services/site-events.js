@@ -33,7 +33,7 @@ export function siteEventSigningReady(env) { return keyring(env).keys.some(key =
 /**
  * Sign one cronly fact. The producing operation must have prepaid first; only fixed claims sign
  * (the issuer is this deployment's configured origin, never caller input).
- * @param {object} env Worker env with SITE_EVENT_KEYS and APP_ORIGIN
+ * @param {Record<string, any>} env Worker env with SITE_EVENT_KEYS and APP_ORIGIN
  * @param {{acct: string, jti: string, type: string, data: object}} event
  */
 export async function signCronlyEvent(env, event) {

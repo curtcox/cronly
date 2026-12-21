@@ -14,6 +14,7 @@ export const jobOperations = lazyOperationMap(() => ({
   ...ONE_SHOT_OPERATIONS,
   async 'configure'(object, args) {
     const prior = await object.storage.get('settings');
+    /** @type {Record<string, any>} */
     const settings = { account: args.account, name: args.name, job: args.job ? jobDefinition(args.job) : args.job, paused: null, ...(prior?.last_outcome ? { last_outcome: prior.last_outcome } : {}) };
     if (args.job && !args.job.test_action && !hasJobAuthority(args.job)) settings.paused = 'job_creator_unknown';
     settings.next_fire = args.job?.enabled && args.job.cron ? (prior?.job?.cron === args.job.cron && prior?.job?.timezone === args.job.timezone && prior.next_fire > Date.now() ? prior.next_fire : Date.parse(nextFires(args.job.cron, args.job.timezone, 1)[0])) : null;

@@ -12,7 +12,16 @@ const RESULT_MAX = 8192;
 const PROOFS = 6;
 const POLL_DELAYS_MS = [3000, 6000, 12000, 24000];
 const DBA_HEADERS = ['dba-payer', 'dba-link', 'dba-cost-microdollars', 'dba-event-cost-microdollars', 'retry-after'];
-const sleep = (ms, signal) => new Promise(resolve => { const t = setTimeout(resolve, ms); signal.addEventListener('abort', () => { clearTimeout(t); resolve(); }, { once: true }); });
+const sleep = (ms, signal) =>
+  /** @type {Promise<void>} */ (
+    new Promise(resolve => {
+      const t = setTimeout(resolve, ms);
+      signal.addEventListener('abort', () => {
+        clearTimeout(t);
+        resolve();
+      }, { once: true });
+    })
+  );
 
 /**
  * Run an `agent_session` action (services/agent-session-action.js): start the session through

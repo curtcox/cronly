@@ -25,7 +25,9 @@ export function proseQuote(mode) { void mode; return price('prose'); }
  * can only read an injected account view. Returns DBA's reported charges for the user's records.
  */
 export async function callProse(mode, input, readTool, broker) {
-  const messages = [{ role: 'user', content: JSON.stringify(input) }]; let dbaCost = 0;
+  /** @type {Array<{ role: string, content: any }>} */
+  const messages = [{ role: 'user', content: JSON.stringify(input) }];
+  let dbaCost = 0;
   for (let turn = 0; turn < (mode === 'ask' ? LLM_POLICY.maxTurns : 1); turn++) {
     const payload = { model: LLM_POLICY.model, max_tokens: LLM_POLICY.maxOutputTokens,
       system: [{ type: 'text', text: PROSE_SYSTEM, cache_control: { type: 'ephemeral' } }], messages,

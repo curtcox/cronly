@@ -91,7 +91,9 @@ async function settleReservation(tx, hold, actual, now, immediate = false) {
   if (hold.tally_account) {
     const local = localFunds(tx, now);
     const opening = (await local.state(hold.tally_account)).flush_at === null;
-    const committed = immediate ? await local.authorize(hold.tally_account, amount) : await local.commit({ id, account: hold.tally_account }, amount);
+    const committed = /** @type {any} */ (
+      immediate ? await local.authorize(hold.tally_account, amount) : await local.commit({ id, account: hold.tally_account }, amount)
+    );
     assert(committed.ok, 'ledger_invariant', 'Invalid ledger state', 500);
     // Settlement runs from the alarm: arm it when this charge opens a settlement window or makes
     // one due. Later charges in an open window keep the alarm already set.

@@ -36,7 +36,13 @@ export async function dbaLeakedKeys(request, env) {
   if (Number.isFinite(declared) && declared > LEAKED_KEYS_MAX_LENGTH) throw new ApiError(413, 'too_large', 'Notice too large');
   const jws = (await request.text()).trim();
   const verifier = dbaVerifier(env);
-  const check = async force => (await verifyLeakedKeys(jws, { jwks: await verifier.jwks(force), issuer: verifier.issuer, audience: 'cronly.org' })).payload;
+  const check = async force =>
+    (
+      await verifyLeakedKeys(
+        jws,
+        /** @type {any} */ ({ jwks: await verifier.jwks(force), issuer: verifier.issuer, audience: 'cronly.org' })
+      )
+    ).payload;
   let notice;
   try {
     try { notice = await check(false); } catch (e) { if (e?.code !== 'unknown_kid') throw e; notice = await check(true); }

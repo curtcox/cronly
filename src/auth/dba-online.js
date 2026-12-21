@@ -115,6 +115,9 @@ export function dbaJobPatterns(auth, scope) {
  * What a caller may see for a quote, decided offline only (quotes are free, so they never buy a
  * DBA decision): `{ patterns: null }` for every job, or the job patterns a resource-scoped grant
  * allows. With `job`, that job must be allowed. Throws 403 `insufficient_scope` otherwise.
+ * @param {any} auth
+ * @param {string[]} scopes
+ * @param {{ job?: string | null, prefix?: string | null }} [options]
  */
 export function quoteView(auth, scopes, { job, prefix } = {}) {
   if (canAccess(auth, scopes)) return { prefix, patterns: null };

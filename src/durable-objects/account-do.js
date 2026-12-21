@@ -12,6 +12,8 @@ import { flushSiteEvent, rearmLowBalance } from './site-event-outbox.js';
 
 /** Account definitions and money share one transactional, SQLite-backed object. */
 export class AccountDO {
+  /** @type {any} */
+  tallyMeter;
   constructor(ctx, env) { this.ctx = ctx; this.storage = ctx.storage; this.env = env; }
   async fetch(request) {
     try {

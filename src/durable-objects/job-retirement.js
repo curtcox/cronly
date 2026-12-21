@@ -36,8 +36,14 @@ export async function jobRetirementOp(tx, args, env, { name, key, row, profile, 
     let work;
     if (secret.credential) {
       const url = `${row.issuer}/api/v1/self/revoke`;
-      work = { action: 'revoke', credential: secret.credential, cid: row.meta.cid,
-        proof: await createProof({ ...opened, method: 'POST', url, credential: secret.credential, nonce: row.retire_nonce }) };
+      work = {
+        action: 'revoke',
+        credential: secret.credential,
+        cid: row.meta.cid,
+        proof: await createProof(
+          /** @type {any} */ ({ ...opened, method: 'POST', url, credential: secret.credential, nonce: row.retire_nonce })
+        )
+      };
     } else if (secret.enrollment) {
       work = { action: 'poll', enrollment: secret.enrollment,
         expected: { jkt: row.identity.jkt, requested_account: opened.requested_account, access: opened.access } };

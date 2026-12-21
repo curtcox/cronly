@@ -34,5 +34,9 @@ export async function quote(_route, request, env) {
     dba = foreground ? caller.dba.verifications || true : isDbaKeyId(caller.key_id || savedJob.creator_key_id);
     unattended = !foreground;
   }
-  return meterQuote(op, { action, dba, unattended });
+  return meterQuote(/** @type {import('../utils/operation-registry.js').OperationName} */ (op), {
+    action,
+    dba,
+    unattended
+  });
 }

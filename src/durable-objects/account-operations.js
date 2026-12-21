@@ -31,7 +31,7 @@ const credentialOperations = () =>
   Object.fromEntries(
     Object.entries({ ...JOB_CREDENTIAL_OPERATIONS, ...PROSE_ACCESS_OPERATIONS }).map(([name, handle]) => [
       name,
-      (object, tx, args) => handle(tx, args, object.env)
+      (object, tx, args) => /** @type {any} */ (handle)(tx, args, object.env)
     ])
   );
 

@@ -24,7 +24,9 @@ export async function jobRunProof(tx, args, env, { name, row, profile, job }) {
   const identity = await openJobIdentity(env, profile.id, name, row.identity);
   const { credential } = JSON.parse(await decryptSecret(env, profile.id, `dba:job:${name}:state`, row.sealed));
   const transportUrl = jobTransportUrl(env, url.href);
-  const proof = await createProof({ ...identity, method: args.method, url: transportUrl, credential, nonce: args.nonce });
+  const proof = await createProof(
+    /** @type {any} */ ({ ...identity, method: args.method, url: transportUrl, credential, nonce: args.nonce })
+  );
   await putHold(tx, { ...hold, dba_proof_count: (hold.dba_proof_count || 0) + 1 });
   return { credential, proof, url: transportUrl, cid: row.meta.cid, dba_account: row.dba_account };
 }

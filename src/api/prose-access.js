@@ -124,7 +124,9 @@ export async function proseAccess(route, request, env, auth) {
       const url = `${dbaIssuer(env)}/api/v1/credentials/${access.meta.cid}/renew`;
       let result = { status: 'failed' };
       for (let attempt = 0, nonce; attempt < 2; attempt++) {
-        const proof = await createProof({ ...access.identity, method: 'POST', url, credential: access.credential, nonce });
+        const proof = await createProof(
+          /** @type {any} */ ({ ...access.identity, method: 'POST', url, credential: access.credential, nonce })
+        );
         result = await renewJobCredential(env, { cid: access.meta.cid, credential: access.credential, proof });
         if (result.status !== 'nonce') break;
         nonce = result.nonce;
@@ -152,7 +154,8 @@ async function removeProseAccess(env, auth) {
       const { credential } = JSON.parse(await decryptSecret(env, removed.profile_id, PROSE_STATE, row.sealed));
       const url = `${dbaIssuer(env)}/api/v1/self/revoke`;
       for (let attempt = 0, nonce; attempt < 2; attempt++) {
-        const result = await revokeJobCredential(env, { credential, cid: row.meta.cid, proof: await createProof({ ...identity, method: 'POST', url, credential, nonce }) });
+        const proof = await createProof(/** @type {any} */ ({ ...identity, method: 'POST', url, credential, nonce }));
+        const result = await revokeJobCredential(env, { credential, cid: row.meta.cid, proof });
         if (result.status !== 'nonce') { revoked = result.status === 'revoked'; break; }
         nonce = result.nonce;
       }

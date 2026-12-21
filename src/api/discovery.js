@@ -6,9 +6,11 @@ import { PRICES } from '../utils/pricing.js';
 
 /** Expose the configuration and price schedule the public UI uses. */
 export function publicConfig(_route, _request, env) {
-  const costs = Object.fromEntries(Object.entries(OPERATIONS)
-    .filter(([, rule]) => rule.publicCost)
-    .map(([op]) => [op, Math.ceil(worstCaseCost(op))]));
+  const costs = Object.fromEntries(
+    Object.entries(OPERATIONS)
+      .filter(([, rule]) => /** @type {any} */ (rule).publicCost)
+      .map(([op]) => [op, Math.ceil(worstCaseCost(/** @type {import('../utils/operation-registry.js').OperationName} */ (op)))])
+  );
   costs.dba_request = Math.ceil(worstCaseCost('read', {}, { dba: true }) - worstCaseCost('read'));
   return {
     local: env.ENVIRONMENT === 'local', clerk_publishable_key: env.CLERK_PUBLISHABLE_KEY || null,

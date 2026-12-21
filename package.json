@@ -15,6 +15,7 @@
     "check:duplication": "node scripts/check-duplication.mjs",
     "check:layers": "node scripts/check-layers.mjs",
     "check:lint-ratchet": "node scripts/check-lint-ratchet.mjs",
+    "check:types": "node scripts/check-types.mjs",
     "test": "vitest run",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
@@ -41,6 +42,7 @@
     "eslint": "8.57.1",
     "jscpd": "^5.4.4",
     "todo": "github:curtcox/todo#v0.1.0",
+    "typescript": "^7.1.2",
     "vitest": "5.0.3",
     "wrangler": "4.153.0"
   }

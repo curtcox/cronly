@@ -44,7 +44,12 @@ export function dbaVerifications(dba) {
 /** The ledger's share of an action priced `price` µ$: one settlement per `tallySettleAmount`. */
 export function ledgerTerm(price) { return Math.ceil(price * COST_POLICY.tallySettlement / COST_POLICY.tallySettleAmount); }
 
-/** Conservative operation cost including inbound DBA verifications and unattended checks. */
+/**
+ * Conservative operation cost including inbound DBA verifications and unattended checks.
+ * @param {import('./operation-registry.js').OperationName} op
+ * @param {Record<string, any>} [action]
+ * @param {{ dba?: boolean | number, unattended?: boolean }} [options]
+ */
 export function worstCaseCost(op, action = {}, { dba = false, unattended = false } = {}) {
   const rule = operationRule(op);
   const verifications = dbaVerifications(dba);

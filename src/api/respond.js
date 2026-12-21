@@ -164,7 +164,7 @@ export async function respond(request, env, path, fetch) {
     assert(canAccess(auth, route.access), 'insufficient_scope', 'Credential does not allow this operation', 403);
 
     // Protocol routes own their responses. MCP tool requests reenter ordinary metering.
-    if (route.rawResponse) return await route.dispatch(route, request, env, auth, context);
+    if (/** @type {any} */ (route).rawResponse) return await route.dispatch(route, request, env, auth, context);
     if (auth) await doRpc(env, 'ACCOUNTS', auth.account, 'rate-limit', { id: 'api', limit: 120 });
     const readQuote = auth && request.method === 'GET' && new URL(request.url).searchParams.get('dry_run') === '1';
     const quotedRead = await meterRead(request, env, auth, route, readQuote);

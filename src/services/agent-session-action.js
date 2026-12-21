@@ -60,6 +60,11 @@ export function normalizeAgentSessionAction(value) {
 /**
  * The broker request starting the session. With a rubric the prompt becomes the outcome's
  * description (Managed Agents works toward it and grades itself); the input is a user message.
+ * @param {Record<string, any>} action
+ * @param {string} prompt
+ * @param {string | undefined} rubric
+ * @param {Record<string, any>} [input]
+ * @param {{ job?: string, run?: string }} [meta]
  */
 export function sessionRequestBody(action, prompt, rubric, input = {}, { job, run } = {}) {
   const data = Object.keys(input).length ? `${DATA_LABEL}\n${JSON.stringify(input)}` : null;

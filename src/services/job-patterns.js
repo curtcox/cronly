@@ -15,7 +15,11 @@ export function jobMatches(name, patterns) {
   return patterns.some(pattern => pattern.endsWith('*') ? name.startsWith(pattern.slice(0, -1)) : pattern === name);
 }
 
-/** The names a list shows: those starting with `prefix` (if any) that match `patterns`. */
+/**
+ * The names a list shows: those starting with `prefix` (if any) that match `patterns`.
+ * @param {string[]} names
+ * @param {{ prefix?: string | null, patterns?: string[] | null }} [filter]
+ */
 export function visibleJobs(names, { prefix, patterns } = {}) {
   return names.filter(name => (!prefix || name.startsWith(prefix)) && jobMatches(name, patterns));
 }

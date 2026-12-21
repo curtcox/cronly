@@ -117,3 +117,18 @@ export function runRatchetIfMain(metaUrl, hooks) {
     });
   }
 }
+
+/** Invoke a simple `--json` / human-summary checker when executed directly as a script. */
+export function runCheckIfMain(metaUrl, { check, failureTitle, formatFailure, okMessage, jsonReport }) {
+  if (!process.argv[1] || metaUrl !== pathToFileURL(process.argv[1]).href) return;
+  const asJson = process.argv.slice(2).includes('--json');
+  const result = check();
+  if (asJson) {
+    console.log(JSON.stringify(jsonReport ? jsonReport(result) : result, null, 2));
+  } else if (!result.ok) {
+    console.error(`${failureTitle}:\n${formatFailure(result)}`);
+  } else {
+    console.log(okMessage(result));
+  }
+  process.exitCode = result.ok ? 0 : 1;
+}

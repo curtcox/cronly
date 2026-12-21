@@ -82,5 +82,11 @@ export const OPERATIONS = Object.freeze({
   }
 });
 
-/** Resolve registered operations without inheriting properties from Object.prototype. */
+/** @typedef {keyof typeof OPERATIONS} OperationName */
+
+/**
+ * Resolve registered operations without inheriting properties from Object.prototype.
+ * @param {OperationName | string} op
+ * @returns {Record<string, any> | undefined}
+ */
 export function operationRule(op) { return Object.hasOwn(OPERATIONS, op) ? OPERATIONS[op] : undefined; }

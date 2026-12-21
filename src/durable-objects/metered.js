@@ -8,6 +8,21 @@ import { charge, reserve } from './ledger.js';
  * Apply a registered price inside the caller's storage transaction. A preview skips
  * ledger preparation and work. Paid work receives the charge receipt or open hold
  * in the same transaction and must leave external I/O to its coordinator.
+ * @param {any} tx
+ * @param {import('../utils/operation-registry.js').OperationName} op
+ * @param {{
+ *   id?: string,
+ *   dry_run?: boolean,
+ *   now?: number,
+ *   activity?: Record<string, any>,
+ *   max_price?: number,
+ *   prepare?: (amount: number) => any,
+ *   action?: Record<string, any>,
+ *   dba?: boolean | number,
+ *   unattended?: boolean,
+ *   units?: number
+ * }} options
+ * @param {(receipt: any) => any} [work]
  */
 export async function metered(tx, op, { id, dry_run, now, activity, max_price, prepare, ...pricing }, work) {
   const rule = operationRule(op);

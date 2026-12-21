@@ -46,7 +46,15 @@ export async function jobRenewalOp(tx, args, env, { name, key, row, profile, job
     operation.attempts++;
     const opened = await openJobIdentity(env, profile.id, name, row.identity);
     const { credential } = JSON.parse(await decryptSecret(env, profile.id, sealedName(name), row.sealed));
-    const proof = await createProof({ ...opened, method: 'POST', url: `${row.issuer}/api/v1/credentials/${row.meta.cid}/renew`, credential, nonce: operation.nonce });
+    const proof = await createProof(
+      /** @type {any} */ ({
+        ...opened,
+        method: 'POST',
+        url: `${row.issuer}/api/v1/credentials/${row.meta.cid}/renew`,
+        credential,
+        nonce: operation.nonce
+      })
+    );
     await save(tx, key, row);
     return { row, billing: operation.billing, private: { operation_id: args.id, attempt: operation.attempts,
       key_id: operation.key_id, work: { cid: row.meta.cid, credential, proof }, previous: operation.previous,

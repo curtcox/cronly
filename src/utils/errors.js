@@ -1,5 +1,9 @@
 /** A safe, public API error. */
 export class ApiError extends Error {
+  /** @type {Record<string, string> | undefined} */
+  headers;
+  /** @type {any} */
+  lease;
   constructor(status, code, message, details = {}) {
     super(message); this.status = status; this.code = code; this.details = details;
   }
