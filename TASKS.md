@@ -276,9 +276,10 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
     Owner 2026-12-16 (asked in session): DBA's model: 12 months of own fixed costs, prepaid obligations and one year's loss budget; chargebacks stay in tally; never user balances. Left: compute and publish the target
     Implemented DBA-style reserve target (.20 before revenue: .20 domain + prepaid obligations + zsh chargebacks +  loss budget, never user balances) and public books (GET /api/books, /books.html, SafetyDO monthly totals, docs/business/reserve.md, docs/business/reviews.md). Evidence: docs/acceptance/2026-12-20.md.
   - [ ] Keep a dated review log ^review-log who:curt after:reserve-model
-- [/] Meter the unmetered operations, or document why a fixed charge is cheaper ^unmetered-ops who:claude
+- [x] Meter the unmetered operations, or document why a fixed charge is cheaper ^unmetered-ops who:claude done:2026-12-20
   §4.1.2. Web-session reads, cron explain, quotes, dry runs, and DBA link finish and unlink are unmetered ("Bounded fixed operating cost") with no documented cost comparison.
   Owner approved a bounded first-link bootstrap exception on 2026-12-13: identify the payer through OIDC, then charge and activate atomically; failed or abandoned first links are free. Include these bounded authentication costs in the comparison.
+  Added src/utils/free-paths.js and measured src/free-paths.test.js comparing every unmetered path and the bounded §4.1.3 first-link bootstrap against cronly metering cost (3.15 µ$); synced table into docs/business/pricing.md and cleared AGENTS.md §4.1.2 deviation. Evidence: docs/acceptance/2026-12-20.md.
 - [x] Generate prices from the cost model, with a ceiling warning ^price-generator who:claude done:2026-12-20
   §4.2.3. Prices are hand-set "approved launch defaults, corrected upward". The CI floor test exists (src/utils/pricing.test.js); nothing warns above the ceiling.
   Generated pricing/prices.json from cost model via scripts/generate-prices.mjs, published labeled GET /api/prices (PRICES_OPERATOR/PRICES_PLATFORM), added scripts/check-price-ceiling.mjs CI warning, and cleared AGENTS.md §4.2.3 deviation. Evidence: docs/acceptance/2026-12-20.md.

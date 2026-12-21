@@ -140,12 +140,13 @@ it here once approved (PRINCIPLES.md §13).
 ### Deviations
 
 - **§4.1.3 (owner approved 2026-12-13)** First-time DBA linking has no payer until OIDC
-  verifies one. Its 100 µ$ charge commits with link activation against the verified payer's
-  cronly allowance. An unfunded payer gets 402 with no active link or charge; failed and
-  abandoned initial sign-ins are free. Requests remain account-session-only, limited to 10
-  link requests per minute and 10 pending states per account. Later links remain prepaid. Plan:
-  review recovery of this bounded authentication bootstrap cost with the unmetered-operation
-  comparison. Task: `^unmetered-ops`.
+  verifies one. Its `dba_link` (59 µ$) charge commits with link activation against the verified
+  payer's cronly allowance. An unfunded payer gets 402 with no active link or charge; failed and
+  abandoned initial sign-ins are free (5.15 µ$ abandoned, up to 23.70 µ$ failed with DBA's 15 µ$
+  OIDC login; documented and measured in `docs/business/pricing.md`, `src/utils/free-paths.js`,
+  and `src/free-paths.test.js`). Requests remain account-session-only, limited to 10 link requests
+  per minute and 10 pending states per account, and recovered from paid margin behind the cost
+  brake. Later links remain prepaid.
 
 From the first audit against the default branch on 2026-12-09. Each entry is backed by evidence in
 this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
@@ -158,11 +159,12 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§9.2** You can only create an account by signing in through Clerk (invite, email code or
   Google; docs/ops/launch.md). Device sign-in needs the DBA account "already linked … from a
   regular sign-in" (docs/devicebasedauth.md). Export, close, API keys and DBA link are
-  `ACCOUNT_SESSION` only, which never accepts a device session. Device reads cost 28 µ$ each,
-  while Clerk-session reads are free. Plan (owner decision 2026-12-09: cronly works with DBA alone,
-  without Clerk): let a DBA identity create the account and reach every account route, export
-  included, and price reads the same whichever session makes them (§4.2.3a). Task:
-  `^dba-only-accounts`.
+  `ACCOUNT_SESSION` only, which never accepts a device session. Device reads cost 30 µ$ base,
+  while Clerk-session reads are free (including unfiltered `GET /api/runs`, whose 100-job fan-out
+  costs up to 17.55 µ$, above cronly's 3.15 µ$ metering overhead). Plan (owner decision
+  2026-12-09: cronly works with DBA alone, without Clerk): let a DBA identity create the account
+  and reach every account route, export included, and price reads the same whichever session makes
+  them (§4.2.3a). Task: `^dba-only-accounts`.
 - **§4.3.1** The $300/year loss budget is stated in `docs/ops/loss-budget.md` and enforced by the
   $25/30-day brake (`lossBudgetCentsPerYear` / `projectionBrakeCents` in `src/utils/cost-policy.js`),
   but Cloudflare billing alerts are still an open owner step (task L12 in TASKS.md). Plan:
@@ -172,10 +174,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   first owner-confirmed quarterly price review has not yet been recorded in
   `docs/business/reviews.md`. Plan: record the first confirmed review and reserve held. Task:
   `^review-log`.
-- **§4.1.2** Some operations are unmetered with no documented cost comparison: web-session reads,
-  cron explain, quotes, dry runs, and DBA link finish and unlink ("Bounded fixed operating cost").
-  Plan: document the metering-versus-fixed-charge comparison, or meter them. Task:
-  `^unmetered-ops`.
 - **§4.1.7** Meters are reconciled daily against Cloudflare analytics only. Reconciling against
   real bills has not started (task S3 in TASKS.md). Plan: reconcile against invoices monthly, and treat
   any gap as underpricing. Task: `^invoice-reconcile`.

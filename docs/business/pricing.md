@@ -29,7 +29,7 @@ CI warns on any price above the 50% ceiling (`npm run check:price-ceiling`).
 | Unattended DBA creator check (DBA B11 J5) | +11 µ$ on scheduled, webhook and retry runs attributed to a devicebasedauth.org credential | 6.4 µ$ (two status fetches bounded at 2 s of Durable Object time, two credential-row reads) |
 | devicebasedauth.org linking | 59 µ$ (`dbaLink`): first link pays on verified completion; later links pay at start; unlink free | 35 µ$ (15 µ$ DBA sign-in charge + 20 µ$ base change) |
 | One-shot schedule or cancellation | 58 µ$ (`oneShot`) + 7 µ$ per DBA verification when applicable; execution reserved separately | 34 µ$ (plus DBA verification when applicable) |
-| Web session reads, cron explain, quotes, mutation dry runs | Free, rate-limited | Bounded fixed operating cost |
+| Web session reads, cron explain, quotes, mutation dry runs | Free, rate-limited | Measured below: 0.34–2.30 µ$ vs. 3.15 µ$ to meter (unfiltered web-session `/api/runs` fan-out tracked in `^dba-only-accounts`) |
 | JavaScript run | 84 µ$ + ceil(0.05 × CPU-ms limit) + 5 µ$ × allowed subrequests | base + configured CPU + counted gateway |
 | JS daily activation | 3,300 µ$ on first invocation of each action version per UTC day | 2,000 µ$ provider activation |
 | Prose | 500 µ$ per request (owner 2026-12-14); the model and devicebasedauth.org's broker fee are paid by the user's provider link or DBA balance | ≤ 64 µ$ (holds, account reads and tool fan-out, up to three signed broker calls, six verifications) |
@@ -165,6 +165,58 @@ brakes on missing or stale analytics or whenever projected 30-day uncovered loss
 (one twelfth of the $300/year [loss budget](../ops/loss-budget.md)). S3 recalibrates from real bills; S4 continues to lower
 the run bound. A price change applies to new reservations and quotes; existing holds keep
 their original maximum.
+
+## Free operations and what metering them would cost
+
+PRINCIPLES.md §4.1.2 allows a cost to go unmetered when metering it would cost more than the use,
+provided the comparison is written down. Worst-case per-call counts live in `FREE_PATHS`
+(`src/utils/free-paths.js`) at `COST_POLICY` rates; `src/free-paths.test.js` measures real
+Durable Object requests and row writes for each path and fails if this table drifts.
+
+Metering one billed call in cronly costs at least **3.15 µ$** (`METER_CHARGE`): one `AccountDO`
+transaction (0.15 µ$) plus three row writes in `src/durable-objects/ledger.js` (`balance`,
+`receipt:<id>`, and the `tally:a:<account>` lease row, 1.00 µ$ each).
+
+| Path | Worst case per call | Metering ÷ call | Routes | Recovered by | Capped by |
+|------|---------------------|-----------------|--------|--------------|-----------|
+| `cron_explain` | 0.40 µ$ | 7.9× | `POST /api/cron/explain` | margin on paid operations | PUBLIC_LIMITER (240/min/IP); stateless |
+| `public_quote` | 0.34 µ$ | 9.3× | `GET /api/quote (flat ops)` | margin on paid operations (§4.2.4) | PUBLIC_LIMITER (240/min/IP); stateless |
+| `prices_and_discovery` | 0.34 µ$ | 9.3× | `GET /api/prices`, `GET /api/public/config`, `GET /openapi.json`, `GET /health`, `GET /.well-known/*` | margin on paid operations (§4.2.4 requires public prices) | PUBLIC_LIMITER (240/min/IP); computed, nothing stored |
+| `books` | 0.49 µ$ | 6.4× | `GET /api/books` | margin on paid operations (§4.3.4 requires public books) | PUBLIC_LIMITER; cached 1 hour at each edge |
+| `account_quote` | 0.70 µ$ | 4.5× | `GET /api/quote?op=run&job=…`, `GET /api/quote?op=read&resource=runs` | margin on the paid operation being quoted | PUBLIC_LIMITER (240/min/IP); read-only |
+| `dry_run_read` | 2.00 µ$ | 1.6× | `GET /api/*?dry_run=1` | margin on paid operations | per-account rate:api (120/min) and PUBLIC_LIMITER |
+| `dry_run_mutation` | 2.15 µ$ | 1.5× | `PUT/POST/DELETE /api/*?dry_run=1` | margin on the paid mutation or run it previews | per-account rate:api (120/min) and PUBLIC_LIMITER |
+| `web_session_read` | 2.30 µ$ | 1.4× | `GET /api/account`, `/api/config`, `/api/jobs`, `/api/audit`, `/api/costs`, `/api/keys`, `/api/dba/link`, `/api/runs/:id` | margin on paid operations (unified with device reads in ^dba-only-accounts) | per-account rate:api (120/min) and Clerk/account session |
+| `account_export` | 2.10 µ$ | 1.5× | `GET /api/account/export` | margin on paid operations (user data portability) | ACCOUNT_SESSION and per-account rate:api (120/min) |
+| `web_session_runs_fanout` | 17.55 µ$ | — | `GET /api/runs (web session, unfiltered across up to 100 jobs)` | margin on paid operations until ^dba-only-accounts prices all session reads alike (§4.2.3a) | per-account rate:api (120/min), capped at 100 most recently run jobs |
+| `dba_link_bootstrap_abandoned` | 5.15 µ$ | — | `POST /api/dba/link/start (unlinked first payer, never finished)` | margin on paid operations (§4.1.3 owner-approved 2026-12-13; no verified payer yet) | ACCOUNT_SESSION, 10/min rate:dba-link, and 10 pending states per account |
+| `dba_link_bootstrap_failed` | 23.70 µ$ | — | `POST /api/dba/link/finish (unfunded first payer, 402 after OIDC)` | margin on paid operations (§4.1.3 owner-approved 2026-12-13; unfunded payer returns 402) | ACCOUNT_SESSION, 10/min rate:dba-link, 10 pending states, and DBA OIDC approval per attempt |
+| `dba_link_unlink` | 6.60 µ$ | — | `DELETE /api/dba/link` | prepaid in dba_link (59 µ$) so unlinking always works at zero balance | ACCOUNT_SESSION and 10/min rate:dba-link |
+| `account_close` | 7.25 µ$ | — | `DELETE /api/account` | margin on paid operations (must work at zero balance so users can always leave) | ACCOUNT_SESSION; at most once per account |
+| `dba_security_webhooks` | 5.10 µ$ | — | `POST /api/dba/events`, `POST /api/dba/leaked-keys` | operator security service (protects linked accounts and revokes leaked credentials) | issuer-signed DBA JWTs and PUBLIC_LIMITER |
+
+Every stateless/discovery path, quote, dry run, account export, and single-object web-session read
+costs strictly less than metering it (0.34–2.30 µ$ vs. 3.15 µ$ to meter), so charging per call
+would spend more on ledger bookkeeping than the call itself. The remaining entries have explicit
+reasons:
+
+- **DBA link finish** (`POST /api/dba/link/finish`) is not unmetered on success: subsequent links
+  prepay `dba_link` (59 µ$) at `start` (its 35 µ$ worst case covers start, OIDC login, and finish),
+  and a successful first link pays `dba_link` (59 µ$) atomically on activation.
+- **First-link bootstrap failures** (`dba_link_bootstrap_abandoned`, 5.15 µ$; `dba_link_bootstrap_failed`,
+  23.70 µ$ including DBA's 15 µ$ OIDC login fee when a verified first payer is unfunded and receives
+  402) cannot be prepaid because no payer exists before OIDC completes (owner-approved 2026-12-13
+  §4.1.3 exception in `AGENTS.md`). Both are capped to `ACCOUNT_SESSION`, 10 requests/minute, and
+  10 pending states per account, and recovered from paid margin (each successful `dba_link` keeps
+  about 18.3 µ$ margin after worst-case cost and tally share) behind the $25/30-day cost brake.
+- **DBA unlink** (`dba_link_unlink`, 6.60 µ$ base) is prepaid by `dba_link`'s 20 µ$ local change
+  allowance and must stay free so an account with zero balance or a broken/compromised link can
+  always disconnect. **Account closure** (`account_close`, 7.25 µ$ idle base, once per account)
+  and **DBA security webhooks** (`dba_security_webhooks`, 5.10 µ$, issuer-signed) are likewise
+  zero-balance safety invariants.
+- **Unfiltered web-session `/api/runs`** (`web_session_runs_fanout`, up to 17.55 µ$ across 100
+  jobs) exceeds metering cost on Clerk sessions; unifying session read pricing is tracked in
+  `^dba-only-accounts` (§9.2, §4.2.3a).
 
 ## Verified provider sources
 

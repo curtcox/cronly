@@ -9,8 +9,8 @@ const free = { quote_microdollars: 0, cost_microdollars: 0 };
 
 /**
  * Link, inspect and unlink the account's devicebasedauth.org account. Status is a SESSION route;
- * the rest are ACCOUNT_SESSION (never a device session). Starting a link is a 100 µ$ change,
- * charged at start when a payer is already known. The first link is charged after OIDC
+ * the rest are ACCOUNT_SESSION (never a device session). Starting a link is a 59 µ$ (`dba_link`)
+ * charge at start when a payer is already known. The first link is charged after OIDC
  * verifies its payer, in the transaction that activates the link. Abandoned first links
  * are free (the bounded bootstrap exception in AGENTS.md). Unlinking is free.
  * All three are limited to 10 a minute per account.
