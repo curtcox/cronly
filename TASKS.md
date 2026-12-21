@@ -244,8 +244,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] Type-check JSDoc so operation and RPC names are checked ^tool-types needs:js after:tool-survey who:claude done:2026-12-20
     tsc --noEmit --checkJs with string-literal union types for op names (^op-registry) and DO operations (^do-ops).
     Added typescript + tsconfig.json + JSDoc literal unions for OperationName and RpcBinding/RpcOperation<B> + scripts/check-types.mjs (0 first-party errors; negative probe test verifies bad op/RPC names fail). Wired into ci.yml and npm test. Evidence: docs/acceptance/2026-12-20.md.
-  - [/] Architecture tests for this repo's own rules ^tool-arch-tests needs:js,tests after:tool-survey who:claude
+  - [x] Architecture tests for this repo's own rules ^tool-arch-tests needs:js,tests after:tool-survey who:claude done:2026-12-20
     Like the API_ROUTES test: charge() only via the metered helper, price/op literals only in the registry, no derived money fields stored. Semgrep or Vitest source scans.
+    Added src/architecture.test.js enforcing no stored derived money fields (max_run_microdollars), single-home policy tables, no multi-op billing switches outside operation-registry.js, restricted raw reserve() imports, and no route-handler switch in src/index.js, with negative tests. Evidence: docs/acceptance/2026-12-20.md.
   - [ ] Run the new checks before deploy and report their trend ^tool-release-gate needs:js after:tool-duplication,tool-layers,tool-lint,tool-types,tool-arch-tests
     deploy.yml gates on them; a scheduled job reports duplication and baseline counts so drift shows up between reviews.
 
