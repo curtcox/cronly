@@ -271,7 +271,7 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   Owner approved 2026-12-16 (asked in session): no price change. Own fixed cost is the domain, $11.20 a year; tally's top-up fee (5%, at most $5) recovers it and is live. docs/business/pricing.md; deviation removed.
 - [ ] Reserve model and a dated price review log ^reserves
   §4.3.3, §4.3.4, §4.3.5. There is no reserve target, no published books and no record of a price review.
-  - [ ] Decide a reserve model, excluding user balances ^reserve-model needs:js,docs
+  - [/] Decide a reserve model, excluding user balances ^reserve-model needs:js,docs who:claude
     Owner 2026-12-16 (asked in session): DBA's model: 12 months of own fixed costs, prepaid obligations and one year's loss budget; chargebacks stay in tally; never user balances. Left: compute and publish the target
   - [ ] Keep a dated review log ^review-log who:curt after:reserve-model
 - [ ] Meter the unmetered operations, or document why a fixed charge is cheaper ^unmetered-ops
