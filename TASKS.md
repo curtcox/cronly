@@ -288,7 +288,7 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   Published an exact 1.0.0 path with pinned SRI, preserved existing SDK URLs, and removed SRI rewriting from docs generation. Local evidence: docs/acceptance/2026-12-20.md.
 - [ ] Protocol spec with conformance vectors, and a fork and self-host guide ^protocol-spec
   §3.3.1, §3.3.3. There is only the generated frontend/openapi.json; docs/ops/launch.md is the owner's runbook, not a self-hosting guide.
-  - [ ] Add spec/ with vectors for actions, triggers, quotes and holds ^spec-vectors
+  - [/] Add spec/ with vectors for actions, triggers, quotes and holds ^spec-vectors who:claude
   - [ ] Write a fork and self-host guide ^self-host-guide
 - [x] Docs second pass: kit v1.0.8, docs_search, llms docs, Markdown pages, reference links, cross-site links (DBA ^sibling-docs-second) ^docs-second who:claude done:2026-12-15
   kit v1.0.8 vendored; docs_search on /mcp (free, src/services/docs-mcp.js); docs/pages/{index,agents}.md render to the same /docs/*.html; route mentions link into /docs/api/operations.html; docs/site-manifests/ resolves dba:/hashbin:/subetha: ids (unknown ones fail the build); frontend/llms-docs.txt + llms-docs-index.txt linked from llms.txt; 1318 tests
