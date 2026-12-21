@@ -168,8 +168,11 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   $25/30-day brake (`lossBudgetCentsPerYear` / `projectionBrakeCents` in `src/utils/cost-policy.js`),
   but Cloudflare billing alerts are still an open owner step (task L12 in TASKS.md). Plan:
   configure Cloudflare billing notifications. Task: `^billing-alerts`.
-- **§4.3.3, §4.3.4, §4.3.5** There is no reserve target, no published books and no record of a
-  price review. Plan: add a reserve model (without user balances) and a dated review log. Task: `^reserves`.
+- **§4.3.5** The reserve model (`docs/business/reserve.md`, $311.20 target before revenue,
+  excluding user balances) and public books (`/api/books`, `/books.html`) are published, but the
+  first owner-confirmed quarterly price review has not yet been recorded in
+  `docs/business/reviews.md`. Plan: record the first confirmed review and reserve held. Task:
+  `^review-log`.
 - **§4.1.2** Some operations are unmetered with no documented cost comparison: web-session reads,
   cron explain, quotes, dry runs, and DBA link finish and unlink ("Bounded fixed operating cost").
   Plan: document the metering-versus-fixed-charge comparison, or meter them. Task:

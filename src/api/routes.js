@@ -22,6 +22,7 @@ import { hook, triggers } from '../auth/triggers.js';
 import { rotateSecret } from '../executor/rotate-secret.js';
 import { openapi } from '../services/openapi.js';
 import { siteEventJwksResponse } from '../services/site-events.js';
+import { booksResponse } from '../services/books.js';
 
 const publishDomainProof = (_route, request, env) => domainProof(request, env, env.APP_ORIGIN);
 
@@ -29,6 +30,14 @@ const publishDomainProof = (_route, request, env) => domainProof(request, env, e
 export const API_ROUTES = [
   { method: 'GET', path: '/openapi.json', access: PUBLIC, handler: 'openapi', dispatch: () => openapi(API_ROUTES) },
   { method: 'GET', path: '/api/public/config', access: PUBLIC, handler: 'public-config', dispatch: publicConfig },
+  {
+    method: 'GET',
+    path: '/api/books',
+    access: PUBLIC,
+    handler: 'books',
+    rawResponse: true,
+    dispatch: (_route, request, env) => booksResponse(request, env)
+  },
   // The publishing handler checks its dedicated operator credential.
   ...['GET', 'PUT', 'DELETE'].map(method => ({
     method, path: '/api/dba/domain-proof', access: PUBLIC, handler: 'domain-proof', dispatch: publishDomainProof, rawResponse: true

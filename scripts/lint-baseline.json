@@ -225,7 +225,7 @@
       "max-statements-per-line": 4
     },
     "src/durable-objects/safety-do.js": {
-      "max-statements-per-line": 4
+      "max-statements-per-line": 3
     },
     "src/durable-objects/secret-rotation.js": {
       "max-len": 4

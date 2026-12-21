@@ -46,6 +46,7 @@
 - cronly:op/get__api_account_export: GET /api/account/export https://cronly.org/docs/api/operations.html#get__api_account_export
 - cronly:op/get__api_actions__name: GET /api/actions/{name} https://cronly.org/docs/api/operations.html#get__api_actions__name
 - cronly:op/get__api_audit: GET /api/audit https://cronly.org/docs/api/operations.html#get__api_audit
+- cronly:op/get__api_books: GET /api/books https://cronly.org/docs/api/operations.html#get__api_books
 - cronly:op/get__api_config: GET /api/config https://cronly.org/docs/api/operations.html#get__api_config
 - cronly:op/get__api_costs: GET /api/costs https://cronly.org/docs/api/operations.html#get__api_costs
 - cronly:op/get__api_dba_domain_proof: GET /api/dba/domain-proof https://cronly.org/docs/api/operations.html#get__api_dba_domain_proof
@@ -99,7 +100,7 @@
 - cronly:op/post__webhooks_clerk: POST /webhooks/clerk https://cronly.org/docs/api/operations.html#post__webhooks_clerk
 - cronly:op/put__api_actions__name: PUT /api/actions/{name} https://cronly.org/docs/api/operations.html#put__api_actions__name
 - cronly:op/put__api_config: PUT /api/config https://cronly.org/docs/api/operations.html#put__api_config
-- cronly:op/put__api_dba_domain_proof: PUT /api/dba/domain-proof https://cronly.org/docs/api/operations.html#put__api_dba_domain_proof
+- cronly:op/put__api_dba_domain_proof: PUT /api/dba/domain-proof https://cronly.org/docs/api/operations-2.html#put__api_dba_domain_proof
 - cronly:op/put__api_jobs__name: PUT /api/jobs/{name} https://cronly.org/docs/api/operations-2.html#put__api_jobs__name
 - cronly:op/put__api_secrets__name: PUT /api/secrets/{name} https://cronly.org/docs/api/operations-2.html#put__api_secrets__name
 - cronly:op/put__api_variables__name: PUT /api/variables/{name} https://cronly.org/docs/api/operations-2.html#put__api_variables__name

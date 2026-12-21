@@ -10,6 +10,7 @@
  */
 import { createMeter, localMeter } from '../vendor/tally/index.js';
 import { ApiError } from '../utils/errors.js';
+import { doRpc } from '../rpc/rpc-client.js';
 
 import { DEFAULT_ORIGIN, SERVICE, tallyFetch, topupUrl } from '../services/tally-client.js';
 
@@ -43,6 +44,29 @@ export function linkRequired(amount) {
 }
 
 /**
+ * Report accepted tally settlements to SafetyDO's aggregate monthly books without account ids.
+ * Books never delay or fail a payment; tally's ledger remains the authority.
+ */
+function countingRevenue(env, send) {
+  if (!env.SAFETY) return send;
+  return async request => {
+    const response = await send(request);
+    if (!response.ok || new URL(request.url).pathname !== '/v1/service/settlements') return response;
+    try {
+      const { results = [] } = await response.clone().json();
+      const amount = results.reduce(
+        (sum, item) => sum + (Number.isSafeInteger(item?.accepted_microdollars) ? item.accepted_microdollars : 0),
+        0
+      );
+      if (amount > 0) await doRpc(env, 'SAFETY', 'global', 'books-revenue', { amount });
+    } catch (error) {
+      console.error('Books not updated', error.message);
+    }
+    return response;
+  };
+}
+
+/**
  * The full meter for this object's storage. Without a way to reach tally and a key (tests without
  * a ledger, or a deployment before TALLY_KEY is set) every renewal is refused as unavailable:
  * paid work fails closed.
@@ -55,7 +79,7 @@ export function tallyMeter(env, storage) {
   }
   return createMeter({
     service: SERVICE, storage,
-    ledger: { fetch: send, key: env.TALLY_KEY, origin: env.TALLY_ORIGIN || DEFAULT_ORIGIN }
+    ledger: { fetch: countingRevenue(env, send), key: env.TALLY_KEY, origin: env.TALLY_ORIGIN || DEFAULT_ORIGIN }
   });
 }
 

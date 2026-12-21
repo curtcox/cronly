@@ -70,6 +70,12 @@ function describeOperation(route, path) {
         'application/json': { schema: { type: 'object', required: ['resource', 'authorization_servers'] } }
       }
     };
+  if (route.handler === 'books') {
+    operation.description =
+      'Aggregate public books for the last twelve UTC months (cronly-books/1): settled revenue, expected kept share, ' +
+      'measured infrastructure costs, own fixed costs, surplus, margin, and operating reserve target (excluding user ' +
+      'balances). Totals only; no account appears.';
+  }
   if (route.handler === 'site-event-jwks')
     operation.responses[200] = {
       description:

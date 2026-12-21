@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Books and reserve — cronly</title>
+  <link rel="icon" href="/logo.jpeg">
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <header>
+    <div class="topbar">
+      <a class="brand" href="/"><img src="/logo.jpeg" alt="cronly"></a>
+      <nav>
+        <a href="/pricing.html">Pricing</a>
+        <a href="/books.html">Books</a>
+        <a href="/docs/index.html">Docs</a>
+        <a class="button secondary" href="/app.html">Workspace</a>
+      </nav>
+    </div>
+  </header>
+  <main class="legal">
+    <h1>Books and reserve</h1>
+    <p class="lead">We aim to keep our margin small. These are cronly’s aggregate monthly totals and operating reserve target.</p>
+    <p>The same figures are available as JSON at <a href="/api/books"><code>/api/books</code></a>. The prices behind them are on the <a href="/pricing.html">pricing page</a>. Only service totals appear; no account or payment appears here.</p>
+    <h2>By month</h2>
+    <div id="months"><p class="muted">Loading…</p></div>
+    <h2>Reserve target</h2>
+    <p>The operating reserve is cash kept so cronly survives a bad month without cutting corners. Customers’ unspent balances live in tally and are never part of the reserve.</p>
+    <div id="reserve"></div>
+    <h2>How to read this</h2>
+    <ul>
+      <li><strong>Revenue</strong> is what tally settled for cronly in the UTC month. Accounts settle in batches, so late-month charges may settle in the next month.</li>
+      <li><strong>Kept after refunds</strong> is the share expected to be kept after payment losses and disputes.</li>
+      <li><strong>Measured costs</strong> come from Cloudflare Worker and Durable Object analytics at list prices (not an invoice). <strong>Days measured</strong> shows how many UTC days of the month have a measurement.</li>
+      <li><strong>Fixed costs</strong> are cronly’s own fixed cost estimate (its domain, $11.20/year). Shared infrastructure plans belong to tally.</li>
+    </ul>
+  </main>
+  <footer class="public-footer">
+    <a href="/">cronly</a>
+    <a href="/pricing.html">Pricing</a>
+    <a href="/docs/agents.html">Agents</a>
+    <a href="/openapi.json">OpenAPI</a>
+    <a href="/terms.html">Terms</a>
+    <a href="/privacy.html">Privacy</a>
+  </footer>
+  <script type="module" src="/js/books.js"></script>
+</body>
+</html>

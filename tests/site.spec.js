@@ -1,7 +1,7 @@
 import { test, expect, login } from './helpers.js';
 
 test('serves every public page at its linked URL without redirects', async ({ request }) => {
-  for (const path of ['/', '/index.html', '/app.html', '/pricing.html', '/docs/', '/docs/index.html', '/docs/agents.html', '/terms.html', '/privacy.html']) {
+  for (const path of ['/', '/index.html', '/app.html', '/pricing.html', '/books.html', '/docs/', '/docs/index.html', '/docs/agents.html', '/terms.html', '/privacy.html']) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBe(200);
     expect(response.headers()['content-type'], path).toContain('text/html');

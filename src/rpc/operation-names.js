@@ -119,6 +119,8 @@ export const RPC_OPERATION_NAMES = /** @type {const} */ ({
   "SAFETY": [
     "accounts",
     "begin-monitor",
+    "books",
+    "books-revenue",
     "record",
     "register",
     "resume-accounts",

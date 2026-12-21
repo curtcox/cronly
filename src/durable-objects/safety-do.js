@@ -1,5 +1,6 @@
 import { errorResponse } from '../utils/errors.js';
 import { operationHandler } from '../utils/do-operation.js';
+import { addBooksDay, addBooksRevenue, listBooks } from './safety-books.js';
 
 const stale = report => !report || !Number.isFinite(report.checked_at) || Date.now() - report.checked_at > 36 * 3600000;
 const braked = report => stale(report) || report.brake !== false;
@@ -41,7 +42,15 @@ export const SAFETY_OPERATIONS = Object.freeze({
       // pages. A restart must retain both its generation and its position.
       await tx.put('recovery', { version: crypto.randomUUID(), cursor: null });
     }
-    await tx.put('report', args.report); return args.report;
+    await tx.put('report', args.report);
+    await addBooksDay(tx, args.report);
+    return args.report;
+  },
+  async 'books-revenue'(tx, args) {
+    return addBooksRevenue(tx, args);
+  },
+  async 'books'(tx, args) {
+    return listBooks(tx, args);
   },
   async 'resume-accounts'(tx) {
     const recovery = await tx.get('recovery');

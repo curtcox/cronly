@@ -13,6 +13,9 @@ export const COST_POLICY = Object.freeze({
   // The 30-day projected-loss brake is one twelfth of that ($25/month).
   lossBudgetCentsPerYear: 30000,
   projectionBrakeCents: 2500,
+  // Own fixed cost (cronly.org domain, $11.20/year; owner 2026-12-16). Shared Cloudflare plan belongs to tally.
+  fixedAnnualMicrodollars: 11200000,
+  fixedMonthlyMicrodollars: Math.ceil(11200000 / 12),
   // Includes redirects, test-job setup, alarms, pruning, refused retries and redelivery.
   // The tally meter adds its lease row's write on reserve and on commit, and the settlement alarm
   // when a run opens a settlement window (2026-12-09).

@@ -72,6 +72,7 @@ export async function runCostMonitor(env, now = Date.now()) {
     const cost = Math.max(observed, estimated); const projectedLoss = Math.max(0, (cost - revenue * C.revenueKept) * 30);
     report = {
       checked_at: now,
+      day,
       observed_microdollars: observed,
       estimated_microdollars: estimated,
       revenue_microdollars: revenue,
