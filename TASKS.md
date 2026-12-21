@@ -286,11 +286,13 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
 - [x] Serve the SDK at exact-version paths and pin the released hash in a test ^sdk-versions who:claude done:2026-12-20
   §8.3.2. The only versioned path is the major-only /sdk/v1/cronly.js, and npm run docs:generate rewrites its SRI for whatever bytes are there. Plan: /sdk/v1.0.0/.
   Published an exact 1.0.0 path with pinned SRI, preserved existing SDK URLs, and removed SRI rewriting from docs generation. Local evidence: docs/acceptance/2026-12-20.md.
-- [ ] Protocol spec with conformance vectors, and a fork and self-host guide ^protocol-spec
+- [x] Protocol spec with conformance vectors, and a fork and self-host guide ^protocol-spec done:2026-12-20
   §3.3.1, §3.3.3. There is only the generated frontend/openapi.json; docs/ops/launch.md is the owner's runbook, not a self-hosting guide.
   - [x] Add spec/ with vectors for actions, triggers, quotes and holds ^spec-vectors who:claude done:2026-12-20
     Added spec/protocol.md, implementation-neutral spec/run-vectors.mjs, four cronly-http-v1 suites (actions, triggers, quotes, holds), spec/run-vectors.test.js in npm test, and scripts/check-conformance.mjs (npm run test:conformance). Evidence: docs/acceptance/2026-12-20.md.
-  - [/] Write a fork and self-host guide ^self-host-guide who:claude
+  - [x] Write a fork and self-host guide ^self-host-guide who:claude done:2026-12-20
+    Added docs/ops/self-hosting.md, linked spec/ and self-hosting guide from README.md, and aligned check-conformance default origin to localhost:8787. Evidence: docs/acceptance/2026-12-20.md.
+  Completed ^spec-vectors (spec/protocol.md, spec/run-vectors.mjs, 4 suites, npm run test:conformance) and ^self-host-guide (docs/ops/self-hosting.md); cleared AGENTS.md §3.3.1/§3.3.3 deviation. Evidence: docs/acceptance/2026-12-20.md.
 - [x] Docs second pass: kit v1.0.8, docs_search, llms docs, Markdown pages, reference links, cross-site links (DBA ^sibling-docs-second) ^docs-second who:claude done:2026-12-15
   kit v1.0.8 vendored; docs_search on /mcp (free, src/services/docs-mcp.js); docs/pages/{index,agents}.md render to the same /docs/*.html; route mentions link into /docs/api/operations.html; docs/site-manifests/ resolves dba:/hashbin:/subetha: ids (unknown ones fail the build); frontend/llms-docs.txt + llms-docs-index.txt linked from llms.txt; 1318 tests
   Examples: docs/examples/<slug>/ publish through the kit's node/examples.mjs (kit v1.0.10); first is jobs-and-account, recorded on DBA's joined stack; pages are static until the docs runner is enabled

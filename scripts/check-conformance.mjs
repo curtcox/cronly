@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Run cronly protocol conformance vectors (`spec/vectors/*.json`) against a live local or
- * self-hosted server (default `http://localhost:8788`, override with `CRONLY_ORIGIN`).
+ * self-hosted server (default `http://localhost:8787`, override with `CRONLY_ORIGIN`).
  */
 import { readVectors, runVector } from '../spec/run-vectors.mjs';
 
-const origin = (process.env.CRONLY_ORIGIN || 'http://localhost:8788').replace(/\/$/, '');
+const origin = (process.env.CRONLY_ORIGIN || 'http://localhost:8787').replace(/\/$/, '');
 const fundedIdentities = new Set();
 
 const adapter = {

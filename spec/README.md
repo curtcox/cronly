@@ -21,6 +21,6 @@ npm run dev:local
 npm run test:conformance
 ```
 
-`scripts/check-conformance.mjs` accepts `CRONLY_ORIGIN` (default `http://localhost:8788`). A
+`scripts/check-conformance.mjs` accepts `CRONLY_ORIGIN` (default `http://localhost:8787`). A
 behavior change that breaks a vector must update the spec, the vectors, and the implementation
 together.

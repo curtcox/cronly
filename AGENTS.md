@@ -177,10 +177,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
 - **§4.1.7** Meters are reconciled daily against Cloudflare analytics only. Reconciling against
   real bills has not started (task S3 in TASKS.md). Plan: reconcile against invoices monthly, and treat
   any gap as underpricing. Task: `^invoice-reconcile`.
-- **§3.3.1, §3.3.3** There is no written protocol spec or conformance vectors, only the generated
-  frontend/openapi.json. There is also no self-hosting guide: docs/ops/launch.md is the owner's
-  runbook. Plan: add spec/ with vectors (actions, triggers, quotes, holds) and a fork and
-  self-host guide. Task: `^protocol-spec`.
 - **§13 and AGENTS.md "When in doubt … do what hashbin does"** This line would carry over
   hashbin's whole-cent money and Clerk-required sign-in. Read it as applying after
   PRINCIPLES.md.

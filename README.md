@@ -35,14 +35,18 @@ local JS: Miniflare does not enforce production resource limits.
 
 ```sh
 npm run lint
+npm run check:arch
 npm test
+npm run test:conformance # with the local server running (spec/vectors/*.json)
 npm run test:e2e
 npm run test:local       # with the local server running
-npm run check:file-sizes
-npm run docs:generate   # after changing routes or releasing the SDK
+npm run prices:generate  # after changing cost policy or prices
+npm run docs:generate    # after changing routes or releasing the SDK
 ```
 
-Deployment and live acceptance: [docs/ops/launch.md](docs/ops/launch.md).
+Protocol specification and conformance vectors: [spec/protocol.md](spec/protocol.md) ([spec/README.md](spec/README.md)).
+Forking and self-hosting guide: [docs/ops/self-hosting.md](docs/ops/self-hosting.md).
+Owner deployment runbook: [docs/ops/launch.md](docs/ops/launch.md).
 Status and remaining owner steps: [TASKS.md](TASKS.md).
 Design: [todo/master_plan.md](todo/master_plan.md).
 Prices and model: [docs/business/pricing.md](docs/business/pricing.md).
