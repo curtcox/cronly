@@ -12,7 +12,12 @@ const ACCOUNT_SESSION_NOTE =
   'Signed in with a device key: create and revoke API keys, and change the devicebasedauth.org link, from a regular sign-in.';
 
 export async function dashboard() {
-  const [upcoming, runs] = await Promise.all([api('/api/upcoming?limit=10'), api('/api/runs')]);
+  const hasJobs =
+    Object.keys(state.config.jobs || {}).length > 0 || Object.keys(state.account.job_runtime || {}).length > 0;
+  const [upcoming, runs] = await Promise.all([
+    api('/api/upcoming?limit=10'),
+    hasJobs ? api('/api/runs').catch(() => ({ items: [], unpaid: true })) : Promise.resolve({ items: [] })
+  ]);
   if (currentPage() !== 'dashboard') return;
   const pausedJobs = Object.entries(state.config.jobs)
     .filter(([name, job]) => !job.enabled || state.account.job_runtime?.[name]?.paused)
@@ -23,7 +28,11 @@ export async function dashboard() {
     : empty('No scheduled jobs yet. Create an action, then give it a schedule.');
   const runsHtml = runs.items.length
     ? table(['Job / time', 'Outcome', 'Charge'], runRows(runs.items.slice(0, 10)))
-    : empty('Your run history will appear here.');
+    : empty(
+        runs.unpaid
+          ? 'Unfiltered cross-job run scans are metered. Add money in tally or filter by a single job in Runs (free).'
+          : 'Your run history will appear here.'
+      );
   content.innerHTML = `<div class="row-header">
       <div><p class="eyebrow">Your schedules, at a glance</p><h1 class="app-title">Dashboard</h1></div>
       <a href="#jobs" class="button">Create a job</a>

@@ -84,16 +84,16 @@ export const FREE_PATHS = Object.freeze({
     covered: 'margin on the paid mutation or run it previews',
     bound: 'per-account rate:api (120/min) and PUBLIC_LIMITER'
   },
-  web_session_read: {
-    routes: ['GET /api/account', '/api/config', '/api/jobs', '/api/audit', '/api/costs', '/api/keys', '/api/dba/link', '/api/runs/:id'],
+  session_read: {
+    routes: ['GET /api/account', '/api/config', '/api/jobs', '/api/audit', '/api/costs', '/api/keys', '/api/dba/link', '/api/runs?job=…', '/api/runs/:id'],
     workerRequests: 1,
     doRequests: 6,
     rowWrites: 1,
     cpuMs: 5,
     dbaLogin: 0,
     category: 'cheaper_than_metering',
-    covered: 'margin on paid operations (unified with device reads in ^dba-only-accounts)',
-    bound: 'per-account rate:api (120/min) and Clerk/account session'
+    covered: 'margin on paid operations (same free single-object reads for Clerk, DBA OIDC, and device sessions; unfiltered /api/runs is metered)',
+    bound: 'per-account rate:api (120/min) and authenticated session'
   },
   account_export: {
     routes: ['GET /api/account/export'],
@@ -104,18 +104,29 @@ export const FREE_PATHS = Object.freeze({
     dbaLogin: 0,
     category: 'cheaper_than_metering',
     covered: 'margin on paid operations (user data portability)',
-    bound: 'ACCOUNT_SESSION and per-account rate:api (120/min)'
+    bound: 'ACCOUNT_SESSION (or stepped-up cronly:account) and per-account rate:api (120/min)'
   },
-  web_session_runs_fanout: {
-    routes: ['GET /api/runs (web session, unfiltered across up to 100 jobs)'],
+  dba_signin_start: {
+    routes: ['POST /api/auth/dba/start'],
     workerRequests: 1,
-    doRequests: 105,
-    rowWrites: 1,
-    cpuMs: 25,
+    doRequests: 0,
+    rowWrites: 0,
+    cpuMs: 5,
     dbaLogin: 0,
-    category: 'pending_session_pricing',
-    covered: 'margin on paid operations until ^dba-only-accounts prices all session reads alike (§4.2.3a)',
-    bound: 'per-account rate:api (120/min), capped at 100 most recently run jobs'
+    category: 'cheaper_than_metering',
+    covered: 'margin on paid operations (stateless signed OIDC ticket)',
+    bound: 'PUBLIC_LIMITER (240/min/IP); stateless'
+  },
+  dba_signin_finish: {
+    routes: ['POST /api/auth/dba/finish'],
+    workerRequests: 1,
+    doRequests: 6,
+    rowWrites: 10,
+    cpuMs: 10,
+    dbaLogin: 1,
+    category: 'bootstrap_exception',
+    covered: 'margin on paid operations (account sign-in without Clerk; DBA OIDC login is 15 µ$)',
+    bound: 'PUBLIC_LIMITER (240/min/IP) and a real DBA OIDC approval per sign-in'
   },
   dba_link_bootstrap_abandoned: {
     routes: ['POST /api/dba/link/start (unlinked first payer, never finished)'],

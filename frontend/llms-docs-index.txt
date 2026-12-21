@@ -74,6 +74,9 @@
 - cronly:op/get__hook__token: GET /hook/{token} https://cronly.org/docs/api/operations.html#get__hook__token
 - cronly:op/get__openapi_json: GET /openapi.json https://cronly.org/docs/api/operations.html#get__openapi_json
 - cronly:op/post__api_actions__name_test: POST /api/actions/{name}/test https://cronly.org/docs/api/operations.html#post__api_actions__name_test
+- cronly:op/post__api_auth_dba_finish: POST /api/auth/dba/finish https://cronly.org/docs/api/operations.html#post__api_auth_dba_finish
+- cronly:op/post__api_auth_dba_start: POST /api/auth/dba/start https://cronly.org/docs/api/operations.html#post__api_auth_dba_start
+- cronly:op/post__api_auth_logout: POST /api/auth/logout https://cronly.org/docs/api/operations.html#post__api_auth_logout
 - cronly:op/post__api_changes__id_apply: POST /api/changes/{id}/apply https://cronly.org/docs/api/operations.html#post__api_changes__id_apply
 - cronly:op/post__api_cron_explain: POST /api/cron/explain https://cronly.org/docs/api/operations.html#post__api_cron_explain
 - cronly:op/post__api_dba_events: POST /api/dba/events https://cronly.org/docs/api/operations.html#post__api_dba_events
@@ -97,9 +100,9 @@
 - cronly:op/post__api_prose_access_finish: POST /api/prose/access/finish https://cronly.org/docs/api/operations.html#post__api_prose_access_finish
 - cronly:op/post__api_prose_access_renew: POST /api/prose/access/renew https://cronly.org/docs/api/operations.html#post__api_prose_access_renew
 - cronly:op/post__api_secrets__name_rotate: POST /api/secrets/{name}/rotate https://cronly.org/docs/api/operations.html#post__api_secrets__name_rotate
-- cronly:op/post__hook__token: POST /hook/{token} https://cronly.org/docs/api/operations.html#post__hook__token
-- cronly:op/post__webhooks_clerk: POST /webhooks/clerk https://cronly.org/docs/api/operations.html#post__webhooks_clerk
-- cronly:op/put__api_actions__name: PUT /api/actions/{name} https://cronly.org/docs/api/operations.html#put__api_actions__name
+- cronly:op/post__hook__token: POST /hook/{token} https://cronly.org/docs/api/operations-2.html#post__hook__token
+- cronly:op/post__webhooks_clerk: POST /webhooks/clerk https://cronly.org/docs/api/operations-2.html#post__webhooks_clerk
+- cronly:op/put__api_actions__name: PUT /api/actions/{name} https://cronly.org/docs/api/operations-2.html#put__api_actions__name
 - cronly:op/put__api_config: PUT /api/config https://cronly.org/docs/api/operations-2.html#put__api_config
 - cronly:op/put__api_dba_domain_proof: PUT /api/dba/domain-proof https://cronly.org/docs/api/operations-2.html#put__api_dba_domain_proof
 - cronly:op/put__api_jobs__name: PUT /api/jobs/{name} https://cronly.org/docs/api/operations-2.html#put__api_jobs__name
@@ -130,6 +133,7 @@
 - cronly:error/dba_denied: dba_denied https://cronly.org/docs/api/errors.html#dba_denied
 - cronly:error/dba_link_failed: dba_link_failed https://cronly.org/docs/api/errors.html#dba_link_failed
 - cronly:error/dba_link_required: dba_link_required https://cronly.org/docs/api/errors.html#dba_link_required
+- cronly:error/dba_signin_failed: dba_signin_failed https://cronly.org/docs/api/errors.html#dba_signin_failed
 - cronly:error/dba_unavailable: dba_unavailable https://cronly.org/docs/api/errors.html#dba_unavailable
 - cronly:error/definition_changed: definition_changed https://cronly.org/docs/api/errors.html#definition_changed
 - cronly:error/definition_limit: definition_limit https://cronly.org/docs/api/errors.html#definition_limit
@@ -230,7 +234,7 @@
 - cronly:error/invalid_value: invalid_value https://cronly.org/docs/api/errors.html#invalid_value
 - cronly:error/invalid_verify: invalid_verify https://cronly.org/docs/api/errors.html#invalid_verify
 - cronly:error/invalid_wait: invalid_wait https://cronly.org/docs/api/errors.html#invalid_wait
-- cronly:error/invalid_watch: invalid_watch https://cronly.org/docs/api/errors.html#invalid_watch
+- cronly:error/invalid_watch: invalid_watch https://cronly.org/docs/api/errors-2.html#invalid_watch
 - cronly:error/invalid_window: invalid_window https://cronly.org/docs/api/errors-2.html#invalid_window
 - cronly:error/job_access_exists: job_access_exists https://cronly.org/docs/api/errors-2.html#job_access_exists
 - cronly:error/job_access_missing: job_access_missing https://cronly.org/docs/api/errors-2.html#job_access_missing
@@ -293,7 +297,9 @@
 - cronly:error/secret_conflict: secret_conflict https://cronly.org/docs/api/errors-2.html#secret_conflict
 - cronly:error/secret_key_unavailable: secret_key_unavailable https://cronly.org/docs/api/errors-2.html#secret_key_unavailable
 - cronly:error/secret_rotation_failed: secret_rotation_failed https://cronly.org/docs/api/errors-2.html#secret_rotation_failed
+- cronly:error/sign_in_unavailable: sign_in_unavailable https://cronly.org/docs/api/errors-2.html#sign_in_unavailable
 - cronly:error/stale_proposal: stale_proposal https://cronly.org/docs/api/errors-2.html#stale_proposal
+- cronly:error/step_up_not_granted: step_up_not_granted https://cronly.org/docs/api/errors-2.html#step_up_not_granted
 - cronly:error/subrequest_limit: subrequest_limit https://cronly.org/docs/api/errors-2.html#subrequest_limit
 - cronly:error/too_large: too_large https://cronly.org/docs/api/errors-2.html#too_large
 - cronly:error/trigger_limit: trigger_limit https://cronly.org/docs/api/errors-2.html#trigger_limit

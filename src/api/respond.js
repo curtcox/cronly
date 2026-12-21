@@ -3,6 +3,7 @@ import { dbaPreflight } from '../auth/dba-cors.js';
 import { authenticate } from '../auth/middleware.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { refuseSensitiveToAgents } from '../services/agent-traffic.js';
+import { JOB_PREFIX } from '../services/job-patterns.js';
 import { topupUrl } from '../services/tally-client.js';
 import { assert, errorResponse } from '../utils/errors.js';
 import { moneyHeaders, quoteAliases } from '../utils/money-response.js';
@@ -56,6 +57,16 @@ function fetchAsset(request, assets, path) {
   return assets.fetch(new Request(assetUrl, request));
 }
 
+function assertValidUnfilteredRuns(params) {
+  assert(params.get('cursor') === null, 'invalid_cursor', 'Filter by job to page retained runs');
+  const prefix = params.get('prefix');
+  assert(
+    prefix === null || JOB_PREFIX.test(prefix),
+    'invalid_prefix',
+    'prefix must be 1–64 lowercase letters, numbers or hyphens'
+  );
+}
+
 async function meterRead(request, env, auth, route, readQuote) {
   if (route.handler === 'dba-summary') {
     return doRpc(env, 'ACCOUNTS', auth.account, 'meter-summary', {
@@ -66,9 +77,13 @@ async function meterRead(request, env, auth, route, readQuote) {
       dry_run: !!readQuote
     });
   }
-  if (!auth?.key_id || request.method !== 'GET') return { quote_microdollars: 0, cost_microdollars: 0 };
+  if (!auth || request.method !== 'GET') return { quote_microdollars: 0, cost_microdollars: 0 };
 
   const params = new URL(request.url).searchParams;
+  const unfilteredRuns = route.handler === 'runs' && !params.get('job');
+  if (auth.session ? !unfilteredRuns : !auth.key_id) return { quote_microdollars: 0, cost_microdollars: 0 };
+  if (unfilteredRuns) assertValidUnfilteredRuns(params);
+
   const metered = await doRpc(env, 'ACCOUNTS', auth.account, 'meter-read', {
     id: `read:${crypto.randomUUID()}`,
     key_id: auth.key_id,

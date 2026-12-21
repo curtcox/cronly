@@ -3,7 +3,7 @@
   "info": {
     "title": "cronly API",
     "version": "0.1.0",
-    "description": "Prepaid cron actions. Quote first, apply separately. Session reads are free; API reads are metered."
+    "description": "Prepaid cron actions. Quote first, apply separately. Single-object session reads are free across Clerk, DBA sign-in, and device sessions; unfiltered GET /api/runs and API-key/non-session reads are metered."
   },
   "servers": [
     {
@@ -945,6 +945,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -1083,6 +1086,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [],
@@ -1157,6 +1163,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -1295,6 +1304,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -1444,6 +1456,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -1545,6 +1560,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -1629,6 +1647,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [],
@@ -1702,6 +1723,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -1803,6 +1827,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -1897,6 +1924,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -2000,6 +2030,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -2103,6 +2136,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -2214,6 +2250,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -2324,6 +2363,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -2424,6 +2466,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [],
@@ -2501,6 +2546,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [],
@@ -2575,6 +2623,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [],
@@ -2641,6 +2692,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -2728,6 +2782,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [],
@@ -2889,6 +2946,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           },
           {
             "DeviceCredential": []
@@ -3067,6 +3127,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [],
@@ -3141,6 +3204,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -3222,6 +3288,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -3369,6 +3438,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -3631,6 +3703,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -3741,6 +3816,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -3851,6 +3929,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -3961,6 +4042,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -4046,6 +4130,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -4128,6 +4215,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -4237,6 +4327,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -4339,6 +4432,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -4450,6 +4546,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -4561,6 +4660,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -4666,6 +4768,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -4777,6 +4882,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -4887,6 +4995,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -4996,6 +5107,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -5080,6 +5194,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -5170,6 +5287,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -5280,6 +5400,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -5386,6 +5509,9 @@
             "ClerkSession": []
           },
           {
+            "DbaSignIn": []
+          },
+          {
             "DeviceCredential": []
           }
         ],
@@ -5453,6 +5579,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -5549,6 +5678,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -5636,6 +5768,295 @@
         }
       }
     },
+    "/api/auth/dba/start": {
+      "post": {
+        "operationId": "post__api_auth_dba_start",
+        "summary": "dba-signin-start",
+        "x-access": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "description": "Start a devicebasedauth.org OIDC sign-in flow without Clerk. Returns the DBA authorization URL and a short-lived signed state ticket; abandoned sign-ins write no Durable Object state."
+      }
+    },
+    "/api/auth/dba/finish": {
+      "post": {
+        "operationId": "post__api_auth_dba_finish",
+        "summary": "dba-signin-finish",
+        "x-access": "public",
+        "security": [],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "description": "Finish a devicebasedauth.org OIDC sign-in with { code, state, ticket }. Resolves an existing linked cronly account or creates a DBA-only account (dba_<acct>) without Clerk and returns a revocable crs_ account-session token."
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "post__api_auth_logout",
+        "summary": "auth-logout",
+        "x-access": "session",
+        "security": [
+          {
+            "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
+          },
+          {
+            "DeviceCredential": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Validate and quote without applying or charging."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "description": "Revoke the current cronly sign-in session (crs_ token) immediately in AccountDO."
+      }
+    },
     "/api/dba/link": {
       "get": {
         "operationId": "get__api_dba_link",
@@ -5644,6 +6065,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           },
           {
             "DeviceCredential": []
@@ -5713,6 +6137,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -5800,6 +6227,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -5896,6 +6326,9 @@
         "security": [
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -6274,6 +6707,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -6355,6 +6791,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -6463,6 +6902,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -6564,6 +7006,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -6645,6 +7090,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -6753,6 +7201,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -6854,6 +7305,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -6935,6 +7389,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -7043,6 +7500,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -7144,6 +7604,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -7225,6 +7688,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -7333,6 +7799,9 @@
           },
           {
             "ClerkSession": []
+          },
+          {
+            "DbaSignIn": []
           }
         ],
         "parameters": [
@@ -7439,11 +7908,16 @@
         "scheme": "bearer",
         "bearerFormat": "Clerk JWT"
       },
+      "DbaSignIn": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "crs_ account session token (POST /api/auth/dba/finish)"
+      },
       "DeviceCredential": {
         "type": "apiKey",
         "in": "header",
         "name": "Authorization",
-        "description": "devicebasedauth.org device credential: `DBA <credential>` plus a `DPoP: <proof>` header signed by the device key, or a short-lived `Bearer <token>` whose JWS typ is dba-access+jwt. Granted actions cronly:<scope> become scopes; reads are metered like API keys; the grant's spend_usd_per_month is a UTC-month cap. The DBA account must be linked (POST /api/dba/link/start)."
+        "description": "devicebasedauth.org device credential: `DBA <credential>` plus a `DPoP: <proof>` header signed by the device key, or a short-lived `Bearer <token>` whose JWS typ is dba-access+jwt. Granted actions cronly:<scope> become scopes; cronly:session opens SESSION routes with free single-object reads; cronly:account reaches ACCOUNT_SESSION routes one request at a time with online step-up approval; spend_usd_per_month is a UTC-month cap."
       }
     },
     "schemas": {

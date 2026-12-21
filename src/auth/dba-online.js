@@ -14,19 +14,24 @@ import { references } from '../services/templates.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { JOB_PREFIX } from '../services/job-patterns.js';
 
+/** An allow that a person answered (step-up), not one by timeout or without gates. */
+const steppedUp = result =>
+  Array.isArray(result.gates) &&
+  result.gates.some(gate => gate?.by === 'answer') &&
+  !result.gates.some(gate => gate?.by === 'timeout');
+
 /** The scope a route needs that this credential could get only online, or null. */
 export function onlineScopeFor(auth, access) {
-  return neededScope(auth, access, auth?.dba?.online_scopes || []);
+  return neededScope(auth, access, auth?.dba?.online_scopes || [], { allowAccount: true });
 }
 /** The scope a route needs that a timed DPoP challenge (`net.client.latency`) could open, or null. */
 export function timedScopeFor(auth, access) {
   return neededScope(auth, access, auth?.dba?.timed_scopes || []);
 }
 /** The scope in `online` (scopes the credential could still get) that would open this route. */
-function neededScope(auth, access, online) {
+function neededScope(auth, access, online, { allowAccount = false } = {}) {
   if (!online.length || access === PUBLIC) return null;
-  // ACCOUNT_SESSION never accepts a device session, so asking DBA for one would be wasted.
-  if (access === ACCOUNT_SESSION) return null;
+  if (access === ACCOUNT_SESSION) return allowAccount && online.includes('account') ? 'account' : null;
   if (access === SESSION) return !auth.session && online.includes('session') ? 'session' : null;
   const anyOf = Array.isArray(access) ? access : [access];
   if (anyOf.some(scope => auth.scopes?.includes(scope))) return null;
@@ -184,9 +189,16 @@ export async function authorizeDbaOnline(request, env, auth, access) {
   const scope = onlineScopeFor(auth, access);
   if (!scope) return 0;
   const charged = await decideOnline(request, env, auth, scope);
-  if (scope === 'session') Object.assign(auth, { session: true, device_session: true, scopes: [...USER_SCOPES] });
-  else auth.scopes = [...auth.scopes, scope];
-  auth.dba.online_scopes = [];
+  if (scope === 'account') {
+    Object.assign(auth, { session: true, device_session: false, account_session: true, scopes: [...USER_SCOPES] });
+    auth.dba.online_scopes = [];
+  } else if (scope === 'session') {
+    Object.assign(auth, { session: true, device_session: true, scopes: [...USER_SCOPES] });
+    auth.dba.online_scopes = auth.dba.online_scopes.filter(s => s === 'account');
+  } else {
+    auth.scopes = [...auth.scopes, scope];
+    auth.dba.online_scopes = [];
+  }
   return charged;
 }
 
@@ -223,7 +235,17 @@ async function decideOnline(request, env, auth, scope, resource) {
   const decided = [200, 401, 403].includes(result.status);
   const charged = (await doRpc(env, 'ACCOUNTS', auth.account, 'settle', { id, actual: decided ? amount : 0 })).charged;
   const details = { cost_microdollars: charged };
-  if (result.allow) return charged;
+  if (result.allow) {
+    if (scope === 'account' && !steppedUp(result)) {
+      throw new ApiError(
+        403,
+        'step_up_not_granted',
+        'cronly:account needs the owner to approve on another device (require.step_up); this grant was allowed without it',
+        details
+      );
+    }
+    return charged;
+  }
   if (result.code === 'gate_pending') throw new ApiError(403, 'gate_pending', 'Waiting for this grant\'s gates to approve; retry with a fresh proof', { ...details, gate_request: result.gate_request });
   if (!decided) throw new ApiError(503, 'dba_unavailable', 'devicebasedauth.org could not decide', { ...details, dba_code: result.code });
   if (result.status === 401) throw new ApiError(401, 'invalid_auth', result.message || 'devicebasedauth.org refused the credential', { ...details, dba_code: result.code });

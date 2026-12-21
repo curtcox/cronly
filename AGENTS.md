@@ -156,15 +156,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   devicebasedauth.org's broker, over pricing it at its floor. `change` (71 µ$ on its 42 µ$
   absorbed worst case), `dba_link` (59 µ$ on 35 µ$) and `one_shot` (58 µ$ on 34 µ$) are all under
   the 50% ceiling (`src/utils/pricing.test.js`).
-- **§9.2** You can only create an account by signing in through Clerk (invite, email code or
-  Google; docs/ops/launch.md). Device sign-in needs the DBA account "already linked … from a
-  regular sign-in" (docs/devicebasedauth.md). Export, close, API keys and DBA link are
-  `ACCOUNT_SESSION` only, which never accepts a device session. Device reads cost 30 µ$ base,
-  while Clerk-session reads are free (including unfiltered `GET /api/runs`, whose 100-job fan-out
-  costs up to 17.55 µ$, above cronly's 3.15 µ$ metering overhead). Plan (owner decision
-  2026-12-09: cronly works with DBA alone, without Clerk): let a DBA identity create the account
-  and reach every account route, export included, and price reads the same whichever session makes
-  them (§4.2.3a). Task: `^dba-only-accounts`.
 - **§4.3.1** The $300/year loss budget is stated in `docs/ops/loss-budget.md` and enforced by the
   $25/30-day brake (`lossBudgetCentsPerYear` / `projectionBrakeCents` in `src/utils/cost-policy.js`),
   but Cloudflare billing alerts are still an open owner step (task L12 in TASKS.md). Plan:

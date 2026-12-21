@@ -12,10 +12,10 @@ function describeOperation(route, path) {
       route.access === PUBLIC
         ? []
         : route.access === ACCOUNT_SESSION
-          ? [{ ClerkSession: [] }]
+          ? [{ ClerkSession: [] }, { DbaSignIn: [] }]
           : route.access === SESSION
-            ? [{ ClerkSession: [] }, { DeviceCredential: [] }]
-            : [{ ApiKey: [] }, { DeviceCredential: [] }, { ClerkSession: [] }],
+            ? [{ ClerkSession: [] }, { DbaSignIn: [] }, { DeviceCredential: [] }]
+            : [{ ApiKey: [] }, { DeviceCredential: [] }, { ClerkSession: [] }, { DbaSignIn: [] }],
     parameters: [...route.path.matchAll(/:([a-z_]+)/g)].map(([, name]) => ({
       name,
       in: 'path',
@@ -70,6 +70,19 @@ function describeOperation(route, path) {
         'application/json': { schema: { type: 'object', required: ['resource', 'authorization_servers'] } }
       }
     };
+  if (route.handler === 'dba-signin-start') {
+    operation.description =
+      'Start a devicebasedauth.org OIDC sign-in flow without Clerk. Returns the DBA authorization URL and a ' +
+      'short-lived signed state ticket; abandoned sign-ins write no Durable Object state.';
+  }
+  if (route.handler === 'dba-signin-finish') {
+    operation.description =
+      'Finish a devicebasedauth.org OIDC sign-in with { code, state, ticket }. Resolves an existing linked cronly ' +
+      'account or creates a DBA-only account (dba_<acct>) without Clerk and returns a revocable crs_ account-session token.';
+  }
+  if (route.handler === 'auth-logout') {
+    operation.description = 'Revoke the current cronly sign-in session (crs_ token) immediately in AccountDO.';
+  }
   if (route.handler === 'prices') {
     operation.description =
       'Generated price list from the cost model (PRINCIPLES.md §4.1.6, §4.2.3, §4.2.4), labeled with operator and ' +
@@ -225,7 +238,8 @@ export function openapi(routes) {
       title: 'cronly API',
       version: '0.1.0',
       description:
-        'Prepaid cron actions. Quote first, apply separately. Session reads are free; API reads are metered.'
+        'Prepaid cron actions. Quote first, apply separately. Single-object session reads are free across Clerk, ' +
+        'DBA sign-in, and device sessions; unfiltered GET /api/runs and API-key/non-session reads are metered.'
     },
     servers: [{ url: 'https://cronly.org' }],
     paths,
@@ -239,6 +253,11 @@ export function openapi(routes) {
           description: 'ApiKey crk_…; scoped and optionally capped per UTC day.'
         },
         ClerkSession: { type: 'http', scheme: 'bearer', bearerFormat: 'Clerk JWT' },
+        DbaSignIn: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'crs_ account session token (POST /api/auth/dba/finish)'
+        },
         DeviceCredential: {
           type: 'apiKey',
           in: 'header',
@@ -246,8 +265,8 @@ export function openapi(routes) {
           description:
             'devicebasedauth.org device credential: `DBA <credential>` plus a `DPoP: <proof>` header signed by the device ' +
             'key, or a short-lived `Bearer <token>` whose JWS typ is dba-access+jwt. Granted actions cronly:<scope> ' +
-            "become scopes; reads are metered like API keys; the grant's spend_usd_per_month is a UTC-month cap. The DBA " +
-            'account must be linked (POST /api/dba/link/start).'
+            'become scopes; cronly:session opens SESSION routes with free single-object reads; cronly:account reaches ' +
+            'ACCOUNT_SESSION routes one request at a time with online step-up approval; spend_usd_per_month is a UTC-month cap.'
         }
       },
       schemas

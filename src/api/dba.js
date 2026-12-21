@@ -4,8 +4,22 @@ import { dbaIssuer, dbaOidc } from '../services/dba-issuer.js';
 import { meterQuote } from '../utils/pricing.js';
 import { linkApprovalSeconds } from '../services/dba-account-policy.js';
 
-const DBA_ACCOUNT = /^[A-Za-z0-9_-]{1,128}$/;
+export const DBA_ACCOUNT = /^[A-Za-z0-9_-]{1,128}$/;
 const free = { quote_microdollars: 0, cost_microdollars: 0 };
+
+/** Validate OIDC callback code and state fields. */
+export function assertOidcCallback(body) {
+  assert(
+    typeof body.code === 'string' && body.code.length > 0 && body.code.length <= 2048,
+    'invalid_code',
+    'Expected the authorization code from devicebasedauth.org'
+  );
+  assert(
+    typeof body.state === 'string' && body.state.length > 0 && body.state.length <= 256,
+    'invalid_state',
+    'Expected the state from devicebasedauth.org'
+  );
+}
 
 /**
  * Link, inspect and unlink the account's devicebasedauth.org account. Status is a SESSION route;
@@ -30,8 +44,7 @@ export async function dbaLink(route, request, env, auth) {
     }
     case 'dba-link-finish': {
       const body = await readJson(request, 8192);
-      assert(typeof body.code === 'string' && body.code.length > 0 && body.code.length <= 2048, 'invalid_code', 'Expected the authorization code from devicebasedauth.org');
-      assert(typeof body.state === 'string' && body.state.length > 0 && body.state.length <= 256, 'invalid_state', 'Expected the state from devicebasedauth.org');
+      assertOidcCallback(body);
       if (dryRun) return doRpc(env, 'ACCOUNTS', auth.account, 'dba-link-finish-quote', { state: body.state });
       await doRpc(env, 'ACCOUNTS', auth.account, 'rate-limit', { id: 'dba-link', limit: 10 });
       const { oidc, charge_on_completion } = await doRpc(env, 'ACCOUNTS', auth.account, 'dba-link-take', { state: body.state });
@@ -77,12 +90,20 @@ async function status(env, account) {
 }
 
 /** Call devicebasedauth.org; its failures become stable public errors without its prose. */
-async function reach(operation) {
-  try { return await operation(); } catch (error) {
+export async function reachDba(
+  operation,
+  failureCode = 'dba_link_failed',
+  failureMessage = 'devicebasedauth.org did not confirm the link; start again'
+) {
+  try {
+    return await operation();
+  } catch (error) {
     if (error instanceof ApiError) throw error;
     // Library errors carry an OAuth/verification code; anything else is a network failure.
     const reason = typeof error?.code === 'string' && /^[a-z_]{1,64}$/.test(error.code) ? error.code : null;
     if (!reason) throw new ApiError(502, 'dba_unavailable', 'devicebasedauth.org could not be reached; try again');
-    throw new ApiError(400, 'dba_link_failed', 'devicebasedauth.org did not confirm the link; start again', { reason });
+    throw new ApiError(400, failureCode, failureMessage, { reason });
   }
 }
+
+const reach = operation => reachDba(operation);

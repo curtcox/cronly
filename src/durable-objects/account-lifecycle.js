@@ -57,6 +57,7 @@ export async function closeAccount(tx, args) {
     if (!record.revoked) { await tx.put(key, { ...record, revoked: true }); revoked++; }
   }
   const { previous } = await dbaAccountOp(tx, { op: 'dba-unlink' });
+  await dbaAccountOp(tx, { op: 'end-session', all: true });
   await tx.put('profile', { ...profile, closed_at: now });
   await tx.put(`audit:${now}:close`, { kind: 'account.closed', definitions_deleted: deleted, keys_revoked: revoked, created_at: now });
   const alarm = await tx.getAlarm(); if (alarm === null || alarm > now + 1000) await tx.setAlarm(now + 1000);

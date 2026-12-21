@@ -6,13 +6,15 @@ import { review } from './review.js';
 // devicebasedauth.org redirects back to /auth/dba/callback (which serves the workspace). Move the
 // one-time code out of the address bar and history at once; it is redeemed after sign-in.
 const DBA_CALLBACK = 'cronly-dba-callback';
+const DBA_SIGNIN_TICKET = 'cronly-dba-signin-ticket';
 if (location.pathname === '/auth/dba/callback') {
   const query = new URLSearchParams(location.search);
   sessionStorage.setItem(
     DBA_CALLBACK,
     JSON.stringify({ code: query.get('code'), state: query.get('state'), error: query.get('error') })
   );
-  history.replaceState(null, '', '/app.html#account');
+  const hash = sessionStorage.getItem(DBA_SIGNIN_TICKET) ? '#dashboard' : '#account';
+  history.replaceState(null, '', `/app.html${hash}`);
 }
 
 const DBA_CLI_SNIPPET = [
@@ -136,8 +138,32 @@ export async function dbaClick(button) {
   return false;
 }
 
+/** Start a DBA OIDC sign-in (creates or opens a cronly account without Clerk). */
+export async function startDbaSignIn() {
+  const { url, ticket } = await api('/api/auth/dba/start', 'POST', {});
+  const target = new URL(url);
+  if (!['https:', 'http:'].includes(target.protocol)) throw new Error('Unexpected devicebasedauth.org address');
+  sessionStorage.setItem(DBA_SIGNIN_TICKET, ticket);
+  location.assign(target.href);
+}
+
+/** Redeem a pending DBA OIDC sign-in callback before requiring any other sign-in. */
+export async function finishDbaSignIn() {
+  const ticket = sessionStorage.getItem(DBA_SIGNIN_TICKET);
+  const pending = sessionStorage.getItem(DBA_CALLBACK);
+  if (!ticket || !pending) return null;
+  sessionStorage.removeItem(DBA_SIGNIN_TICKET);
+  sessionStorage.removeItem(DBA_CALLBACK);
+  const { code, state, error } = JSON.parse(pending);
+  if (error || !code || !state) {
+    throw new Error(`devicebasedauth.org did not complete sign-in${error ? ` (${error})` : ''}.`);
+  }
+  return api('/api/auth/dba/finish', 'POST', { code, state, ticket });
+}
+
 /** Redeems a code saved by the callback page, once the visitor is signed in. */
 export async function finishDbaLink() {
+  if (sessionStorage.getItem(DBA_SIGNIN_TICKET)) return;
   const pending = sessionStorage.getItem(DBA_CALLBACK);
   if (!pending) return;
   sessionStorage.removeItem(DBA_CALLBACK);

@@ -116,8 +116,9 @@ it('measures each free path within its declared DO request and row-write bounds'
     account_quote: () => call('GET', '/api/quote?op=run&job=j'),
     dry_run_read: () => call('GET', '/api/account?dry_run=1'),
     dry_run_mutation: () => call('POST', '/api/jobs/j/run?dry_run=1', { body: {} }),
-    web_session_read: () => call('GET', '/api/jobs'),
-    account_export: () => call('GET', '/api/account/export')
+    session_read: () => call('GET', '/api/jobs'),
+    account_export: () => call('GET', '/api/account/export'),
+    dba_signin_start: () => call('POST', '/api/auth/dba/start', { auth: null, body: {} })
   };
 
   for (const [name, run] of Object.entries(cases)) {
@@ -194,6 +195,23 @@ it('measures each free path within its declared DO request and row-write bounds'
   );
   expect(closeGot.rowWrites, `account close writes`).toBeLessThanOrEqual(
     FREE_PATHS.account_close.rowWrites
+  );
+
+  // Measure DBA OIDC sign-in finish for a brand-new DBA-only account.
+  const signinStart = await (await call('POST', '/api/auth/dba/start', { auth: null, body: {} })).json();
+  const signinCallback = issuer.authorize(signinStart.url, { acct: 'dba_newcomer' });
+  meter.reset();
+  const signinFinish = await call('POST', '/api/auth/dba/finish', {
+    auth: null,
+    body: { ...signinCallback, ticket: signinStart.ticket }
+  });
+  expect(signinFinish.status).toBe(200);
+  const signinGot = meter.read();
+  expect(signinGot.doRequests, `dba signin finish (${signinGot.ops.join(', ')})`).toBeLessThanOrEqual(
+    FREE_PATHS.dba_signin_finish.doRequests
+  );
+  expect(signinGot.rowWrites, `dba signin finish writes`).toBeLessThanOrEqual(
+    FREE_PATHS.dba_signin_finish.rowWrites
   );
 });
 

@@ -38,9 +38,10 @@ async function send(device, method, path, { body, headers } = {}) {
 }
 const balance = async () => (await rpc(env.ACCOUNTS, 'alice', 'account')).balance_microdollars;
 
-it('gives cronly:session SESSION routes and every scope, never key or link management', async () => {
+it('gives cronly:session SESSION routes, free single-object reads, and metered unfiltered runs, never key or link management', async () => {
   const device = await dba.device({ acct: 'dba_alice', grants: grants('session') });
-  expect(await send(device, 'GET', '/api/keys')).toMatchObject({ status: 200, body: { cost_microdollars: READ } });
+  expect(await send(device, 'GET', '/api/keys')).toMatchObject({ status: 200, body: { cost_microdollars: 0 } });
+  expect(await send(device, 'GET', '/api/runs')).toMatchObject({ status: 200, body: { cost_microdollars: READ } });
   expect((await send(device, 'PUT', '/api/variables/region', { body: { value: 'us' } })).status).toBe(200);
   expect(await send(device, 'GET', '/api/dba/link')).toMatchObject({ status: 200, body: { linked: true } });
   // A stolen device session must not mint long-lived keys or move the DBA link.
@@ -110,7 +111,7 @@ it('holds the decision under the credential cap before asking DBA', async () => 
 it('asks DBA for an online-only device session on SESSION routes only', async () => {
   env.DBA_API_KEY = 'test-online-key';
   const device = await dba.device({ acct: 'dba_alice', grants: [{ actions: ['cronly:session'], require: { step_up: true } }] });
-  expect(await send(device, 'GET', '/api/keys')).toMatchObject({ status: 200, body: { cost_microdollars: DECISION + READ } });
+  expect(await send(device, 'GET', '/api/keys')).toMatchObject({ status: 200, body: { cost_microdollars: DECISION } });
   expect(dba.online.calls.map(call => call.action)).toEqual(['cronly:session']);
   // ACCOUNT_SESSION routes never accept a device session, so DBA is not asked (or paid).
   expect(await send(device, 'POST', '/api/keys', { body: {} })).toMatchObject({ status: 403, body: { code: 'insufficient_scope', cost_microdollars: 0 } });

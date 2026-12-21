@@ -8,6 +8,7 @@ import { tallyAccount } from './tally.js';
 
 const MAX_PENDING_STATES = 10;
 const MAX_CREDENTIALS = 1000;
+const MAX_SESSIONS = 20;
 
 /** The per-key budget for a DBA credential: its grant's monthly cap, in µ$ per UTC month. */
 export async function dbaKeyBudget(tx, id) {
@@ -119,6 +120,44 @@ export const DBA_ACCOUNT_OPERATIONS = Object.freeze({
     const key = `dba-key:${args.credential_id}`; const row = await tx.get(key);
     if (row && !row.revoked) await tx.put(key, { ...row, revoked: true, revoked_at: now });
     return {};
+  },
+  async 'create-session'(tx, args, _beforeLinkChange) {
+    const now = Date.now();
+    const profile = await tx.get('profile');
+    assert(profile && !profile.closed_at, 'account_closed', 'This cronly account was deleted', 403);
+    const live = [];
+    for (const [key, row] of await tx.list({ prefix: 'session:' })) {
+      if (!row?.expires_at || row.expires_at <= now) await tx.delete(key);
+      else live.push([key, row]);
+    }
+    if (live.length >= MAX_SESSIONS) {
+      live.sort((a, b) => (a[1].created_at || 0) - (b[1].created_at || 0));
+      for (const [key] of live.slice(0, live.length - MAX_SESSIONS + 1)) await tx.delete(key);
+    }
+    const session = {
+      id: args.id,
+      method: args.method || 'dba_signin',
+      auth_time: args.auth_time || Math.floor(now / 1000),
+      expires_at: args.expires_at,
+      created_at: now
+    };
+    await tx.put(`session:${args.id}`, session);
+    return session;
+  },
+  async 'check-session'(tx, args, _beforeLinkChange) {
+    const profile = await tx.get('profile');
+    assert(profile && !profile.closed_at, 'account_closed', 'This cronly account was deleted', 403);
+    const row = await tx.get(`session:${args.id}`);
+    assert(row && row.expires_at > Date.now(), 'invalid_auth', 'Session expired or signed out', 401);
+    return { id: row.id, method: row.method, auth_time: row.auth_time };
+  },
+  async 'end-session'(tx, args, _beforeLinkChange) {
+    if (args.all) {
+      for (const key of (await tx.list({ prefix: 'session:' })).keys()) await tx.delete(key);
+    } else if (args.id) {
+      await tx.delete(`session:${args.id}`);
+    }
+    return { ended: true };
   }
 });
 

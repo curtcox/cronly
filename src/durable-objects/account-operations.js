@@ -126,7 +126,7 @@ export const accountTransactionOperations = lazyOperationMap(() => ({
   },
   async maintenance(_object, tx, _args) {
     const now = Date.now();
-    for (const prefix of ['activation:', 'proposal:', 'rate:', 'dba-oidc:', 'dba-key:'])
+    for (const prefix of ['activation:', 'proposal:', 'rate:', 'dba-oidc:', 'dba-key:', 'session:'])
       for (const [key, record] of await tx.list({ prefix })) {
         // Applications are permanent receipts, even when the original proposal
         // has expired. Compact legacy proposals without losing their response.

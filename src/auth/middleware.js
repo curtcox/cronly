@@ -41,6 +41,13 @@ async function identify(request, env) {
     assertOpen(await doRpc(env, 'ACCOUNTS', account, 'init', { account }));
     return { account, session: true };
   }
+  if (header.startsWith('Bearer crs_')) {
+    const token = header.slice(7);
+    const payload = await verifyToken(token, 'crs_', env.TOKEN_SIGNING_KEY);
+    assert(payload && Number.isFinite(payload.exp) && payload.exp > Math.floor(Date.now() / 1000), 'invalid_auth', 'Invalid or expired session', 401);
+    const checked = await doRpc(env, 'ACCOUNTS', payload.account, 'check-session', { id: payload.id });
+    return { account: payload.account, session: true, session_id: checked.id, auth_method: checked.method, auth_time: checked.auth_time };
+  }
   if (header.startsWith('Bearer ')) {
     try {
       const claims = await verifyClerkToken(header.slice(7), { secretKey: env.CLERK_SECRET_KEY, authorizedParties: [env.APP_ORIGIN] });

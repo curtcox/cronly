@@ -72,10 +72,18 @@ device binding. Connector tokens DBA issues AI clients for `https://cronly.org/m
   challenges cost nothing. Grants scoped to `resources`, and grants that also need DBA online,
   are not challenged. Route rules need relays, so they are refused. `net.server` is the
   device's own check of cronly and is ignored here.
-- **Device session.** `cronly:session` makes the credential a session: every scope, and the
-  `SESSION` routes (key list, Checkout, link status). It never reaches `ACCOUNT_SESSION` routes,
-  which mint credentials outliving the device or move the link: create or revoke API keys,
-  start, finish or remove the DBA link. Those answer `403 insufficient_scope`.
+- **Device session & stepped-up account authority.** `cronly:session` makes the credential a
+  device session: every user scope and `SESSION` routes (key list, link status, logout), with
+  free single-object reads matching Clerk and DBA OIDC sessions (unfiltered `GET /api/runs` is
+  metered for every session). It never reaches `ACCOUNT_SESSION` routes on its own.
+  `cronly:account` reaches `ACCOUNT_SESSION` routes (export, close, API keys, job adoption, DBA
+  link) one request at a time, and **only** via an online DBA step-up approval (`require.step_up`,
+  answered by a person — never offline, never by timeout, and never for connectors).
+- **Direct DBA sign-in (no Clerk needed).** `POST /api/auth/dba/start` and
+  `POST /api/auth/dba/finish` let any devicebasedauth.org user create or open their cronly account
+  (`dba_<acct>`, or their already-linked account) and receive a revocable `crs_` account-session
+  bearer token (`ACCOUNT_SESSION`, 12 hours, ended immediately by `POST /api/auth/logout` or
+  account closure).
 - **Spending.** The credential id (`crd_…`) is the request's key id, so reads are metered and
   every hold and charge counts against the credential. The tightest
   `limits.spend_usd_per_month` among its `cronly:` grants becomes its UTC-month cap in µ$
@@ -113,21 +121,19 @@ every isolate picks them up within 30 seconds. If DBA's keys, status lists or ca
 fetched, verification fails closed with `503`. Each DPoP proof is accepted once across all
 isolates (`DbaReplayCacheDO`).
 
-## Signing in to the workspace with a device
+## Signing in to the workspace with devicebasedauth.org
 
-The workspace (`/app.html`) offers **Sign in with devicebasedauth.org** beside the regular
-sign-in. It enrolls this browser for audience `cronly.org` with a `cronly:session` grant; DBA's
-approval page (a popup) lets the account owner approve, narrow or extend it. The key is a
-non-extractable WebCrypto key in cronly.org's IndexedDB; every page request carries a fresh
-DPoP proof, answers DPoP nonce challenges and waits while gates decide (DBA's SDK
-`fetchWithGates`). Later visits reuse the saved credential and renew it at two thirds of its life;
-**Sign out** deletes the key. The DBA account must already be linked (Account, from a regular
-sign-in).
+The workspace (`/app.html`) offers **Continue with devicebasedauth.org** (OIDC account sign-in:
+works with no Clerk account, creates or opens your cronly account directly, and reaches every
+`ACCOUNT_SESSION` route with a revocable `crs_` session token) and **Use a device key** (enrolls
+this browser for `cronly:session` with a non-extractable WebCrypto key in IndexedDB).
 
-- **It is a device session**, so the Account page leaves out what those never reach: creating or
-  revoking API keys and linking or unlinking DBA. It shows the signed-in device instead.
-- **It is metered like an API key**: each read the workspace makes is a read plus `dbaRequest`
-  (28 µ$ today), and a page view makes several. Regular sign-ins read for free.
+- **Session read pricing is unified (§4.2.3a):** single-object reads are free for Clerk, DBA
+  OIDC sign-in, and DBA device sessions alike. Unfiltered cross-job `GET /api/runs` is metered
+  for every session.
+- **Device sessions** (`cronly:session`) leave out `ACCOUNT_SESSION` actions unless the device
+  steps up online with `cronly:account`. **Sign out** revokes `crs_` sessions server-side and
+  deletes device keys locally.
 - **The SDK** is DBA's released v1.4.0 bundle, vendored unmodified at
   `frontend/vendor/devicebasedauth.js` and pinned by its SRI hash
   (`src/vendor/devicebasedauth.test.js`). It is served from cronly's own origin and loaded only

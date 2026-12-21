@@ -20,8 +20,8 @@ import { doRpc } from '../rpc/rpc-client.js';
 
 import { DBA_NAMESPACE, dbaFetch, dbaVerifier, pushedDbaRevoked, requireDbaIssuer } from '../services/dba-issuer.js';
 
-/** The DBA actions cronly understands: `cronly:<scope>` for every user scope, and `cronly:session`. */
-export const DBA_SCOPES = Object.freeze([...USER_SCOPES, 'session']);
+/** The DBA actions cronly understands: `cronly:<scope>` for every user scope, `cronly:session`, and online-only `cronly:account`. */
+export const DBA_SCOPES = Object.freeze([...USER_SCOPES, 'session', 'account']);
 
 const resolvers = new Map();
 const challengers = new Map();
@@ -131,8 +131,19 @@ export async function authenticateDba(request, env) {
   const offline = []; const online = []; const challenges = {};
   for (const scope of DBA_SCOPES) {
     const decision = verifier.decide(payload, { action: `${DBA_NAMESPACE}:${scope}`, location }, context);
-    if (decision.allow) { offline.push(scope); rememberRtt(timed, decision); } else if (decision.online_required) online.push(scope);
-    else if (timed) { const needed = rttChallengeNeeded(payload.grants, decision.reasons, timed.fresh); if (needed) challenges[scope] = needed; }
+    // `cronly:account` never grants offline: it reaches ACCOUNT_SESSION routes only after an online
+    // DBA step-up decision (like hashbin:account).
+    if (scope === 'account') {
+      if (!connector && (decision.allow || decision.online_required)) online.push(scope);
+    } else if (decision.allow) {
+      offline.push(scope);
+      rememberRtt(timed, decision);
+    } else if (decision.online_required) {
+      online.push(scope);
+    } else if (timed) {
+      const needed = rttChallengeNeeded(payload.grants, decision.reasons, timed.fresh);
+      if (needed) challenges[scope] = needed;
+    }
   }
   const service = payload.svc !== undefined && !connector;
   assert(!service || (payload.svc === 'joined-view' && auth.kind === 'access' && payload.exp - payload.iat <= 300 && offline.every(s => s === 'account:read') && !online.length), 'invalid_service', 'Only read-only joined-view service tokens are supported', 403);
@@ -153,7 +164,7 @@ export async function authenticateDba(request, env) {
     kind: auth.kind,
     ...(service ? { service: payload.svc } : {}),
     ...(connector ? { client_id: payload.client_id } : {}),
-    online_scopes: session || connector ? [] : online,
+    online_scopes: connector ? [] : session ? online.filter(s => s === 'account') : online,
     ...(timed?.rounds ? { verifications: 1 + timed.rounds } : {})
   };
   // Scopes a timed challenge could still open; the route that needs one answers with it.

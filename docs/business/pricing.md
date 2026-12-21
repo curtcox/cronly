@@ -29,7 +29,7 @@ CI warns on any price above the 50% ceiling (`npm run check:price-ceiling`).
 | Unattended DBA creator check (DBA B11 J5) | +11 µ$ on scheduled, webhook and retry runs attributed to a devicebasedauth.org credential | 6.4 µ$ (two status fetches bounded at 2 s of Durable Object time, two credential-row reads) |
 | devicebasedauth.org linking | 59 µ$ (`dbaLink`): first link pays on verified completion; later links pay at start; unlink free | 35 µ$ (15 µ$ DBA sign-in charge + 20 µ$ base change) |
 | One-shot schedule or cancellation | 58 µ$ (`oneShot`) + 7 µ$ per DBA verification when applicable; execution reserved separately | 34 µ$ (plus DBA verification when applicable) |
-| Web session reads, cron explain, quotes, mutation dry runs | Free, rate-limited | Measured below: 0.34–2.30 µ$ vs. 3.15 µ$ to meter (unfiltered web-session `/api/runs` fan-out tracked in `^dba-only-accounts`) |
+| Single-object session reads (Clerk, DBA sign-in, device session), cron explain, quotes, dry runs | Free, rate-limited | Measured below: 0.34–2.30 µ$ vs. 3.15 µ$ to meter; unfiltered `GET /api/runs` is metered for every session |
 | JavaScript run | 84 µ$ + ceil(0.05 × CPU-ms limit) + 5 µ$ × allowed subrequests | base + configured CPU + counted gateway |
 | JS daily activation | 3,300 µ$ on first invocation of each action version per UTC day | 2,000 µ$ provider activation |
 | Prose | 500 µ$ per request (owner 2026-12-14); the model and devicebasedauth.org's broker fee are paid by the user's provider link or DBA balance | ≤ 64 µ$ (holds, account reads and tool fan-out, up to three signed broker calls, six verifications) |
@@ -67,9 +67,11 @@ query per name, at most 16 names, cached per isolate for 30–300 s). Workers su
 no per-request charge and parsing the answers is well under a millisecond of CPU, so they stay
 inside the CPU allowance of `dbaVerification`; DBA prices DNS checks as free (its D17).
 
-Device sessions in the workspace (S5 Stage B) are priced like any DBA credential: each page
-read is a metered read plus `dbaRequest`, because every request is verified. Regular browser
-sessions stay free, since a Clerk session costs no verification.
+Sessions are priced the same across Clerk, DBA OIDC sign-in (`crs_` token), and DBA device
+sessions (`cronly:session`, PRINCIPLES.md §4.2.3a): single-object workspace reads are free for
+every session, while unfiltered cross-job `GET /api/runs` (scanning up to 100 jobs) is metered
+for every session (23 µ$ + 2 µ$/job, plus `dbaRequest` when verified by a DPoP proof). Non-session
+API keys and scoped DBA credentials remain metered on every read.
 
 Grants with `net.client.latency` are timed by challenging the device: each challenge is a refused
 request verified like any other, so the request that finally passes carries one `dbaRequest` per
@@ -186,9 +188,10 @@ transaction (0.15 µ$) plus three row writes in `src/durable-objects/ledger.js` 
 | `account_quote` | 0.70 µ$ | 4.5× | `GET /api/quote?op=run&job=…`, `GET /api/quote?op=read&resource=runs` | margin on the paid operation being quoted | PUBLIC_LIMITER (240/min/IP); read-only |
 | `dry_run_read` | 2.00 µ$ | 1.6× | `GET /api/*?dry_run=1` | margin on paid operations | per-account rate:api (120/min) and PUBLIC_LIMITER |
 | `dry_run_mutation` | 2.15 µ$ | 1.5× | `PUT/POST/DELETE /api/*?dry_run=1` | margin on the paid mutation or run it previews | per-account rate:api (120/min) and PUBLIC_LIMITER |
-| `web_session_read` | 2.30 µ$ | 1.4× | `GET /api/account`, `/api/config`, `/api/jobs`, `/api/audit`, `/api/costs`, `/api/keys`, `/api/dba/link`, `/api/runs/:id` | margin on paid operations (unified with device reads in ^dba-only-accounts) | per-account rate:api (120/min) and Clerk/account session |
-| `account_export` | 2.10 µ$ | 1.5× | `GET /api/account/export` | margin on paid operations (user data portability) | ACCOUNT_SESSION and per-account rate:api (120/min) |
-| `web_session_runs_fanout` | 17.55 µ$ | — | `GET /api/runs (web session, unfiltered across up to 100 jobs)` | margin on paid operations until ^dba-only-accounts prices all session reads alike (§4.2.3a) | per-account rate:api (120/min), capped at 100 most recently run jobs |
+| `session_read` | 2.30 µ$ | 1.4× | `GET /api/account`, `/api/config`, `/api/jobs`, `/api/audit`, `/api/costs`, `/api/keys`, `/api/dba/link`, `/api/runs?job=…`, `/api/runs/:id` | margin on paid operations (same free single-object reads for Clerk, DBA OIDC, and device sessions; unfiltered /api/runs is metered) | per-account rate:api (120/min) and authenticated session |
+| `account_export` | 2.10 µ$ | 1.5× | `GET /api/account/export` | margin on paid operations (user data portability) | ACCOUNT_SESSION (or stepped-up cronly:account) and per-account rate:api (120/min) |
+| `dba_signin_start` | 0.40 µ$ | 7.9× | `POST /api/auth/dba/start` | margin on paid operations (stateless signed OIDC ticket) | PUBLIC_LIMITER (240/min/IP); stateless |
+| `dba_signin_finish` | 26.40 µ$ | — | `POST /api/auth/dba/finish` | margin on paid operations (account sign-in without Clerk; DBA OIDC login is 15 µ$) | PUBLIC_LIMITER (240/min/IP) and a real DBA OIDC approval per sign-in |
 | `dba_link_bootstrap_abandoned` | 5.15 µ$ | — | `POST /api/dba/link/start (unlinked first payer, never finished)` | margin on paid operations (§4.1.3 owner-approved 2026-12-13; no verified payer yet) | ACCOUNT_SESSION, 10/min rate:dba-link, and 10 pending states per account |
 | `dba_link_bootstrap_failed` | 23.70 µ$ | — | `POST /api/dba/link/finish (unfunded first payer, 402 after OIDC)` | margin on paid operations (§4.1.3 owner-approved 2026-12-13; unfunded payer returns 402) | ACCOUNT_SESSION, 10/min rate:dba-link, 10 pending states, and DBA OIDC approval per attempt |
 | `dba_link_unlink` | 6.60 µ$ | — | `DELETE /api/dba/link` | prepaid in dba_link (59 µ$) so unlinking always works at zero balance | ACCOUNT_SESSION and 10/min rate:dba-link |
@@ -214,9 +217,14 @@ reasons:
   always disconnect. **Account closure** (`account_close`, 7.25 µ$ idle base, once per account)
   and **DBA security webhooks** (`dba_security_webhooks`, 5.10 µ$, issuer-signed) are likewise
   zero-balance safety invariants.
-- **Unfiltered web-session `/api/runs`** (`web_session_runs_fanout`, up to 17.55 µ$ across 100
-  jobs) exceeds metering cost on Clerk sessions; unifying session read pricing is tracked in
-  `^dba-only-accounts` (§9.2, §4.2.3a).
+- **DBA OIDC sign-in** (`dba_signin_start`, 0.40 µ$ stateless; `dba_signin_finish`, 26.40 µ$
+  including DBA's 15 µ$ OIDC login fee) lets users create and access cronly accounts without Clerk,
+  bounded by `PUBLIC_LIMITER` and a real DBA OIDC approval per sign-in, and recovered from paid
+  margin behind the $25/30-day cost brake.
+- **Unfiltered `GET /api/runs`** is metered for every session (Clerk, DBA sign-in, and device
+  sessions alike) because scanning up to 100 jobs costs up to 17.55 µ$ (above the 3.15 µ$
+  metering threshold). Single-job `GET /api/runs?job=<name>` remains a free single-object read
+  for all sessions.
 
 ## Verified provider sources
 

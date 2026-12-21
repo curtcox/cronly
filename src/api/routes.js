@@ -3,6 +3,7 @@ import { accountLifecycle } from './account-lifecycle.js';
 import { audienceSetup } from './audience-setup.js';
 import { putConfig } from './config.js';
 import { dbaLink } from './dba.js';
+import { authLogout, dbaSignInFinish, dbaSignInStart } from './dba-signin.js';
 import { dbaEvent } from './dba-events.js';
 import { dbaLeakedKeys } from './dba-leaked-keys.js';
 import { definitions, keys } from './definitions.js';
@@ -108,6 +109,9 @@ export const API_ROUTES = [
   { method: 'GET', path: '/api/keys', access: SESSION, handler: 'keys', dispatch: keys },
   { method: 'POST', path: '/api/keys', access: ACCOUNT_SESSION, handler: 'keys', dispatch: keys },
   { method: 'DELETE', path: '/api/keys/:id', access: ACCOUNT_SESSION, handler: 'keys', dispatch: keys },
+  { method: 'POST', path: '/api/auth/dba/start', access: PUBLIC, handler: 'dba-signin-start', dispatch: dbaSignInStart },
+  { method: 'POST', path: '/api/auth/dba/finish', access: PUBLIC, handler: 'dba-signin-finish', dispatch: dbaSignInFinish },
+  { method: 'POST', path: '/api/auth/logout', access: SESSION, handler: 'auth-logout', dispatch: authLogout },
   { method: 'GET', path: '/api/dba/link', access: SESSION, handler: 'dba-link-status', dispatch: dbaLink },
   { method: 'POST', path: '/api/dba/link/start', access: ACCOUNT_SESSION, handler: 'dba-link-start', dispatch: dbaLink },
   { method: 'POST', path: '/api/dba/link/finish', access: ACCOUNT_SESSION, handler: 'dba-link-finish', dispatch: dbaLink },

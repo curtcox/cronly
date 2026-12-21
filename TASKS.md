@@ -264,9 +264,10 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   Plan: lower "change" toward its floor or list it as an abuse deterrent, and price link start on its own.
   Owner 2026-12-16 (asked in session): lower both under the 50% ceiling, each priced on its own worst case, including the failed-authentication costs "change" absorbs
   Lowered change/secret_rotation to 71 µ$ (on 42 µ$ absorbed worst case), gave dba_link its own 59 µ$ price (35 µ$ worst case) and one_shot its own 58 µ$ price + DBA surcharge (34 µ$ worst case); added 50% ceiling test in pricing.test.js and narrowed AGENTS.md §4.2.2 deviation to prose. Evidence: docs/acceptance/2026-12-20.md.
-- [/] Let a DBA identity create the account and reach every account route, with reads priced the same for every session ^dba-only-accounts who:claude
+- [x] Let a DBA identity create the account and reach every account route, with reads priced the same for every session ^dba-only-accounts who:claude done:2026-12-21
   §9.2, §4.2.3a. Accounts are created only through Clerk; export, close, API keys and DBA link are ACCOUNT_SESSION only; device reads cost 28 µ$ while Clerk-session reads are free.
   Owner decision 2026-12-09: cronly works with DBA alone, without Clerk.
+  Added DBA OIDC sign-in (POST /api/auth/dba/start, finish, /api/auth/logout) issuing revocable crs_ ACCOUNT_SESSION tokens without Clerk, online-gated cronly:account step-up, and unified session read pricing (single-object reads free for all sessions; unfiltered GET /api/runs metered for all sessions); updated workspace UI, docs, and AGENTS.md. Evidence: docs/acceptance/2026-12-20.md.
 - [x] Quantify fixed costs and recover them through tally's top-up fee (tally task topup-fee) ^fixed-costs needs:decide who:curt done:2026-12-16
   §4.2.2a. Fixed costs are named but not quantified, and nothing says how they are recovered (docs/business/pricing.md).
   Owner approved 2026-12-16 (asked in session): no price change. Own fixed cost is the domain, $11.20 a year; tally's top-up fee (5%, at most $5) recovers it and is live. docs/business/pricing.md; deviation removed.

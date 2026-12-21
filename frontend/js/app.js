@@ -1,11 +1,21 @@
-import { api, settings, setAuth, getLocalUser, getDevice, onGatePending, signOut, escapeHtml as e } from './api.js';
+import {
+  api,
+  settings,
+  setAuth,
+  getLocalUser,
+  getDbaSession,
+  getDevice,
+  onGatePending,
+  signOut,
+  escapeHtml as e
+} from './api.js';
 import { $, content, state, currentPage, setRenderer, notify, clearNotice, download, refreshHeader } from './workspace.js';
 import { review, reviewed, runInput } from './review.js';
 import { definitionsPage, cronPreview, updateJsPrice, updateJobPrice, translateJob } from './definitions.js';
 import { definitionPayload } from './definition-forms.js';
 import { upcomingPage, runsPage, costsPage, filterUpcoming, filterCosts, exportRuns } from './history.js';
 import { dashboard, askPage, accountPage, ask } from './pages.js';
-import { dbaClick, finishDbaLink } from './dba.js';
+import { dbaClick, finishDbaLink, finishDbaSignIn, startDbaSignIn } from './dba.js';
 import { savedDevice, enrollDevice, loadSdk, grantsSession } from './device.js';
 import { jobAccessClick, submitJobAccess } from './job-access.js';
 import { proseAccessClick, submitProseAccess } from './prose-access.js';
@@ -107,6 +117,7 @@ content.addEventListener('click', async event => {
     }
     if (button.dataset.cancelOnce) await cancelOneShot(button);
     if (button.dataset.revokeKey) await reviewed(`/api/keys/${button.dataset.revokeKey}`, 'DELETE');
+    if (button.id === 'dba-oidc-login') return dbaOidcSignIn(button);
     if (button.id === 'device-login') return deviceSignIn(button);
     if (await dbaClick(button)) return;
     if (await jobAccessClick(button)) return;
@@ -214,23 +225,40 @@ async function signedIn() {
   }
 }
 
-/** The devicebasedauth.org sign-in choice shown under every other sign-in (S5 Stage B). */
+/** DBA OIDC account sign-in (works without Clerk) plus the browser device-key option. */
 function deviceOption() {
   if (!state.deployment.dba_issuer) return '';
   loadSdk().catch(() => {}); // Ready before the click, so the approval popup is not blocked.
   const { read, dbaRequest } = state.deployment.prices;
   return `<section class="signed-out panel">
+    <h2>Sign in with devicebasedauth.org</h2>
+    <p>Create or sign in to a cronly account using devicebasedauth.org alone (no Clerk account needed).
+    Reaches every account route including API keys, export, and closure.</p>
+    <button id="dba-oidc-login">Continue with devicebasedauth.org</button>
+  </section>
+  <section class="signed-out panel">
     <h2>Use a device key</h2>
-    <p>Sign in with a devicebasedauth.org device key kept in this browser. Link your devicebasedauth.org account to your cronly account first (Account, signed in the usual way); devicebasedauth.org then asks you to approve this browser.</p>
+    <p>Sign in with a devicebasedauth.org device key kept in this browser.
+    Single-object workspace reads are free for every session; unfiltered cross-job Runs scans are metered
+    (${e(read)} µ$ base, +${e(dbaRequest)} µ$ with a device key).</p>
     <button id="device-login" class="secondary">Sign in with devicebasedauth.org</button>
     <p id="device-approval" hidden></p>
     <p class="note">
       The key cannot be copied out of this browser, and signing out deletes it.
-      A device session is metered like an API key: each read the workspace makes costs ${e(read + dbaRequest)} µ$
-      (${e(dbaRequest)} µ$ of it verifies the device), so every page view costs a few reads.
-      It cannot create API keys or change the devicebasedauth.org link.
+      A device session cannot create API keys or change the devicebasedauth.org link without
+      online step-up approval (<code>cronly:account</code>).
     </p>
   </section>`;
+}
+
+async function dbaOidcSignIn(button) {
+  button.disabled = true;
+  try {
+    await startDbaSignIn();
+  } catch (error) {
+    notify(`devicebasedauth.org sign-in could not start: ${error.message}`, true);
+    button.disabled = false;
+  }
 }
 
 async function startDevice(device) {
@@ -288,6 +316,16 @@ function loadScript(src, data = {}) {
 
 async function boot() {
   state.deployment = await settings();
+  try {
+    const finished = await finishDbaSignIn();
+    if (finished?.token) {
+      setAuth(finished.token);
+      return signedIn();
+    }
+  } catch (error) {
+    notify(error.message, true);
+  }
+  if (getDbaSession()) return signedIn();
   const device = await savedDevice(state.deployment).catch(() => null);
   if (device) return startDevice(device);
   if (state.deployment.local) {

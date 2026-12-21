@@ -86,7 +86,16 @@ export async function filterUpcoming(form, data) {
 export async function runsPage(query = '') {
   state.runsQuery = query;
   const filters = new URLSearchParams(query);
-  const result = await api(`/api/runs${query}`);
+  const result = await api(`/api/runs${query}`).catch(error => {
+    if (!filters.get('job') && /insufficient_balance|dba_link_required/.test(error.message)) {
+      return {
+        items: [],
+        summary: true,
+        note: 'Unfiltered cross-job run scans are metered. Filter by a single job name above for a free read, or add money in tally.'
+      };
+    }
+    throw error;
+  });
   if (currentPage() !== 'runs') return;
   const statusOptions = RUN_STATUSES.map(
     s => `<option ${filters.get('status') === s ? 'selected' : ''}>${s}</option>`

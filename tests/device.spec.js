@@ -34,8 +34,11 @@ test('signs in with a devicebasedauth.org device, keeps it across visits and del
   const account = `device-${crypto.randomUUID()}`;
   await page.route('**/vendor/devicebasedauth.js', route => route.fulfill({ contentType: 'text/javascript', body: stub(account) }));
   await page.goto('/app.html');
+  await expect(page.getByRole('heading', { name: 'Sign in with devicebasedauth.org' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Use a device key' })).toBeVisible();
-  await expect(page.locator('#content')).toContainText(`each read the workspace makes costs ${PRICES.read + PRICES.dbaRequest} µ$`);
+  await expect(page.locator('#content')).toContainText(
+    `unfiltered cross-job Runs scans are metered (${PRICES.read} µ$ base, +${PRICES.dbaRequest} µ$ with a device key)`
+  );
   await page.getByRole('button', { name: 'Sign in with devicebasedauth.org' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
   const enrolled = await page.evaluate(() => window.__dba.enrolled);

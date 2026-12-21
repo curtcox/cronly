@@ -6,6 +6,7 @@ import { DBA_AUDIENCE } from '../services/dba-issuer.js';
  */
 export const DBA_CATALOG = {
   'session': 'Sign in to cronly.org.',
+  'account': 'Manage account-level settings (API keys, export, adoption, linking, closure); requires online approval.',
   'account:read': 'Read balance, holds, spending and caps without jobs or runs.',
   'read': 'Read jobs, runs, costs and configuration.',
   'run': 'Run jobs and test actions, paid from your cronly balance.',

@@ -3,6 +3,7 @@
 <h1>Error codes (2 of 2)</h1>
 <p class="lead">Error codes the API returns, with their HTTP status. Generated from the source; see <a href="/docs/api/">the reference index</a>.</p>
 <p>Parts: <a href="errors.html">1</a> <strong>2</strong></p>
+<section id="invalid_watch" data-ref="cronly:error/invalid_watch"><h2><code>invalid_watch</code></h2><p>For example: Invalid private job revocation watch</p><dl class="docs-facts"><dt>HTTP</dt><dd>400</dd></dl></section>
 <section id="invalid_window" data-ref="cronly:error/invalid_window"><h2><code>invalid_window</code></h2><p>For example: Costs use UTC dates YYYY-MM-DD, at most 366 days</p><dl class="docs-facts"><dt>HTTP</dt><dd>400</dd></dl></section>
 <section id="job_access_exists" data-ref="cronly:error/job_access_exists"><h2><code>job_access_exists</code></h2><p>For example: Remove existing job access before replacing it</p><dl class="docs-facts"><dt>HTTP</dt><dd>409</dd></dl></section>
 <section id="job_access_missing" data-ref="cronly:error/job_access_missing"><h2><code>job_access_missing</code></h2><p>For example: Give this job access first</p><dl class="docs-facts"><dt>HTTP</dt><dd>409</dd></dl></section>
@@ -65,7 +66,9 @@
 <section id="secret_conflict" data-ref="cronly:error/secret_conflict"><h2><code>secret_conflict</code></h2><p>For example: Secret changed during rotation; retry with a new idempotency key</p><dl class="docs-facts"><dt>HTTP</dt><dd>409</dd></dl></section>
 <section id="secret_key_unavailable" data-ref="cronly:error/secret_key_unavailable"><h2><code>secret_key_unavailable</code></h2><p>For example: A required secret key is unavailable</p><dl class="docs-facts"><dt>HTTP</dt><dd>503</dd></dl></section>
 <section id="secret_rotation_failed" data-ref="cronly:error/secret_rotation_failed"><h2><code>secret_rotation_failed</code></h2><p>For example: Secret rotation configuration changed; retry with a new idempotency key</p><dl class="docs-facts"><dt>HTTP</dt><dd>409</dd></dl></section>
+<section id="sign_in_unavailable" data-ref="cronly:error/sign_in_unavailable"><h2><code>sign_in_unavailable</code></h2><p>For example: Sign-in signing key is not configured</p><dl class="docs-facts"><dt>HTTP</dt><dd>503</dd></dl></section>
 <section id="stale_proposal" data-ref="cronly:error/stale_proposal"><h2><code>stale_proposal</code></h2><p>For example: Account changed; request a new proposal</p><dl class="docs-facts"><dt>HTTP</dt><dd>409</dd></dl></section>
+<section id="step_up_not_granted" data-ref="cronly:error/step_up_not_granted"><h2><code>step_up_not_granted</code></h2><p>For example: cronly:account needs the owner to approve on another device (require.step_up); this grant was allowed without it</p><dl class="docs-facts"><dt>HTTP</dt><dd>403</dd></dl></section>
 <section id="subrequest_limit" data-ref="cronly:error/subrequest_limit"><h2><code>subrequest_limit</code></h2><p>For example: Subrequest limit reached</p><dl class="docs-facts"><dt>HTTP</dt><dd>429</dd></dl></section>
 <section id="too_large" data-ref="cronly:error/too_large"><h2><code>too_large</code></h2><p>For example: Event too large</p><dl class="docs-facts"><dt>HTTP</dt><dd>413</dd></dl></section>
 <section id="trigger_limit" data-ref="cronly:error/trigger_limit"><h2><code>trigger_limit</code></h2><p>For example: Maximum 100 triggers per job</p><dl class="docs-facts"><dt>HTTP</dt><dd>400</dd></dl></section>
