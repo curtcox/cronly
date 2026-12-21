@@ -3,23 +3,46 @@ import { signToken, verifyToken, digest } from '../utils/crypto.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { assert, readJson, readText } from '../utils/errors.js';
 import { githubTriggerSecret, githubSignatureValid, githubSummary, GITHUB_HOOK_BYTES } from './github-hooks.js';
+async function parseTriggerOptions(request) {
+  const body = request.method === 'DELETE' ? {} : await readJson(request);
+  const rate = body.rate_per_minute ?? 10;
+  assert(Number.isInteger(rate) && rate >= 1 && rate <= 60, 'invalid_rate', 'Trigger rate must be 1–60 per minute');
+  const validVerify =
+    body.verify === undefined ||
+    (body.verify &&
+      typeof body.verify === 'object' &&
+      Object.keys(body.verify).length === 1 &&
+      (body.verify.github === true || body.verify.subetha === true));
+  assert(validVerify, 'invalid_verify', 'verify may only be { "github": true } or { "subetha": true }');
+  const verify = body.verify?.github ? 'github' : body.verify?.subetha ? 'subetha' : undefined;
+  return { rate, verify };
+}
+
 /** Manage signed job-only credentials; revocation state stays with the job. */
 export async function triggers(route, request, env, auth) {
-  const name = route.params.name; const config = await doRpc(env, 'ACCOUNTS', auth.account, 'config');
+  const name = route.params.name;
+  const config = await doRpc(env, 'ACCOUNTS', auth.account, 'config');
   assert(Object.hasOwn(config.jobs, name), 'not_found', 'Job not found', 404);
   if (request.method === 'GET') return doRpc(env, 'JOBS', `${auth.account}:${name}`, 'triggers');
   const idempotency = request.headers.get('Idempotency-Key') || crypto.randomUUID();
   const id = route.params.id || (await digest(`${auth.account}:${name}:${idempotency}`)).slice(0, 32);
-  const body = request.method === 'DELETE' ? {} : await readJson(request);
-  const rate = body.rate_per_minute ?? 10;
-  assert(Number.isInteger(rate) && rate >= 1 && rate <= 60, 'invalid_rate', 'Trigger rate must be 1–60 per minute');
-  assert(body.verify === undefined || (body.verify && typeof body.verify === 'object' && Object.keys(body.verify).length === 1 && (body.verify.github === true || body.verify.subetha === true)), 'invalid_verify', 'verify may only be { "github": true } or { "subetha": true }');
-  const verify = body.verify?.github ? 'github' : body.verify?.subetha ? 'subetha' : undefined;
-  const result = await doRpc(env, 'JOBS', `${auth.account}:${name}`, 'change-trigger', { id, rate, ...(verify ? { verify } : {}), revoke: request.method === 'DELETE', key_id: auth.key_id, dry_run: new URL(request.url).searchParams.get('dry_run') === '1' });
-  const token = request.method === 'DELETE' || new URL(request.url).searchParams.get('dry_run') === '1' ? undefined : await signToken('tk_', { account: auth.account, job: name, id, ...(verify ? { v: verify } : {}) }, env.TOKEN_SIGNING_KEY);
+  const { rate, verify } = await parseTriggerOptions(request);
+  const dry_run = new URL(request.url).searchParams.get('dry_run') === '1';
+  const revoke = request.method === 'DELETE';
+  const result = await doRpc(env, 'JOBS', `${auth.account}:${name}`, 'change-trigger', {
+    id,
+    rate,
+    ...(verify ? { verify } : {}),
+    revoke,
+    key_id: auth.key_id,
+    dry_run
+  });
+  if (revoke || dry_run) return { ...result, token: undefined, url: undefined };
+  const token = await signToken('tk_', { account: auth.account, job: name, id, ...(verify ? { v: verify } : {}) }, env.TOKEN_SIGNING_KEY);
   // The transport secret is shown only with the create receipt, never in trigger listings.
-  const secret = token && verify ? await (verify === 'github' ? githubTriggerSecret : subethaTriggerSecret)(env, auth.account, name, id) : undefined;
-  return { ...result, token, url: token ? `${env.APP_ORIGIN}/hook/${token}` : undefined, ...(secret ? { [`${verify}_secret`]: secret } : {}) };
+  const secretFn = verify === 'github' ? githubTriggerSecret : verify === 'subetha' ? subethaTriggerSecret : null;
+  const secret = secretFn ? await secretFn(env, auth.account, name, id) : undefined;
+  return { ...result, token, url: `${env.APP_ORIGIN}/hook/${token}`, ...(secret ? { [`${verify}_secret`]: secret } : {}) };
 }
 /** Authenticate a stateless route before visiting the job or parsing its input. */
 export async function hook(route, request, env) {

@@ -122,40 +122,51 @@ export async function mcp(request, env, auth, invoke) {
   }
 }
 
-async function callTool(tool, params, env, invoke) {
-  const args = params.arguments || {};
-  const body = tool.bodyFields
-    ? Object.fromEntries(tool.bodyFields.filter(key => args[key] !== undefined).map(key => [key, args[key]]))
-    : args;
-  for (const field of tool.inputSchema.required)
-    assert(args[field] !== undefined, 'invalid_arguments', `Missing ${field}`);
-  if (tool.local === 'docs')
-    return params?._meta?.[DRY_RUN_META] === true
-      ? dryRun(tool)
-      : { content: [{ type: 'text', text: JSON.stringify(await docsSearch(env, args)) }], isError: false };
+function toolPath(tool, args) {
   let path = tool.path.replace(/:([a-z_]+)/g, (_, key) => encodeURIComponent(args[key]));
   if (!tool.method) {
     const query = new URLSearchParams(args);
     if (query.size) path += `?${query}`;
   }
-  if (params?._meta?.[DRY_RUN_META] === true) return dryRun(tool, path, args, invoke);
-  if (tool.quoteFirst) {
-    const quote = await invoke(`${path}?dry_run=1`, tool.method, body);
-    const value = await quote.json();
-    assert(
-      quote.ok &&
-        value.quote_microdollars === args.quote_microdollars &&
-        (!tool.executionQuote ||
-          (value.execution_quote_microdollars === args.execution_limit_microdollars &&
-            value.definition_hash === args.definition_hash)),
-      'quote_changed',
-      'Quote changed; review the new price',
-      409
-    );
+  return path;
+}
+
+async function verifyToolQuote(tool, path, args, body, invoke) {
+  const quote = await invoke(`${path}?dry_run=1`, tool.method, body);
+  const value = await quote.json();
+  const executionMatches =
+    !tool.executionQuote ||
+    (value.execution_quote_microdollars === args.execution_limit_microdollars &&
+      value.definition_hash === args.definition_hash);
+  assert(
+    quote.ok && value.quote_microdollars === args.quote_microdollars && executionMatches,
+    'quote_changed',
+    'Quote changed; review the new price',
+    409
+  );
+}
+
+async function callTool(tool, params, env, invoke) {
+  const args = params.arguments || {};
+  const body = tool.bodyFields
+    ? Object.fromEntries(tool.bodyFields.filter(key => args[key] !== undefined).map(key => [key, args[key]]))
+    : args;
+  for (const field of tool.inputSchema.required) {
+    assert(args[field] !== undefined, 'invalid_arguments', `Missing ${field}`);
   }
+  const isDryRun = params?._meta?.[DRY_RUN_META] === true;
+  if (tool.local === 'docs') {
+    return isDryRun
+      ? dryRun(tool)
+      : { content: [{ type: 'text', text: JSON.stringify(await docsSearch(env, args)) }], isError: false };
+  }
+  const path = toolPath(tool, args);
+  if (isDryRun) return dryRun(tool, path, args, invoke);
+  if (tool.quoteFirst) await verifyToolQuote(tool, path, args, body, invoke);
   const response = await invoke(path, tool.method || 'GET', body, { idempotency: args.idempotency_key });
   const result = await response.json();
-  if (tool.name === 'balance' && response.ok) result.id = result.account; // Preserve the original balance-tool account alias.
+  // Preserve the original balance-tool account alias.
+  if (tool.name === 'balance' && response.ok) result.id = result.account;
   return { content: [{ type: 'text', text: JSON.stringify(result) }], isError: !response.ok };
 }
 

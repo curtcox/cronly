@@ -159,6 +159,22 @@ async function failedResponse(error, request, env, path, auth, cost) {
   return response;
 }
 
+async function authorizeRoute(request, env, route, context) {
+  refuseSensitiveToAgents(route, request);
+  const auth = route.access === PUBLIC ? null : await authenticate(request, env);
+  if (auth?.dba && !canAccess(auth, route.access)) {
+    context.cost += await authorizeDba(request, env, auth, route);
+  }
+  assert(canAccess(auth, route.access), 'insufficient_scope', 'Credential does not allow this operation', 403);
+  return auth;
+}
+
+async function readQuoteResponse(env, auth, route, quotedRead) {
+  const balance = await doRpc(env, 'ACCOUNTS', auth.account, 'dba-summary');
+  const result = { dry_run: true, ...quotedRead, ...quoteAliases(quotedRead, route.handler, balance) };
+  return Response.json(result, { headers: moneyHeaders(result) });
+}
+
 /** Authorize and meter API requests before dispatching their declared handlers. */
 export async function respond(request, env, path, fetch) {
   const context = { cost: 0, fetch };
@@ -171,24 +187,15 @@ export async function respond(request, env, path, fetch) {
       return fetchAsset(request, env.ASSETS, path);
     }
     assert(route, 'not_found', 'Not found', 404);
-    refuseSensitiveToAgents(route, request);
-    auth = route.access === PUBLIC ? null : await authenticate(request, env);
-    if (auth?.dba && !canAccess(auth, route.access)) {
-      context.cost += await authorizeDba(request, env, auth, route);
-    }
-    assert(canAccess(auth, route.access), 'insufficient_scope', 'Credential does not allow this operation', 403);
+    auth = await authorizeRoute(request, env, route, context);
 
     // Protocol routes own their responses. MCP tool requests reenter ordinary metering.
     if (/** @type {any} */ (route).rawResponse) return await route.dispatch(route, request, env, auth, context);
     if (auth) await doRpc(env, 'ACCOUNTS', auth.account, 'rate-limit', { id: 'api', limit: 120 });
-    const readQuote = auth && request.method === 'GET' && new URL(request.url).searchParams.get('dry_run') === '1';
+    const readQuote = Boolean(auth && request.method === 'GET' && new URL(request.url).searchParams.get('dry_run') === '1');
     const quotedRead = await meterRead(request, env, auth, route, readQuote);
     context.cost += quotedRead.cost_microdollars;
-    if (readQuote) {
-      const balance = await doRpc(env, 'ACCOUNTS', auth.account, 'dba-summary');
-      const result = { dry_run: true, ...quotedRead, ...quoteAliases(quotedRead, route.handler, balance) };
-      return Response.json(result, { headers: moneyHeaders(result) });
-    }
+    if (readQuote) return readQuoteResponse(env, auth, route, quotedRead);
 
     const data = await route.dispatch(route, request, env, auth);
     const balance =

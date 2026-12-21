@@ -133,6 +133,37 @@ export function quoteView(auth, scopes, { job, prefix } = {}) {
   return { prefix, patterns };
 }
 
+function authorizeJobListOffline(auth, route) {
+  // A list the prefix alone does not open shows what the grants' own patterns allow offline
+  // (narrowed to `?prefix=` by the handler), so `?prefix=pages-` under `job:pages--*` is not refused.
+  for (const scope of routeScopes(route)) {
+    const patterns = dbaJobPatterns(auth, scope);
+    if (patterns.length) {
+      auth.scopes = [...auth.scopes, scope];
+      auth.job_patterns = patterns;
+      return true;
+    }
+  }
+  return false;
+}
+
+async function decideResourcesOnline(request, env, auth, online, resources) {
+  let charged = 0;
+  for (const [index, result] of online.results.entries()) {
+    if (result.allow) continue;
+    // A refusal reports every decision this request bought, not only its own.
+    try {
+      charged += await decideOnline(request, env, auth, online.scope, resources[index]);
+    } catch (error) {
+      if (charged && error.details) {
+        error.details.cost_microdollars = (error.details.cost_microdollars || 0) + charged;
+      }
+      throw error;
+    }
+  }
+  return charged;
+}
+
 /**
  * Authorize a devicebasedauth.org credential for a route its unrestricted offline grants do not
  * cover, cheapest first: grants restricted to the route's resources, decided offline (free); for
@@ -145,23 +176,25 @@ export function quoteView(auth, scopes, { job, prefix } = {}) {
  */
 export async function authorizeDba(request, env, auth, route) {
   if (canAccess(auth, route.access)) return 0;
-  const url = new URL(request.url); const list = isJobList(route, url);
+  const list = isJobList(route, new URL(request.url));
   const resources = auth.dba.decide ? await dbaResources(request, env, auth, route) : [];
-  const decisions = resources.length ? routeScopes(route).map(scope => ({ scope, results: resources.map(resource => auth.dba.decide(scope, resource)) })) : [];
+  const decisions = resources.length
+    ? routeScopes(route).map(scope => ({
+        scope,
+        results: resources.map(resource => auth.dba.decide(scope, resource))
+      }))
+    : [];
   const allow = scope => {
     auth.scopes = [...auth.scopes, scope];
     if (list) auth.job_patterns = resources.map(resource => resource.slice('job:'.length));
   };
   const offline = decisions.find(decision => decision.results.every(result => result.allow));
-  if (offline) { await assertScopedAction(request, route); allow(offline.scope); return 0; }
-  // A list the prefix alone does not open shows what the grants' own patterns allow offline
-  // (narrowed to `?prefix=` by the handler), so `?prefix=pages-` under `job:pages--*` is not refused.
-  if (list) {
-    for (const scope of routeScopes(route)) {
-      const patterns = dbaJobPatterns(auth, scope);
-      if (patterns.length) { auth.scopes = [...auth.scopes, scope]; auth.job_patterns = patterns; return 0; }
-    }
+  if (offline) {
+    await assertScopedAction(request, route);
+    allow(offline.scope);
+    return 0;
   }
+  if (list && authorizeJobListOffline(auth, route)) return 0;
   // A timed challenge is free to answer, so it goes before any billed online decision.
   const timed = timedScopeFor(auth, route.access);
   if (timed) await challengeRtt(auth, timed);
@@ -169,13 +202,9 @@ export async function authorizeDba(request, env, auth, route) {
   const online = decisions.find(decision => decision.results.every(result => result.allow || result.online_required));
   if (!online) return 0;
   await assertScopedAction(request, route);
-  let charged = 0;
-  for (const [index, result] of online.results.entries()) {
-    if (result.allow) continue;
-    // A refusal reports every decision this request bought, not only its own.
-    try { charged += await decideOnline(request, env, auth, online.scope, resources[index]); } catch (error) { if (charged && error.details) error.details.cost_microdollars = (error.details.cost_microdollars || 0) + charged; throw error; }
-  }
-  allow(online.scope); auth.dba.online_scopes = [];
+  const charged = await decideResourcesOnline(request, env, auth, online, resources);
+  allow(online.scope);
+  auth.dba.online_scopes = [];
   return charged;
 }
 

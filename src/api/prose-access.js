@@ -84,6 +84,98 @@ export function proseBroker(env, account, access) {
   };
 }
 
+async function startProseAccess(request, env, auth, args) {
+  const access = proseAccessRequest(await readJson(request, 4096));
+  const { dba_account } = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-get');
+  await confirmLink(env, auth.account, dba_account);
+  const started = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-begin', { ...args, access });
+  if (!started.request) {
+    return started.view ? { ...started.view, cost_microdollars: started.cost_microdollars ?? 0 } : started;
+  }
+  try {
+    const enrollment = await startJobEnrollment(env, started.request);
+    const saved = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-started', { id: args.id, enrollment });
+    return {
+      ...saved,
+      cost_microdollars: started.cost_microdollars,
+      balance_microdollars: started.balance_microdollars
+    };
+  } catch (error) {
+    throw paidFailure(error, started);
+  }
+}
+
+async function finishProseAccess(env, auth, args) {
+  const paid = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-finish', args);
+  if (!paid.enrollment) {
+    return paid.view ? { ...paid.view, cost_microdollars: paid.cost_microdollars ?? 0 } : paid;
+  }
+  try {
+    const { profile_id, dba_account } = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-get');
+    await confirmLink(env, auth.account, dba_account);
+    const identity = await openJobIdentity(env, profile_id, PROSE_IDENTITY, paid.identity);
+    const polled = await pollJobEnrollment(env, paid.enrollment);
+    const payload =
+      polled.status === 'approved'
+        ? await verifyJobCredential(
+            env,
+            { access: identity.access, requested_account: identity.requested_account, jkt: paid.identity.jkt },
+            polled.credential
+          )
+        : null;
+    const view = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-polled', {
+      jkt: paid.identity.jkt,
+      status: polled.status,
+      ...(payload ? { credential: polled.credential, payload } : {})
+    });
+    return { ...view, cost_microdollars: paid.cost_microdollars, balance_microdollars: paid.balance_microdollars };
+  } catch (error) {
+    throw paidFailure(error, paid);
+  }
+}
+
+async function renewProseAccess(env, auth, args, dry_run) {
+  const paid = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-renew', args);
+  if (dry_run) return paid;
+  try {
+    const access = await proseCredential(env, auth.account);
+    const url = `${dbaIssuer(env)}/api/v1/credentials/${access.meta.cid}/renew`;
+    let result = { status: 'failed' };
+    for (let attempt = 0, nonce; attempt < 2; attempt++) {
+      const proof = await createProof(
+        /** @type {any} */ ({ ...access.identity, method: 'POST', url, credential: access.credential, nonce })
+      );
+      result = await renewJobCredential(env, { cid: access.meta.cid, credential: access.credential, proof });
+      if (result.status !== 'nonce') break;
+      nonce = result.nonce;
+    }
+    if (result.status === 'refused') {
+      const view = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-refused', { jkt: access.jkt });
+      return { ...view, cost_microdollars: paid.cost_microdollars };
+    }
+    assert(
+      result.status === 'renewed',
+      'prose_renewal_failed',
+      'devicebasedauth.org did not renew prose access; try again',
+      502
+    );
+    const payload = await verifyJobCredential(
+      env,
+      { access: access.identity.access, requested_account: access.identity.requested_account, jkt: access.jkt },
+      result.credential,
+      access.meta
+    );
+    const renewed = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-renewed', {
+      jkt: access.jkt,
+      credential: result.credential,
+      payload
+    });
+    return { ...renewed, cost_microdollars: paid.cost_microdollars, balance_microdollars: paid.balance_microdollars };
+  } catch (error) {
+    throw paidFailure(error, paid);
+  }
+}
+
 /** Public routes: each selects fixed RPC inputs, so private keys, tokens and credentials stay private. */
 export async function proseAccess(route, request, env, auth) {
   const dry_run = new URL(request.url).searchParams.get('dry_run') === '1';
@@ -92,54 +184,9 @@ export async function proseAccess(route, request, env, auth) {
   const id = request.headers.get('Idempotency-Key') || (dry_run ? 'preview' : null);
   assert(id, 'invalid_idempotency_key', 'Send an Idempotency-Key header for paid prose access');
   const args = { id, ...caller(auth), ...(dry_run ? { dry_run: true } : {}) };
-  if (route.handler === 'prose-access-start') {
-    const access = proseAccessRequest(await readJson(request, 4096));
-    const { dba_account } = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-get');
-    await confirmLink(env, auth.account, dba_account);
-    const started = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-begin', { ...args, access });
-    if (!started.request) return started.view ? { ...started.view, cost_microdollars: started.cost_microdollars ?? 0 } : started;
-    try {
-      const enrollment = await startJobEnrollment(env, started.request);
-      return { ...await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-started', { id, enrollment }), cost_microdollars: started.cost_microdollars, balance_microdollars: started.balance_microdollars };
-    } catch (error) { throw paidFailure(error, started); }
-  }
-  if (route.handler === 'prose-access-finish') {
-    const paid = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-finish', args);
-    if (!paid.enrollment) return paid.view ? { ...paid.view, cost_microdollars: paid.cost_microdollars ?? 0 } : paid;
-    try {
-      const { profile_id, dba_account } = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-get');
-      await confirmLink(env, auth.account, dba_account);
-      const identity = await openJobIdentity(env, profile_id, PROSE_IDENTITY, paid.identity);
-      const polled = await pollJobEnrollment(env, paid.enrollment);
-      const payload = polled.status === 'approved' ? await verifyJobCredential(env, { access: identity.access, requested_account: identity.requested_account, jkt: paid.identity.jkt }, polled.credential) : null;
-      const view = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-polled', { jkt: paid.identity.jkt, status: polled.status, ...(payload ? { credential: polled.credential, payload } : {}) });
-      return { ...view, cost_microdollars: paid.cost_microdollars, balance_microdollars: paid.balance_microdollars };
-    } catch (error) { throw paidFailure(error, paid); }
-  }
-  if (route.handler === 'prose-access-renew') {
-    const paid = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-renew', args);
-    if (dry_run) return paid;
-    try {
-      const access = await proseCredential(env, auth.account);
-      const url = `${dbaIssuer(env)}/api/v1/credentials/${access.meta.cid}/renew`;
-      let result = { status: 'failed' };
-      for (let attempt = 0, nonce; attempt < 2; attempt++) {
-        const proof = await createProof(
-          /** @type {any} */ ({ ...access.identity, method: 'POST', url, credential: access.credential, nonce })
-        );
-        result = await renewJobCredential(env, { cid: access.meta.cid, credential: access.credential, proof });
-        if (result.status !== 'nonce') break;
-        nonce = result.nonce;
-      }
-      if (result.status === 'refused') {
-        const view = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-refused', { jkt: access.jkt });
-        return { ...view, cost_microdollars: paid.cost_microdollars };
-      }
-      assert(result.status === 'renewed', 'prose_renewal_failed', 'devicebasedauth.org did not renew prose access; try again', 502);
-      const payload = await verifyJobCredential(env, { access: access.identity.access, requested_account: access.identity.requested_account, jkt: access.jkt }, result.credential, access.meta);
-      return { ...await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-renewed', { jkt: access.jkt, credential: result.credential, payload }), cost_microdollars: paid.cost_microdollars, balance_microdollars: paid.balance_microdollars };
-    } catch (error) { throw paidFailure(error, paid); }
-  }
+  if (route.handler === 'prose-access-start') return startProseAccess(request, env, auth, args);
+  if (route.handler === 'prose-access-finish') return finishProseAccess(env, auth, args);
+  if (route.handler === 'prose-access-renew') return renewProseAccess(env, auth, args, dry_run);
   assert(false, 'not_found', 'Unknown prose access operation', 404);
 }
 

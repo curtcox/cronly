@@ -97,38 +97,11 @@ function monthlyCap(payload) {
   return caps.length ? monthlyMicrodollars(Math.min(...caps)) : null;
 }
 
-/**
- * Authenticate a DBA credential or access token. Returns null when the request carries neither,
- * so Clerk and API keys keep working.
- *
- * Each `cronly:<scope>` the grants allow offline now is a scope; ones allowed only online
- * (gates, step-up, use counts, require.online, gated catalog actions) are `dba.online_scopes`,
- * decided by DBA when a route needs one. `cronly:session` makes a device session: every scope
- * and SESSION routes, never ACCOUNT_SESSION ones. The credential id is the key id, so reads are
- * metered, holds count against the grant's monthly cap and queued retries re-check it.
- */
-export async function authenticateDba(request, env) {
-  if (!credentialFromRequest(request)) return null;
-  const verifier = dbaVerifier(env);
-  let auth;
-  try { auth = await verifier.authenticateRequest(request); } catch { assert(false, 'dba_unavailable', 'Could not verify the devicebasedauth.org credential', 503); }
-  assert(auth.ok, auth.code, auth.message || 'Invalid devicebasedauth.org credential', auth.status);
-  const { payload, proof, confirmation } = auth; const status = payload.status.status_list;
-  // Connector tokens (spec/credential.md §6d) are bearer tokens an AI client holds for an hour:
-  // cronly takes them on its MCP endpoint only, where every tool call is a scoped API request.
-  const connector = auth.kind === 'connector';
-  assert(!connector || new URL(request.url).pathname === '/mcp', 'connector_token_mcp_only', 'devicebasedauth.org connector tokens are accepted only on /mcp', 403);
-  assert(!await pushedDbaRevoked(env, status), 'revoked', 'This devicebasedauth.org credential was revoked', 401);
-  const notLinked = [`Link devicebasedauth.org account ${payload.acct} to your cronly account first`, 403, { dba_account: payload.acct }];
-  // The index names the account; the account's dba-authenticate must confirm it.
-  const account = env.DBA_LINKS ? (await doRpc(env, 'DBA_LINKS', payload.acct, 'get')).account : null;
-  assert(account, 'account_not_linked', ...notLinked);
-  // `net.client` address rules: CIDRs match CF-Connecting-IP inside decide; DNS names are
-  // looked up first. Latency rules use the round trip a timed DPoP nonce measured (if any).
-  const context = { request, proof, confirmation, resolved: await resolvedNames(env, payload) };
-  const timed = await timing(env, auth, request);
+function evaluateDbaScopes(verifier, payload, context, timed, connector) {
   const location = timed ? { network: timed.network } : undefined;
-  const offline = []; const online = []; const challenges = {};
+  const offline = [];
+  const online = [];
+  const challenges = {};
   for (const scope of DBA_SCOPES) {
     const decision = verifier.decide(payload, { action: `${DBA_NAMESPACE}:${scope}`, location }, context);
     // `cronly:account` never grants offline: it reaches ACCOUNT_SESSION routes only after an online
@@ -145,43 +118,148 @@ export async function authenticateDba(request, env) {
       if (needed) challenges[scope] = needed;
     }
   }
-  const service = payload.svc !== undefined && !connector;
-  assert(!service || (payload.svc === 'joined-view' && auth.kind === 'access' && payload.exp - payload.iat <= 300 && offline.every(s => s === 'account:read') && !online.length), 'invalid_service', 'Only read-only joined-view service tokens are supported', 403);
-  // DBA never grants a connector cronly:session; should one carry it, it still opens no session.
-  const session = !connector && offline.includes('session');
-  await doRpc(env, 'ACCOUNTS', account, 'dba-authenticate', {
-    ...(service ? { service: payload.svc } : {}), ...(connector ? { connector: payload.client_id.slice(0, 512) } : {}),
-    dba_account: payload.acct, credential_id: payload.cid, device_id: connector ? null : payload.sub,
-    device_name: typeof payload.device?.name === 'string' ? payload.device.name.slice(0, 64) : null,
-    expires_at: payload.exp * 1000, monthly_spend_microdollars: monthlyCap(payload), status: { uri: status.uri, idx: status.idx }
-  });
+  return { location, offline, online, challenges };
+}
+
+function assertValidServiceToken(payload, auth, service, offline, online) {
+  assert(
+    !service ||
+      (payload.svc === 'joined-view' &&
+        auth.kind === 'access' &&
+        payload.exp - payload.iat <= 300 &&
+        offline.every(s => s === 'account:read') &&
+        !online.length),
+    'invalid_service',
+    'Only read-only joined-view service tokens are supported',
+    403
+  );
+}
+
+function attachDbaHelpers(dba, { verifier, payload, location, context, timed, challenges, session }) {
+  // Scopes a timed challenge could still open; the route that needs one answers with it.
+  const timedScopes = session ? [] : Object.keys(challenges);
+  if (timedScopes.length) {
+    Object.defineProperty(dba, 'timed_scopes', { value: timedScopes });
+    Object.defineProperty(dba, 'challenge', {
+      value: async scope => ({
+        nonce: await timed.rtt.issue({
+          ...timed.bind,
+          samples: timed.fresh?.samples ?? 0,
+          best_ms: timed.fresh?.rtt_ms
+        }),
+        rtt: challenges[scope]
+      })
+    });
+  }
+  // Grants restricted to `resources` were decided above without one, so they granted nothing.
+  // A route acting on one job decides them again with its resource (src/auth/dba-online.js).
+  // Non-enumerable, so forwarded MCP identities and serialized copies drop it and fail closed.
+  if (!session) {
+    Object.defineProperty(dba, 'decide', {
+      value: (scope, resource) =>
+        verifier.decide(payload, { action: `${DBA_NAMESPACE}:${scope}`, resource, location }, context)
+    });
+    // The resource patterns cronly's grants name; lists decide each as a resource to learn which
+    // of their items a resource-scoped grant may see (src/auth/dba-online.js).
+    const patterns = [...new Set(ourGrants(payload).flatMap(g => (Array.isArray(g.resources) ? g.resources : [])))];
+    Object.defineProperty(dba, 'patterns', { value: patterns });
+  }
+}
+
+async function verifyDbaRequest(verifier, request) {
+  let auth;
+  try {
+    auth = await verifier.authenticateRequest(request);
+  } catch {
+    assert(false, 'dba_unavailable', 'Could not verify the devicebasedauth.org credential', 503);
+  }
+  assert(auth.ok, auth.code, auth.message || 'Invalid devicebasedauth.org credential', auth.status);
+  return auth;
+}
+
+function buildDbaPayload(payload, auth, { connector, service, session, online, timed }) {
   // DBA decides online only for device credentials and access tokens (its /api/v1/authorize takes
   // typ "any", which never includes connector tokens), so a connector's online-only grants open nothing.
-  const dba = {
+  const online_scopes = connector ? [] : session ? online.filter(s => s === 'account') : online;
+  return {
     account: payload.acct,
     device_id: connector ? null : payload.sub,
     credential_id: payload.cid,
     kind: auth.kind,
     ...(service ? { service: payload.svc } : {}),
     ...(connector ? { client_id: payload.client_id } : {}),
-    online_scopes: connector ? [] : session ? online.filter(s => s === 'account') : online,
+    online_scopes,
     ...(timed?.rounds ? { verifications: 1 + timed.rounds } : {})
   };
-  // Scopes a timed challenge could still open; the route that needs one answers with it.
-  const timedScopes = session ? [] : Object.keys(challenges);
-  if (timedScopes.length) {
-    Object.defineProperty(dba, 'timed_scopes', { value: timedScopes });
-    Object.defineProperty(dba, 'challenge', { value: async scope => ({ nonce: await timed.rtt.issue({ ...timed.bind, samples: timed.fresh?.samples ?? 0, best_ms: timed.fresh?.rtt_ms }), rtt: challenges[scope] }) });
-  }
-  // Grants restricted to `resources` were decided above without one, so they granted nothing.
-  // A route acting on one job decides them again with its resource (src/auth/dba-online.js).
-  // Non-enumerable, so forwarded MCP identities and serialized copies drop it and fail closed.
-  if (!session) Object.defineProperty(dba, 'decide', { value: (scope, resource) => verifier.decide(payload, { action: `${DBA_NAMESPACE}:${scope}`, resource, location }, context) });
-  // The resource patterns cronly's grants name; lists decide each as a resource to learn which
-  // of their items a resource-scoped grant may see (src/auth/dba-online.js).
-  if (!session) Object.defineProperty(dba, 'patterns', { value: [...new Set(ourGrants(payload).flatMap(g => Array.isArray(g.resources) ? g.resources : []))] });
+}
+
+function recordDbaAuthArgs(payload, status, { connector, service }) {
   return {
-    account, key_id: payload.cid, scopes: session ? [...USER_SCOPES] : offline.filter(scope => scope !== 'session'),
-    session, ...(session ? { device_session: true } : {}), dba
+    ...(service ? { service: payload.svc } : {}),
+    ...(connector ? { connector: payload.client_id.slice(0, 512) } : {}),
+    dba_account: payload.acct,
+    credential_id: payload.cid,
+    device_id: connector ? null : payload.sub,
+    device_name: typeof payload.device?.name === 'string' ? payload.device.name.slice(0, 64) : null,
+    expires_at: payload.exp * 1000,
+    monthly_spend_microdollars: monthlyCap(payload),
+    status: { uri: status.uri, idx: status.idx }
+  };
+}
+
+/**
+ * Authenticate a DBA credential or access token. Returns null when the request carries neither,
+ * so Clerk and API keys keep working.
+ *
+ * Each `cronly:<scope>` the grants allow offline now is a scope; ones allowed only online
+ * (gates, step-up, use counts, require.online, gated catalog actions) are `dba.online_scopes`,
+ * decided by DBA when a route needs one. `cronly:session` makes a device session: every scope
+ * and SESSION routes, never ACCOUNT_SESSION ones. The credential id is the key id, so reads are
+ * metered, holds count against the grant's monthly cap and queued retries re-check it.
+ */
+export async function authenticateDba(request, env) {
+  if (!credentialFromRequest(request)) return null;
+  const verifier = dbaVerifier(env);
+  const auth = await verifyDbaRequest(verifier, request);
+  const { payload, proof, confirmation } = auth;
+  const status = payload.status.status_list;
+  // Connector tokens (spec/credential.md §6d) are bearer tokens an AI client holds for an hour:
+  // cronly takes them on its MCP endpoint only, where every tool call is a scoped API request.
+  const connector = auth.kind === 'connector';
+  assert(
+    !connector || new URL(request.url).pathname === '/mcp',
+    'connector_token_mcp_only',
+    'devicebasedauth.org connector tokens are accepted only on /mcp',
+    403
+  );
+  assert(!(await pushedDbaRevoked(env, status)), 'revoked', 'This devicebasedauth.org credential was revoked', 401);
+  // The index names the account; the account's dba-authenticate must confirm it.
+  const account = env.DBA_LINKS ? (await doRpc(env, 'DBA_LINKS', payload.acct, 'get')).account : null;
+  assert(
+    account,
+    'account_not_linked',
+    `Link devicebasedauth.org account ${payload.acct} to your cronly account first`,
+    403,
+    { dba_account: payload.acct }
+  );
+  // `net.client` address rules: CIDRs match CF-Connecting-IP inside decide; DNS names are
+  // looked up first. Latency rules use the round trip a timed DPoP nonce measured (if any).
+  const context = { request, proof, confirmation, resolved: await resolvedNames(env, payload) };
+  const timed = await timing(env, auth, request);
+  const { location, offline, online, challenges } = evaluateDbaScopes(verifier, payload, context, timed, connector);
+  const service = payload.svc !== undefined && !connector;
+  assertValidServiceToken(payload, auth, service, offline, online);
+  // DBA never grants a connector cronly:session; should one carry it, it still opens no session.
+  const session = !connector && offline.includes('session');
+  await doRpc(env, 'ACCOUNTS', account, 'dba-authenticate', recordDbaAuthArgs(payload, status, { connector, service }));
+  const dba = buildDbaPayload(payload, auth, { connector, service, session, online, timed });
+  attachDbaHelpers(dba, { verifier, payload, location, context, timed, challenges, session });
+  return {
+    account,
+    key_id: payload.cid,
+    scopes: session ? [...USER_SCOPES] : offline.filter(scope => scope !== 'session'),
+    session,
+    ...(session ? { device_session: true } : {}),
+    dba
   };
 }
