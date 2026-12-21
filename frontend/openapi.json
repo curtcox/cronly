@@ -5768,6 +5768,49 @@
         }
       }
     },
+    "/auth/dba/callback": {
+      "get": {
+        "operationId": "get__auth_dba_callback",
+        "summary": "dba-callback",
+        "x-access": "public",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Workspace HTML for a normal browser callback"
+          },
+          "303": {
+            "description": "Redirect to the terminal listener"
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "description": "Registered OIDC redirect. The normal callback opens the workspace; a signed terminal state redirects to the localhost listener selected when the authorization was started."
+      }
+    },
     "/api/auth/dba/start": {
       "post": {
         "operationId": "post__api_auth_dba_start",
@@ -5853,12 +5896,19 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "terminal_port": {
+                    "type": "integer",
+                    "minimum": 1024,
+                    "maximum": 65535
+                  }
+                }
               }
             }
           }
         },
-        "description": "Start a devicebasedauth.org OIDC sign-in flow without Clerk. Returns the DBA authorization URL and a short-lived signed state ticket; abandoned sign-ins write no Durable Object state."
+        "description": "Start a devicebasedauth.org OIDC sign-in flow without Clerk. Returns the DBA authorization URL and a short-lived signed state ticket. Optional terminal_port forwards the callback to an IPv4 loopback listener; the terminal verifies terminal_state before calling finish. Abandoned sign-ins write no Durable Object state."
       }
     },
     "/api/auth/dba/finish": {
@@ -6311,11 +6361,24 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "properties": {
+                  "terminal_port": {
+                    "type": "integer",
+                    "minimum": 1024,
+                    "maximum": 65535
+                  },
+                  "approval_timeout_seconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 345600
+                  }
+                }
               }
             }
           }
-        }
+        },
+        "description": "Start linking the authenticated account. Optional terminal_port lets a local terminal receive the callback and complete the link with the same account authorization and normal price."
       }
     },
     "/api/dba/link/finish": {

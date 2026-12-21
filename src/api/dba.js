@@ -2,6 +2,7 @@ import { assert, readJson, ApiError } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { dbaIssuer, dbaOidc } from '../services/dba-issuer.js';
 import { meterQuote } from '../utils/pricing.js';
+import { terminalAuthorization, terminalPort } from './dba-terminal.js';
 import { linkApprovalSeconds } from '../services/dba-account-policy.js';
 
 export const DBA_ACCOUNT = /^[A-Za-z0-9_-]{1,128}$/;
@@ -36,13 +37,17 @@ export async function dbaLink(route, request, env, auth) {
     case 'dba-link-start': {
       const input = request.body ? await readJson(request, 8192) : {};
       const approval_timeout_seconds = linkApprovalSeconds(input.approval_timeout_seconds);
+      const port = terminalPort(env, input.terminal_port);
       if (dryRun) return meterQuote('dba_link');
       await doRpc(env, 'ACCOUNTS', auth.account, 'rate-limit', { id: 'dba-link', limit: 10 });
       const { url, state } = await reach(() => dbaOidc(env).begin());
       const { expires_at, cost_microdollars, charge_on_completion } = await doRpc(
         env, 'ACCOUNTS', auth.account, 'dba-link-begin', { oidc: state, approval_timeout_seconds }
       );
-      return { url, expires_at, cost_microdollars, charge_on_completion };
+      return {
+        ...await terminalAuthorization(env, url, state.state, port, expires_at),
+        expires_at, cost_microdollars, charge_on_completion
+      };
     }
     case 'dba-link-finish': {
       const body = await readJson(request, 8192);

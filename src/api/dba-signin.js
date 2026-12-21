@@ -2,6 +2,7 @@ import { doRpc } from '../rpc/rpc-client.js';
 import { dbaIssuer, dbaOidc } from '../services/dba-issuer.js';
 import { signToken, verifyToken } from '../utils/crypto.js';
 import { assert, readJson } from '../utils/errors.js';
+import { terminalAuthorization, terminalPort } from './dba-terminal.js';
 import { DBA_ACCOUNT, assertOidcCallback, reachDba } from './dba.js';
 
 const STATE_TTL_MS = 15 * 60000;
@@ -39,8 +40,10 @@ async function resolveOrCreateAccount(env, dbaAccount, subject) {
  * Returns the authorization URL and a stateless HMAC-signed state ticket so abandoned
  * sign-ins write zero Durable Object rows.
  */
-export async function dbaSignInStart(_route, _request, env) {
+export async function dbaSignInStart(_route, request, env) {
   assert(env.TOKEN_SIGNING_KEY, 'sign_in_unavailable', 'Sign-in signing key is not configured', 503);
+  const input = request.body ? await readJson(request, 8192) : {};
+  const port = terminalPort(env, input.terminal_port);
   const { url, state } = await reach(() => dbaOidc(env).begin());
   const expires_at = Date.now() + STATE_TTL_MS;
   const ticket = await signToken(
@@ -48,7 +51,7 @@ export async function dbaSignInStart(_route, _request, env) {
     { account: 'signin', id: state.state, oidc: state, exp: expires_at },
     env.TOKEN_SIGNING_KEY
   );
-  return { url, ticket, expires_at, cost_microdollars: 0 };
+  return { ...await terminalAuthorization(env, url, state.state, port, expires_at), ticket, expires_at, cost_microdollars: 0 };
 }
 
 /**

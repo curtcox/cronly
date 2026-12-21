@@ -13,7 +13,14 @@ const REQUEST_BODY_SCHEMA = Object.freeze({
 const OPERATION_DESCRIPTION = Object.freeze({
   'dba-signin-start':
     'Start a devicebasedauth.org OIDC sign-in flow without Clerk. Returns the DBA authorization URL and a ' +
-    'short-lived signed state ticket; abandoned sign-ins write no Durable Object state.',
+    'short-lived signed state ticket. Optional terminal_port forwards the callback to an IPv4 loopback listener; ' +
+    'the terminal verifies terminal_state before calling finish. Abandoned sign-ins write no Durable Object state.',
+  'dba-link-start':
+    'Start linking the authenticated account. Optional terminal_port lets a local terminal receive the callback ' +
+    'and complete the link with the same account authorization and normal price.',
+  'dba-callback':
+    'Registered OIDC redirect. The normal callback opens the workspace; a signed terminal state redirects to ' +
+    'the localhost listener selected when the authorization was started.',
   'dba-signin-finish':
     'Finish a devicebasedauth.org OIDC sign-in with { code, state, ticket }. Resolves an existing linked cronly ' +
     'account or creates a DBA-only account (dba_<acct>) without Clerk and returns a revocable crs_ account-session token.',
@@ -93,7 +100,12 @@ function requestBodyForRoute(route) {
   if (!['PUT', 'POST'].includes(route.method)) return undefined;
   /** @type {Record<string, any>} */
   let schema = { type: 'object' };
-  if (route.handler === 'definitions') {
+  if (['dba-signin-start', 'dba-link-start'].includes(route.handler)) {
+    schema.properties = { terminal_port: { type: 'integer', minimum: 1024, maximum: 65535 } };
+    if (route.handler === 'dba-link-start') {
+      schema.properties.approval_timeout_seconds = { type: 'integer', minimum: 1, maximum: 345600 };
+    }
+  } else if (route.handler === 'definitions') {
     const kindSchema = route.kind === 'jobs' ? 'Job' : route.kind === 'actions' ? 'Action' : 'Value';
     schema = { $ref: `#/components/schemas/${kindSchema}` };
   } else if (Object.hasOwn(REQUEST_BODY_SCHEMA, route.handler)) {
@@ -253,6 +265,10 @@ function describeOperation(route, path) {
     'X-Balance-Microdollars': { description: 'Balance when exposed in the public JSON.', schema: integerMoney }
   };
   if (route.handler === 'domain-proof') describeDomainProof(operation, path, route.method);
+  if (route.handler === 'dba-callback') {
+    operation.responses[200] = { description: 'Workspace HTML for a normal browser callback' };
+    operation.responses[303] = { description: 'Redirect to the terminal listener' };
+  }
   return operation;
 }
 

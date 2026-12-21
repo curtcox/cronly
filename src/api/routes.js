@@ -4,6 +4,7 @@ import { audienceSetup } from './audience-setup.js';
 import { putConfig } from './config.js';
 import { dbaLink } from './dba.js';
 import { authLogout, dbaSignInFinish, dbaSignInStart } from './dba-signin.js';
+import { dbaCallback } from './dba-terminal.js';
 import { dbaEvent } from './dba-events.js';
 import { dbaLeakedKeys } from './dba-leaked-keys.js';
 import { definitions, keys } from './definitions.js';
@@ -113,6 +114,7 @@ export const API_ROUTES = [
   { method: 'GET', path: '/api/keys', access: SESSION, handler: 'keys', dispatch: keys },
   { method: 'POST', path: '/api/keys', access: ACCOUNT_SESSION, handler: 'keys', dispatch: keys },
   { method: 'DELETE', path: '/api/keys/:id', access: ACCOUNT_SESSION, handler: 'keys', dispatch: keys },
+  { method: 'GET', path: '/auth/dba/callback', access: PUBLIC, handler: 'dba-callback', dispatch: dbaCallback, rawResponse: true },
   { method: 'POST', path: '/api/auth/dba/start', access: PUBLIC, handler: 'dba-signin-start', dispatch: dbaSignInStart },
   { method: 'POST', path: '/api/auth/dba/finish', access: PUBLIC, handler: 'dba-signin-finish', dispatch: dbaSignInFinish },
   { method: 'POST', path: '/api/auth/logout', access: SESSION, handler: 'auth-logout', dispatch: authLogout },

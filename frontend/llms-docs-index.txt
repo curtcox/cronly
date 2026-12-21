@@ -70,6 +70,7 @@
 - cronly:op/get__api_secrets__name: GET /api/secrets/{name} https://cronly.org/docs/api/operations.html#get__api_secrets__name
 - cronly:op/get__api_upcoming: GET /api/upcoming https://cronly.org/docs/api/operations.html#get__api_upcoming
 - cronly:op/get__api_variables__name: GET /api/variables/{name} https://cronly.org/docs/api/operations.html#get__api_variables__name
+- cronly:op/get__auth_dba_callback: GET /auth/dba/callback https://cronly.org/docs/api/operations.html#get__auth_dba_callback
 - cronly:op/get__health: GET /health https://cronly.org/docs/api/operations.html#get__health
 - cronly:op/get__hook__token: GET /hook/{token} https://cronly.org/docs/api/operations.html#get__hook__token
 - cronly:op/get__openapi_json: GET /openapi.json https://cronly.org/docs/api/operations.html#get__openapi_json
@@ -99,7 +100,7 @@
 - cronly:op/post__api_prose_access: POST /api/prose/access https://cronly.org/docs/api/operations.html#post__api_prose_access
 - cronly:op/post__api_prose_access_finish: POST /api/prose/access/finish https://cronly.org/docs/api/operations.html#post__api_prose_access_finish
 - cronly:op/post__api_prose_access_renew: POST /api/prose/access/renew https://cronly.org/docs/api/operations.html#post__api_prose_access_renew
-- cronly:op/post__api_secrets__name_rotate: POST /api/secrets/{name}/rotate https://cronly.org/docs/api/operations.html#post__api_secrets__name_rotate
+- cronly:op/post__api_secrets__name_rotate: POST /api/secrets/{name}/rotate https://cronly.org/docs/api/operations-2.html#post__api_secrets__name_rotate
 - cronly:op/post__hook__token: POST /hook/{token} https://cronly.org/docs/api/operations-2.html#post__hook__token
 - cronly:op/post__webhooks_clerk: POST /webhooks/clerk https://cronly.org/docs/api/operations-2.html#post__webhooks_clerk
 - cronly:op/put__api_actions__name: PUT /api/actions/{name} https://cronly.org/docs/api/operations-2.html#put__api_actions__name
@@ -226,6 +227,7 @@
 - cronly:error/invalid_state: invalid_state https://cronly.org/docs/api/errors.html#invalid_state
 - cronly:error/invalid_success_rule: invalid_success_rule https://cronly.org/docs/api/errors.html#invalid_success_rule
 - cronly:error/invalid_template: invalid_template https://cronly.org/docs/api/errors.html#invalid_template
+- cronly:error/invalid_terminal_port: invalid_terminal_port https://cronly.org/docs/api/errors.html#invalid_terminal_port
 - cronly:error/invalid_text: invalid_text https://cronly.org/docs/api/errors.html#invalid_text
 - cronly:error/invalid_timeout: invalid_timeout https://cronly.org/docs/api/errors.html#invalid_timeout
 - cronly:error/invalid_trigger: invalid_trigger https://cronly.org/docs/api/errors.html#invalid_trigger
@@ -233,7 +235,7 @@
 - cronly:error/invalid_url: invalid_url https://cronly.org/docs/api/errors.html#invalid_url
 - cronly:error/invalid_value: invalid_value https://cronly.org/docs/api/errors.html#invalid_value
 - cronly:error/invalid_verify: invalid_verify https://cronly.org/docs/api/errors.html#invalid_verify
-- cronly:error/invalid_wait: invalid_wait https://cronly.org/docs/api/errors.html#invalid_wait
+- cronly:error/invalid_wait: invalid_wait https://cronly.org/docs/api/errors-2.html#invalid_wait
 - cronly:error/invalid_watch: invalid_watch https://cronly.org/docs/api/errors-2.html#invalid_watch
 - cronly:error/invalid_window: invalid_window https://cronly.org/docs/api/errors-2.html#invalid_window
 - cronly:error/job_access_exists: job_access_exists https://cronly.org/docs/api/errors-2.html#job_access_exists

@@ -94,3 +94,47 @@ it.each([0, 345601, 1.5, '345600'])('refuses invalid approval window %s without 
   expect((await call('/api/dba/link/start', { approval_timeout_seconds })).status).toBe(400);
   expect(await storage.list({ prefix: 'dba-oidc:' })).toEqual(new Map());
 });
+
+async function returnToTerminal(start, acct) {
+  const params = issuer.authorize(start.body.url, { acct });
+  const callback = await worker.fetch(new Request(
+    `https://cronly.org/auth/dba/callback?${new URLSearchParams(params)}`
+  ), env);
+  return { callback, code: params.code, signedState: params.state };
+}
+
+it('hands the verified first-link callback to the terminal and charges only at finish', async () => {
+  env.TOKEN_SIGNING_KEY = 'test-only-key';
+  env.TALLY.fund('verified-payer', 10000);
+  const start = await call('/api/dba/link/start', { terminal_port: 53001 });
+  const { callback, code } = await returnToTerminal(start, 'verified-payer');
+  expect(callback.status).toBe(303);
+  expect(callback.headers.get('Referrer-Policy')).toBe('no-referrer');
+  const local = new URL(callback.headers.get('Location'));
+  expect(local.origin).toBe('http://127.0.0.1:53001');
+  expect(local.pathname).toBe('/dba/callback');
+  expect(local.searchParams.get('code')).toBe(code);
+  expect(local.searchParams.get('state')).toBe(start.body.terminal_state);
+  expect(await storage.get('dba-link')).toBeUndefined();
+  expect(env.TALLY.calls).toEqual([]);
+  const finish = await call('/api/dba/link/finish', Object.fromEntries(local.searchParams));
+  expect(finish).toMatchObject({
+    status: 200, body: { dba_account: 'verified-payer', cost_microdollars: price('dba_link') }
+  });
+  expect((await call('/api/dba/link/finish', Object.fromEntries(local.searchParams))).status).toBe(400);
+});
+
+it('declines invalid ports and altered or expired terminal state', async () => {
+  env.TOKEN_SIGNING_KEY = 'test-only-key';
+  const bad = await call('/api/dba/link/start', { terminal_port: '53001' });
+  expect(bad).toMatchObject({ status: 400, body: { code: 'invalid_terminal_port' } });
+  expect(await storage.list({ prefix: 'dba-oidc:' })).toEqual(new Map());
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const start = await call('/api/dba/link/start', { terminal_port: 53001 });
+  const { signedState } = await returnToTerminal(start, 'verified-payer');
+  const altered = await worker.fetch(new Request(`https://cronly.org/auth/dba/callback?state=${signedState}invalid`), env);
+  expect(altered.status).toBe(400);
+  expect(altered.headers.has('Location')).toBe(false);
+  vi.setSystemTime(start.body.expires_at);
+  expect((await returnToTerminal(start, 'verified-payer')).callback.status).toBe(400);
+});

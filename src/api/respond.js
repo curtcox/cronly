@@ -22,7 +22,8 @@ async function admitRequest(request, env, path) {
     path.startsWith('/webhooks/') ||
     path.startsWith('/hook/') ||
     path === '/.well-known/devicebasedauth.json' ||
-    path === '/mcp';
+    path === '/mcp' ||
+    path === '/auth/dba/callback';
   if (env.PUBLIC_LIMITER && limited) {
     const key = request.headers.get('CF-Connecting-IP') || 'local';
     const result = await env.PUBLIC_LIMITER.limit({ key });
@@ -52,8 +53,6 @@ function fetchAsset(request, assets, path) {
   // Resolve directory indexes internally so public docs URLs stay stable.
   const assetUrl = new URL(request.url);
   if (path.endsWith('/')) assetUrl.pathname += 'index.html';
-  // The DBA redirect URI is extensionless; the workspace handles the callback.
-  if (path === '/auth/dba/callback') assetUrl.pathname = '/app.html';
   return assets.fetch(new Request(assetUrl, request));
 }
 

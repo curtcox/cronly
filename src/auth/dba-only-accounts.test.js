@@ -57,6 +57,26 @@ async function signInWithDba(acct) {
   });
 }
 
+it('creates a DBA-only account from a loopback callback and preserves the workspace callback', async () => {
+  const started = await req('POST', '/api/auth/dba/start', { body: { terminal_port: 53001 } });
+  const params = dba.authorize(started.body.url, { acct: 'acct_terminal' });
+  const callback = await worker.fetch(new Request(
+    `${ORIGIN}/auth/dba/callback?${new URLSearchParams(params)}`
+  ), env);
+  expect(callback.status).toBe(303);
+  const local = new URL(callback.headers.get('Location'));
+  expect(local.origin).toBe('http://127.0.0.1:53001');
+  const finish = await req('POST', '/api/auth/dba/finish', {
+    body: { ...Object.fromEntries(local.searchParams), ticket: started.body.ticket }
+  });
+  expect(finish).toMatchObject({ status: 200, body: { account: 'dba_acct_terminal', created: true } });
+
+  env.ASSETS = { fetch: vi.fn(async () => new Response('workspace')) };
+  const regular = await worker.fetch(new Request(`${ORIGIN}/auth/dba/callback?state=old-state`), env);
+  expect(await regular.text()).toBe('workspace');
+  expect(new URL(env.ASSETS.fetch.mock.calls[0][0].url).pathname).toBe('/app.html');
+});
+
 describe('DBA-only accounts (no Clerk) and unified session read pricing', () => {
   it('creates an account via DBA OIDC sign-in without Clerk and reaches every ACCOUNT_SESSION route', async () => {
     const first = await signInWithDba('acct_solo');

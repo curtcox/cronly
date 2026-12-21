@@ -91,6 +91,32 @@ device binding. Connector tokens DBA issues AI clients for `https://cronly.org/m
 - **Retries** a credential's runs queued re-check it before they are reserved: unlinked,
   expired or revoked (status list or webhook) credentials have their retries dropped.
 
+## Set up an account from a terminal
+
+Run the helper from this checkout. Open its approval URL in a browser on the same computer and
+approve at devicebasedauth.org. The registered callback returns the one-time code to the waiting
+loopback listener. The terminal completes the existing sign-in or link flow.
+
+```sh
+session="$(node scripts/dba-terminal.mjs)"
+```
+
+This opens the account already linked to your DBA identity or creates a DBA-only account. It
+writes the 12-hour revocable session token to stdout for capture or direct storage. For an
+existing cronly account, supply that account's session to the linking command:
+
+```sh
+CRONLY_SESSION_TOKEN="$session" node scripts/dba-terminal.mjs --link
+```
+
+Set `--wait` in seconds if needed. Sign-in lasts up to 900 seconds. Linking can wait up to
+345600 seconds. First-link funding and charges are identical to the workspace flow.
+
+A terminal client can pass its bound IPv4 loopback port as `terminal_port` to the existing start
+route. Check that the callback's state matches the returned `terminal_state`, then POST the code
+and state to the matching finish route. Include the start ticket for sign-in or the same account
+authorization for linking.
+
 ## Grants that need DBA online
 
 Grants with `require.step_up`, `require.gates`, `require.online` or `limits.uses`, and actions
