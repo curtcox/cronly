@@ -18,20 +18,54 @@ export const PROSE_IDENTITY = '@prose';
 export const PROSE_STATE = 'dba:prose:state';
 const encryptionName = job => job === PROSE_IDENTITY ? 'dba:prose:identity' : `dba:job:${validateName(job)}:identity`;
 
+function assertValidJobGrant(grant, wanted) {
+  const namespace = grant.actions[0].split(':')[0];
+  assert(
+    namespace !== 'dba' || grant.actions.every(action => DBA_JOB_ACTIONS.includes(action)),
+    'invalid_job_access',
+    'A job grant on devicebasedauth.org may only allow dba:models:invoke'
+  );
+  assert(
+    wanted.delete(namespace) &&
+      grant.actions.length <= 16 &&
+      grant.actions.every(action => action.startsWith(`${namespace}:`) && !action.includes('*') && !action.endsWith(':session')),
+    'invalid_job_access',
+    'Job grants need explicit actions for their audience, without sign-in permissions'
+  );
+  const budget = grant.limits?.spend_usd_per_month;
+  assert(
+    typeof budget === 'number' &&
+      budget >= 0 &&
+      Number.isSafeInteger(Math.round(budget * 1000000)) &&
+      Number(budget.toFixed(6)) === budget,
+    'invalid_job_access',
+    'Each site needs a finite monthly budget in whole micro-dollars'
+  );
+}
+
 /** Bound the broker's request to explicit sibling actions and finite per-site monthly budgets. */
 export function normalizeJobAccess(value) {
-  assert(value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(key => ['aud', 'grants', 'lifetime_seconds'].includes(key)), 'invalid_job_access', 'Expected aud, grants and optional lifetime_seconds');
+  assert(
+    value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      Object.keys(value).every(key => ['aud', 'grants', 'lifetime_seconds'].includes(key)),
+    'invalid_job_access',
+    'Expected aud, grants and optional lifetime_seconds'
+  );
   const { aud, grants } = value;
-  assert(Array.isArray(aud) && aud.length > 0 && aud.length <= 4 && new Set(aud).size === aud.length && aud.every(name => Object.hasOwn(NAMESPACES, name)), 'invalid_job_access', 'Choose up to four distinct first-party or vendor audiences');
+  assert(
+    Array.isArray(aud) &&
+      aud.length > 0 &&
+      aud.length <= 4 &&
+      new Set(aud).size === aud.length &&
+      aud.every(name => Object.hasOwn(NAMESPACES, name)),
+    'invalid_job_access',
+    'Choose up to four distinct first-party or vendor audiences'
+  );
   assert(validateGrants(grants).length === 0 && grants.length === aud.length, 'invalid_job_access', 'Use one valid grant per audience');
   const wanted = new Set(aud.map(name => NAMESPACES[name]));
-  for (const grant of grants) {
-    const namespace = grant.actions[0].split(':')[0];
-    assert(namespace !== 'dba' || grant.actions.every(action => DBA_JOB_ACTIONS.includes(action)), 'invalid_job_access', 'A job grant on devicebasedauth.org may only allow dba:models:invoke');
-    assert(wanted.delete(namespace) && grant.actions.length <= 16 && grant.actions.every(action => action.startsWith(`${namespace}:`) && !action.includes('*') && !action.endsWith(':session')), 'invalid_job_access', 'Job grants need explicit actions for their audience, without sign-in permissions');
-    const budget = grant.limits?.spend_usd_per_month;
-    assert(typeof budget === 'number' && budget >= 0 && Number.isSafeInteger(Math.round(budget * 1000000)) && Number(budget.toFixed(6)) === budget, 'invalid_job_access', 'Each site needs a finite monthly budget in whole micro-dollars');
-  }
+  for (const grant of grants) assertValidJobGrant(grant, wanted);
   const lifetime = value.lifetime_seconds ?? 30 * 86400;
   assert(Number.isInteger(lifetime) && lifetime >= 3600 && lifetime <= 30 * 86400, 'invalid_job_access', 'Job credential lifetime must be 1 hour to 30 days');
   assert(new TextEncoder().encode(JSON.stringify(value)).length <= 4096, 'invalid_job_access', 'Job access settings must fit within 4 KiB');

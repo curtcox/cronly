@@ -66,33 +66,59 @@ export function upcoming(config, from, to, limit = 100) {
   const truncated = cursors.some(c => c.next && +c.next < to);
   return { items, truncated, window_total_microdollars: windowTotal, subtotal_microdollars: items.reduce((sum, r) => sum + r.price_microdollars, 0) };
 }
+function webhookDailyRate(name, webhookRuns, now) {
+  const recent = Array.isArray(webhookRuns)
+    ? webhookRuns.filter(r => r.job === name && r.created_at >= now - 7 * 86400000).length
+    : (ownValue(webhookRuns, name) ?? 0);
+  return recent / 7;
+}
+
+function sumMonthlyBudgeted(months, currentMonth, job, balance, name) {
+  let monthly = 0;
+  for (const [month, amount] of Object.entries(months)) {
+    const spent = month === currentMonth ? (ownValue(balance.spend_by_job, name) ?? 0) : 0;
+    monthly += job.budget.month == null ? amount : Math.min(amount, Math.max(0, job.budget.month - spent));
+  }
+  return monthly;
+}
+
+function projectJob(name, job, action, balance, webhookRuns, now) {
+  const from = now;
+  const to = now + 30 * 86400000;
+  const todayStart = Math.floor(now / 86400000) * 86400000;
+  const currentMonth = new Date(now).toISOString().slice(0, 7);
+  // Activity counters combine manual and webhook runs. Use the webhook
+  // maximum when no schedule exists so this estimate covers either trigger.
+  const runPrice = price(job.cron ? 'run' : 'hook', action) - (action.type === 'javascript' ? PRICES.jsActivation : 0);
+  const webhookRate = job.cron ? 0 : webhookDailyRate(name, webhookRuns, now);
+  const months = {};
+  let count = 0;
+  for (let day = todayStart; day < to; day += 86400000) {
+    const start = Math.max(day, from);
+    const end = Math.min(day + 86400000, to);
+    const dayCount = job.cron ? countFires(job.cron, job.timezone, start, end) : (webhookRate * (end - start)) / 86400000;
+    count += dayCount;
+    let amount = Math.ceil(dayCount * runPrice) + (dayCount > 0 && action.type === 'javascript' ? PRICES.jsActivation : 0);
+    if (job.budget.day != null) {
+      const spentToday = day === todayStart ? (ownValue(balance.spend_today_by_job, name) ?? 0) : 0;
+      amount = Math.min(amount, Math.max(0, job.budget.day - spentToday));
+    }
+    const month = new Date(day).toISOString().slice(0, 7);
+    months[month] = (months[month] || 0) + amount;
+  }
+  const monthly = sumMonthlyBudgeted(months, currentMonth, job, balance, name);
+  return { job: name, runs_30_days: Math.ceil(count), monthly_microdollars: monthly, daily_microdollars: Math.ceil(monthly / 30) };
+}
+
 /** Forecast scheduled maximum spend, capped by each job's UTC budget. */
 export function projection(config, balance, webhookRuns = [], now = Date.now()) {
-  const from = now; const to = now + 30 * 86400000; const jobs = [];
+  const jobs = [];
   for (const [name, job] of Object.entries(config.jobs)) {
     if (!job.enabled) continue;
-    const action = config.actions[job.action];
-    // Activity counters combine manual and webhook runs. Use the webhook
-    // maximum when no schedule exists so this estimate covers either trigger.
-    const runPrice = price(job.cron ? 'run' : 'hook', action) - (action.type === 'javascript' ? PRICES.jsActivation : 0);
-    const months = {}; let count = 0;
-    for (let day = Math.floor(from / 86400000) * 86400000; day < to; day += 86400000) {
-      const start = Math.max(day, from); const end = Math.min(day + 86400000, to);
-      const dayCount = job.cron ? countFires(job.cron, job.timezone, start, end) : (Array.isArray(webhookRuns) ? webhookRuns.filter(r => r.job === name && r.created_at >= now - 7 * 86400000).length : ownValue(webhookRuns, name) ?? 0) / 7 * (end - start) / 86400000;
-      count += dayCount;
-      let amount = Math.ceil(dayCount * runPrice) + (dayCount > 0 && action.type === 'javascript' ? PRICES.jsActivation : 0);
-      if (job.budget.day != null) amount = Math.min(amount, Math.max(0, job.budget.day - (day === Math.floor(now / 86400000) * 86400000 ? ownValue(balance.spend_today_by_job, name) ?? 0 : 0)));
-      const month = new Date(day).toISOString().slice(0, 7);
-      months[month] = (months[month] || 0) + amount;
-    }
-    let monthly = 0;
-    for (const [month, amount] of Object.entries(months)) {
-      const spent = month === new Date(now).toISOString().slice(0, 7) ? ownValue(balance.spend_by_job, name) ?? 0 : 0;
-      monthly += job.budget.month == null ? amount : Math.min(amount, Math.max(0, job.budget.month - spent));
-    }
-    jobs.push({ job: name, runs_30_days: Math.ceil(count), monthly_microdollars: monthly, daily_microdollars: Math.ceil(monthly / 30) });
+    jobs.push(projectJob(name, job, config.actions[job.action], balance, webhookRuns, now));
   }
-  const monthly = jobs.reduce((sum, j) => sum + j.monthly_microdollars, 0); const daily = Math.ceil(monthly / 30);
+  const monthly = jobs.reduce((sum, j) => sum + j.monthly_microdollars, 0);
+  const daily = Math.ceil(monthly / 30);
   const available = balance.balance_microdollars - balance.held_microdollars;
   const days = daily ? available / daily : null;
   return {

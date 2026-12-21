@@ -169,13 +169,65 @@ function gmailRaw(p) {
   return b64url(`To: ${p.to.join(', ')}\r\nSubject: ${subject}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${p.body}`);
 }
 
+const PARAM_VALIDATORS = Object.freeze({
+  id: (value, name) =>
+    assert(typeof value === 'string' && value.length >= 1 && value.length <= 512, 'invalid_params', `${name} must be an id (or a template giving one)`),
+  text: (value, name) =>
+    assert(typeof value === 'string' && value.length <= TEXT_MAX, 'invalid_params', `${name} must be text up to ${TEXT_MAX} characters`),
+  list: (value, name) =>
+    assert(
+      Array.isArray(value) && value.length >= 1 && value.length <= 50 && value.every(v => typeof v === 'string' && v.length <= 512),
+      'invalid_params',
+      `${name} must list 1–50 strings`
+    ),
+  row: (value, name) =>
+    assert(
+      Array.isArray(value) &&
+        value.length >= 1 &&
+        value.length <= 100 &&
+        value.every(v => v === null || ['string', 'number', 'boolean'].includes(typeof v)),
+      'invalid_params',
+      `${name} must be 1–100 cells`
+    ),
+  object: (value, name) =>
+    assert(
+      value && typeof value === 'object' && !Array.isArray(value) && new TextEncoder().encode(JSON.stringify(value)).length <= JSON_MAX,
+      'invalid_params',
+      `${name} must be a JSON object up to 8 KiB`
+    )
+});
+
 function checkKind(kind, value, name) {
   const base = kind.replace(/\?$/, '');
-  if (base === 'id') assert(typeof value === 'string' && value.length >= 1 && value.length <= 512, 'invalid_params', `${name} must be an id (or a template giving one)`);
-  else if (base === 'text') assert(typeof value === 'string' && value.length <= TEXT_MAX, 'invalid_params', `${name} must be text up to ${TEXT_MAX} characters`);
-  else if (base === 'list') assert(Array.isArray(value) && value.length >= 1 && value.length <= 50 && value.every(v => typeof v === 'string' && v.length <= 512), 'invalid_params', `${name} must list 1–50 strings`);
-  else if (base === 'row') assert(Array.isArray(value) && value.length >= 1 && value.length <= 100 && value.every(v => v === null || ['string', 'number', 'boolean'].includes(typeof v)), 'invalid_params', `${name} must be 1–100 cells`);
-  else assert(value && typeof value === 'object' && !Array.isArray(value) && new TextEncoder().encode(JSON.stringify(value)).length <= JSON_MAX, 'invalid_params', `${name} must be a JSON object up to 8 KiB`);
+  const validator = PARAM_VALIDATORS[base] || PARAM_VALIDATORS.object;
+  validator(value, name);
+}
+
+function normalizeRawProviderRequest(value, timeout) {
+  const method = value.method || 'GET';
+  assert(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method), 'invalid_method', 'Invalid method');
+  assert(
+    typeof value.path === 'string' &&
+      RAW_PATH.test(value.path.replace(/\{\{[^}]+\}\}/g, 'x').replace(/\?.*$/, '')) &&
+      !value.path.includes('..'),
+    'invalid_path',
+    'path must be a vendor API path, e.g. repos/acme/api/issues'
+  );
+  assert(
+    value.body === undefined ||
+      (value.body && typeof value.body === 'object' && new TextEncoder().encode(JSON.stringify(value.body)).length <= JSON_MAX),
+    'invalid_body',
+    'body must be a JSON value up to 8 KiB'
+  );
+  assert(!references([value.path, value.body ?? '']).some(r => r.type === 'secret'), 'invalid_params', 'Provider actions cannot send secrets to the vendor');
+  return {
+    type: value.type,
+    operation: 'request',
+    method,
+    path: value.path.replace(/^\/+/, ''),
+    ...(value.body !== undefined ? { body: structuredClone(value.body) } : {}),
+    timeout_seconds: timeout
+  };
 }
 
 /** Normalize a saved provider action; refuses unknown operations, parameters and secrets. */
@@ -185,23 +237,22 @@ export function normalizeProviderAction(value) {
   assert(Number.isInteger(timeout) && timeout >= 1 && timeout <= 30, 'invalid_timeout', 'Timeout must be 1–30 seconds');
   const params = value.params ?? {};
   assert(params && typeof params === 'object' && !Array.isArray(params), 'invalid_params', 'params must be an object');
-  if (value.operation === 'request') {
-    const method = value.method || 'GET';
-    assert(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(method), 'invalid_method', 'Invalid method');
-    assert(typeof value.path === 'string' && RAW_PATH.test(value.path.replace(/\{\{[^}]+\}\}/g, 'x').replace(/\?.*$/, '')) && !value.path.includes('..'), 'invalid_path', 'path must be a vendor API path, e.g. repos/acme/api/issues');
-    assert(value.body === undefined || (value.body && typeof value.body === 'object' && new TextEncoder().encode(JSON.stringify(value.body)).length <= JSON_MAX), 'invalid_body', 'body must be a JSON value up to 8 KiB');
-    assert(!references([value.path, value.body ?? '']).some(r => r.type === 'secret'), 'invalid_params', 'Provider actions cannot send secrets to the vendor');
-    return { type: value.type, operation: 'request', method, path: value.path.replace(/^\/+/, ''), ...(value.body !== undefined ? { body: structuredClone(value.body) } : {}), timeout_seconds: timeout };
-  }
+  if (value.operation === 'request') return normalizeRawProviderRequest(value, timeout);
   const op = Object.hasOwn(vendor.ops, value.operation) ? vendor.ops[value.operation] : null;
   assert(op, 'invalid_operation', `operation must be one of ${[...Object.keys(vendor.ops), 'request'].join(', ')}`);
-  for (const name of Object.keys(params)) assert(Object.hasOwn(op.params, name), 'invalid_params', `Unknown parameter ${name} for ${value.operation}`);
+  for (const name of Object.keys(params)) {
+    assert(Object.hasOwn(op.params, name), 'invalid_params', `Unknown parameter ${name} for ${value.operation}`);
+  }
   for (const [name, kind] of Object.entries(op.params)) {
-    if (params[name] === undefined || params[name] === null) { assert(kind.endsWith('?'), 'invalid_params', `${name} is required`); continue; }
+    if (params[name] === undefined || params[name] === null) {
+      assert(kind.endsWith('?'), 'invalid_params', `${name} is required`);
+      continue;
+    }
     checkKind(kind, params[name], name);
   }
   assert(!references(params).some(r => r.type === 'secret'), 'invalid_params', 'Provider actions cannot send secrets to the vendor');
-  return { type: value.type, operation: value.operation, params: structuredClone(Object.fromEntries(Object.entries(params).filter(([, v]) => v !== null && v !== undefined))), timeout_seconds: timeout };
+  const cleaned = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== null && v !== undefined));
+  return { type: value.type, operation: value.operation, params: structuredClone(cleaned), timeout_seconds: timeout };
 }
 
 /** Deep-render string leaves (arrays and objects of strings). */

@@ -26,34 +26,90 @@ const LINK = /^lnk_[0-9A-Z]{16}$/;
 
 const START_ONLY = ['agent_version', 'environment_id', 'prompt', 'outcome_rubric', 'budget_cents', 'wait', 'link'];
 
+function normalizeResultAgentSession(value) {
+  // Finishes a session another run started with wait: false, when its webhook arrives.
+  const extra = START_ONLY.filter(k => value[k] !== undefined && value[k] !== null);
+  assert(!extra.length, 'invalid_mode', `A result action reads a session another run started; leave out ${extra.join(', ')}`);
+  const timeout = value.timeout_seconds ?? 30;
+  assert(Number.isInteger(timeout) && timeout >= 5 && timeout <= 60, 'invalid_timeout', 'Timeout must be 5–60 seconds');
+  return { type: 'agent_session', provider: 'anthropic', mode: 'result', agent: value.agent, timeout_seconds: timeout };
+}
+
+function assertSessionPrompts(value) {
+  assert(
+    typeof value.prompt === 'string' && value.prompt.length > 0 && value.prompt.length <= 32768,
+    'invalid_prompt',
+    'prompt must be 1–32768 characters'
+  );
+  assert(
+    value.outcome_rubric === undefined ||
+      value.outcome_rubric === null ||
+      (typeof value.outcome_rubric === 'string' && value.outcome_rubric.length > 0 && value.outcome_rubric.length <= 16384),
+    'invalid_prompt',
+    'outcome_rubric must be at most 16384 characters'
+  );
+  for (const ref of references([value.prompt, value.outcome_rubric || ''])) {
+    assert(
+      !['secret', 'input'].includes(ref.type),
+      'invalid_prompt',
+      'Prompts cannot contain secrets or trigger input; the run input is sent to the agent separately, as data'
+    );
+  }
+}
+
+function assertSessionOptions(value) {
+  assert(
+    value.agent_version === undefined ||
+      value.agent_version === null ||
+      (Number.isSafeInteger(value.agent_version) && value.agent_version >= 1),
+    'invalid_agent',
+    'agent_version must be a positive whole number'
+  );
+  assert(
+    typeof value.environment_id === 'string' && ENVIRONMENT.test(value.environment_id),
+    'invalid_environment',
+    'environment_id must be a Managed Agents environment id (env_…)'
+  );
+  const budget = value.budget_cents;
+  assert(
+    budget === undefined || budget === null || (Number.isSafeInteger(budget) && budget >= 1 && budget <= 100000),
+    'invalid_budget',
+    "budget_cents (the session's spend cap at Anthropic) must be 1–100000"
+  );
+  assert(value.wait === undefined || typeof value.wait === 'boolean', 'invalid_wait', 'wait must be true or false');
+  assert(
+    value.link === undefined || value.link === null || (typeof value.link === 'string' && LINK.test(value.link)),
+    'invalid_link',
+    'link must be a devicebasedauth.org provider link id (lnk_…)'
+  );
+}
+
 /** Normalize a saved `agent_session` action. */
 export function normalizeAgentSessionAction(value) {
-  assert(value.provider === undefined || value.provider === 'anthropic', 'invalid_provider', 'provider must be anthropic (OpenAI agent sessions are not available yet)');
+  assert(
+    value.provider === undefined || value.provider === 'anthropic',
+    'invalid_provider',
+    'provider must be anthropic (OpenAI agent sessions are not available yet)'
+  );
   assert(typeof value.agent === 'string' && AGENT.test(value.agent), 'invalid_agent', 'agent must be one of your Managed Agents ids (agent_…)');
   assert(value.mode === undefined || value.mode === 'start' || value.mode === 'result', 'invalid_mode', 'mode must be start or result');
-  if (value.mode === 'result') {
-    // Finishes a session another run started with wait: false, when its webhook arrives.
-    const extra = START_ONLY.filter(k => value[k] !== undefined && value[k] !== null);
-    assert(!extra.length, 'invalid_mode', `A result action reads a session another run started; leave out ${extra.join(', ')}`);
-    const timeout = value.timeout_seconds ?? 30;
-    assert(Number.isInteger(timeout) && timeout >= 5 && timeout <= 60, 'invalid_timeout', 'Timeout must be 5–60 seconds');
-    return { type: 'agent_session', provider: 'anthropic', mode: 'result', agent: value.agent, timeout_seconds: timeout };
-  }
-  assert(value.agent_version === undefined || value.agent_version === null || (Number.isSafeInteger(value.agent_version) && value.agent_version >= 1), 'invalid_agent', 'agent_version must be a positive whole number');
-  assert(typeof value.environment_id === 'string' && ENVIRONMENT.test(value.environment_id), 'invalid_environment', 'environment_id must be a Managed Agents environment id (env_…)');
-  assert(typeof value.prompt === 'string' && value.prompt.length > 0 && value.prompt.length <= 32768, 'invalid_prompt', 'prompt must be 1–32768 characters');
-  assert(value.outcome_rubric === undefined || value.outcome_rubric === null || (typeof value.outcome_rubric === 'string' && value.outcome_rubric.length > 0 && value.outcome_rubric.length <= 16384), 'invalid_prompt', 'outcome_rubric must be at most 16384 characters');
-  for (const ref of references([value.prompt, value.outcome_rubric || ''])) assert(!['secret', 'input'].includes(ref.type), 'invalid_prompt', 'Prompts cannot contain secrets or trigger input; the run input is sent to the agent separately, as data');
-  const budget = value.budget_cents;
-  assert(budget === undefined || budget === null || (Number.isSafeInteger(budget) && budget >= 1 && budget <= 100000), 'invalid_budget', 'budget_cents (the session\'s spend cap at Anthropic) must be 1–100000');
-  assert(value.wait === undefined || typeof value.wait === 'boolean', 'invalid_wait', 'wait must be true or false');
+  if (value.mode === 'result') return normalizeResultAgentSession(value);
+  assertSessionOptions(value);
+  assertSessionPrompts(value);
   const timeout = value.timeout_seconds ?? 60;
   assert(Number.isInteger(timeout) && timeout >= 5 && timeout <= 60, 'invalid_timeout', 'Timeout must be 5–60 seconds');
-  assert(value.link === undefined || value.link === null || (typeof value.link === 'string' && LINK.test(value.link)), 'invalid_link', 'link must be a devicebasedauth.org provider link id (lnk_…)');
   return {
-    type: 'agent_session', provider: 'anthropic', agent: value.agent, ...(value.agent_version ? { agent_version: value.agent_version } : {}), environment_id: value.environment_id,
-    prompt: value.prompt, ...(value.outcome_rubric ? { outcome_rubric: value.outcome_rubric } : {}), ...(budget ? { budget_cents: budget } : {}),
-    wait: value.wait !== false, timeout_seconds: timeout, ...(value.link ? { link: value.link } : {})
+    type: 'agent_session',
+    provider: 'anthropic',
+    agent: value.agent,
+    ...(value.agent_version ? { agent_version: value.agent_version } : {}),
+    environment_id: value.environment_id,
+    prompt: value.prompt,
+    ...(value.outcome_rubric ? { outcome_rubric: value.outcome_rubric } : {}),
+    ...(value.budget_cents ? { budget_cents: value.budget_cents } : {}),
+    wait: value.wait !== false,
+    timeout_seconds: timeout,
+    ...(value.link ? { link: value.link } : {})
   };
 }
 

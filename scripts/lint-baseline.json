@@ -231,24 +231,15 @@
       "max-statements-per-line": 1
     },
     "src/services/agent-session-action.js": {
-      "complexity": 1,
-      "max-len": 11,
+      "max-len": 3,
       "max-statements-per-line": 1
     },
     "src/services/ai-action.js": {
-      "complexity": 2,
-      "max-len": 9,
-      "max-statements-per-line": 2
-    },
-    "src/services/config.js": {
-      "complexity": 1,
-      "max-len": 1,
-      "max-statements-per-line": 1
+      "max-len": 4
     },
     "src/services/cost-monitor.js": {
-      "complexity": 1,
-      "max-len": 7,
-      "max-statements-per-line": 6
+      "max-len": 4,
+      "max-statements-per-line": 1
     },
     "src/services/cron.js": {
       "max-len": 2,
@@ -261,13 +252,7 @@
       "max-statements-per-line": 3
     },
     "src/services/definitions.js": {
-      "complexity": 1,
-      "max-len": 8,
-      "max-statements-per-line": 5
-    },
-    "src/services/destinations.js": {
-      "complexity": 1,
-      "max-len": 2,
+      "max-len": 1,
       "max-statements-per-line": 2
     },
     "src/services/docs-mcp.js": {
@@ -278,13 +263,7 @@
       "max-statements-per-line": 1
     },
     "src/services/job-identity.js": {
-      "complexity": 1,
-      "max-len": 8
-    },
-    "src/services/job-transport.js": {
-      "complexity": 1,
-      "max-len": 5,
-      "max-statements-per-line": 4
+      "max-len": 3
     },
     "src/services/llm.js": {
       "max-len": 2,
@@ -297,18 +276,14 @@
       "max-len": 6
     },
     "src/services/openapi.js": {
-      "complexity": 1,
       "max-len": 5
     },
     "src/services/provider-action.js": {
-      "complexity": 2,
-      "max-len": 9,
-      "max-statements-per-line": 3
+      "max-statements-per-line": 2
     },
     "src/services/reporting.js": {
-      "complexity": 1,
-      "max-len": 8,
-      "max-statements-per-line": 14
+      "max-len": 6,
+      "max-statements-per-line": 10
     },
     "src/services/run-pagination.js": {
       "max-len": 2
