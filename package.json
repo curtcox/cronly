@@ -14,6 +14,7 @@
     "check:file-sizes": "node scripts/check-file-sizes.mjs",
     "check:duplication": "node scripts/check-duplication.mjs",
     "check:layers": "node scripts/check-layers.mjs",
+    "check:lint-ratchet": "node scripts/check-lint-ratchet.mjs",
     "test": "vitest run",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
