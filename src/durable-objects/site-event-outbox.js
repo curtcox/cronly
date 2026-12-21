@@ -4,6 +4,7 @@ import { digest } from '../utils/crypto.js';
 import { siteEventSigningReady } from '../services/site-events.js';
 import { funds } from './ledger.js';
 import { metered } from './metered.js';
+import { claimOutboxEntry } from './outbox.js';
 
 export const SITE_EVENT_OUTBOX = 'evout:';
 const CONSENT = 'site-events';
@@ -114,12 +115,14 @@ export async function rearmLowBalance(tx) {
 
 /** Move one staged event to the queue per call (the alarm repeats while any remain). */
 export async function flushSiteEvent(object) {
-  const message = await object.storage.transaction(async tx => {
-    const [entry] = await tx.list({ prefix: SITE_EVENT_OUTBOX, limit: 1 });
-    if (!entry) return null;
-    await tx.delete(entry[0]); return entry[1];
-  });
+  const message = await claimOutboxEntry(object.storage, SITE_EVENT_OUTBOX);
   // Lost only if the queue refuses it: the fee was for an attempt cronly could not make.
-  if (message) { try { await object.env.RUN_QUEUE.send(message); } catch { /* bounded loss, never a retry loop */ } }
+  if (message) {
+    try {
+      await object.env.RUN_QUEUE.send(message);
+    } catch {
+      /* bounded loss, never a retry loop */
+    }
+  }
   return object.storage.transaction(async tx => (await tx.list({ prefix: SITE_EVENT_OUTBOX, limit: 1 })).size > 0);
 }

@@ -2,6 +2,7 @@
 // separate expiry index; deleting many jobs cannot make every run alarm scan that history.
 import { assert } from '../utils/errors.js';
 import { digest } from '../utils/crypto.js';
+import { claimOutboxEntry } from './outbox.js';
 const SCHEDULE = 'dba-job-schedule';
 const OUTBOX = 'dba-job-outbox:';
 const RETIRE_WATCHDOG = 'dba-job-watchdog:';
@@ -80,15 +81,19 @@ export async function runDueJobTask(object) {
 /** Claim each outbox once before Queue.send: an ambiguous send cannot cause unbounded sends.
  * A prepaid watchdog exposes failed/interrupted delivery for owner recovery. */
 export async function flushJobTask(object) {
-  const message = await object.storage.transaction(async tx => {
-    const [entry] = await tx.list({ prefix: OUTBOX, limit: 1 });
-    if (!entry) return null;
-    await tx.delete(entry[0]); return entry[1];
-  });
+  const message = await claimOutboxEntry(object.storage, OUTBOX);
   if (message) {
-    try { await object.env.RUN_QUEUE.send(message); }
-    catch {
-      await object.storage.transaction(tx => object.dispatch(tx, { op: 'job-dba-maintenance-pause', name: message.name, jkt: message.jkt, ...(message.task === 'renew' ? { id: message.id } : { retiring: true }) }));
+    try {
+      await object.env.RUN_QUEUE.send(message);
+    } catch {
+      await object.storage.transaction(tx =>
+        object.dispatch(tx, {
+          op: 'job-dba-maintenance-pause',
+          name: message.name,
+          jkt: message.jkt,
+          ...(message.task === 'renew' ? { id: message.id } : { retiring: true })
+        })
+      );
     }
   }
   await object.storage.transaction(async tx => {

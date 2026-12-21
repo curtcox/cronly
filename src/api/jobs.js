@@ -3,6 +3,7 @@ import { assert, readJson } from '../utils/errors.js';
 import { validateName } from '../services/definitions.js';
 import { validateRunInput } from '../services/run-input.js';
 import { explainCron } from '../services/cron.js';
+import { syncJobsBestEffort } from './job-sync.js';
 
 /** Describe a cron expression without invoking a provider or billing the caller. */
 export async function cronExplain(_route, request) {
@@ -31,9 +32,7 @@ export async function toggleJob(route, request, env, auth) {
     account: auth.account, key_id: auth.key_id, via: auth.via, id: request.headers.get('Idempotency-Key') || crypto.randomUUID(),
     name: route.params.name, enabled: route.handler === 'resume-job', dry_run
   });
-  if (!dry_run) {
-    try { await doRpc(env, 'ACCOUNTS', auth.account, 'sync-jobs'); } catch { /* Durable outbox retries. */ }
-  }
+  if (!dry_run) await syncJobsBestEffort(env, auth.account);
   return result;
 }
 
@@ -60,7 +59,12 @@ export async function testAction(route, request, env, auth) {
 export async function adoptJob(route, request, env, auth) {
   const name = validateName(route.params.name);
   const dry_run = new URL(request.url).searchParams.get('dry_run') === '1';
-  const result = await doRpc(env, 'ACCOUNTS', auth.account, 'adopt-job', { account: auth.account, name, id: request.headers.get('Idempotency-Key') || crypto.randomUUID(), dry_run });
-  if (!dry_run) { try { await doRpc(env, 'ACCOUNTS', auth.account, 'sync-jobs'); } catch { /* Durable outbox retries. */ } }
+  const result = await doRpc(env, 'ACCOUNTS', auth.account, 'adopt-job', {
+    account: auth.account,
+    name,
+    id: request.headers.get('Idempotency-Key') || crypto.randomUUID(),
+    dry_run
+  });
+  if (!dry_run) await syncJobsBestEffort(env, auth.account);
   return result;
 }

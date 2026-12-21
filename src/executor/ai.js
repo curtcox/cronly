@@ -27,6 +27,36 @@ export async function readCapped(response, max = MAX_ANSWER) {
   return { text: new TextDecoder().decode(all), complete: true };
 }
 
+/** Pick present response headers by name and serialize them within the log budget. */
+export function pickResponseHeaders(response, names) {
+  const entries = names
+    .filter(name => response.headers.has(name))
+    .map(name => [name, response.headers.get(name)]);
+  return JSON.stringify(Object.fromEntries(entries)).slice(0, 2048);
+}
+
+/** Run a timeout-bounded broker/proxy fetch through guardedFetch and build the shared result base. */
+export async function fetchBrokerAnswer(request, env, accountId, timeoutSeconds, broker, meta) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
+  try {
+    const { response, subrequests } = await guardedFetch(request, env, accountId, controller.signal, 0, 6, broker);
+    const answer = await readCapped(response);
+    const response_headers = pickResponseHeaders(response, meta.headerNames);
+    const base = {
+      http_status: response.status,
+      subrequests,
+      duration_ms: Date.now() - meta.started,
+      request: meta.summary,
+      response_headers,
+      output_type: meta.outputType
+    };
+    return { response, answer, base };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 /**
  * Run an `ai` action (services/ai-action.js): render the prompt, POST it to devicebasedauth.org's
  * broker for the provider with the job's credential and a fresh DPoP proof, and turn the answer
@@ -43,29 +73,73 @@ export async function executeAi(execution, context, env, secrets) {
   // The canonical audience; local mode maps it to the configured DBA in the signer's transport.
   const url = `https://${AI_AUDIENCE}${route.path}`;
   const request = new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(action.provider === 'anthropic' ? { 'anthropic-version': '2023-06-01' } : {}) }, body });
-  const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), action.timeout_seconds * 1000);
   const started = Date.now();
-  const summary = redact(JSON.stringify({ provider: action.provider, model: action.model, url, issuer: dbaIssuer(env), max_tokens: action.max_tokens, prompt_characters: prompt.length, input_keys: Object.keys(context.input || {}) }), redactions).slice(0, 4096);
-  try {
-    const { response, subrequests } = await guardedFetch(request, env, context.account.id, controller.signal, 0, 6, broker);
-    const answer = await readCapped(response);
-    const dba = Object.fromEntries(['dba-payer', 'dba-link', 'dba-cost-microdollars', 'dba-event-cost-microdollars', 'retry-after'].filter(name => response.headers.has(name)).map(name => [name, response.headers.get(name)]));
-    const base = { http_status: response.status, subrequests, duration_ms: Date.now() - started, request: summary, response_headers: JSON.stringify(dba).slice(0, 2048), output_type: 'ai' };
-    const fail = (error, text = '') => ({ status: 'failure', error, ...base, response_excerpt: redact(text, redactions).slice(0, RESULT_MAX), content_type: 'text/plain', response_truncated: text.length > RESULT_MAX });
-    if (!answer.complete) return fail('The model answer exceeded 256 KiB');
-    let json;
-    try { json = JSON.parse(answer.text); } catch { return fail('devicebasedauth.org did not answer with JSON', answer.text); }
-    if (!response.ok) return fail(typeof json?.code === 'string' ? `${json.code}: ${String(json.error || '').slice(0, 200)}` : `Broker answered ${response.status}`, answer.text);
-    const out = aiOutput(action.provider, json);
-    if (out.refused) return fail('The model declined to answer', out.text);
-    if (out.cut) return fail('The model reached max_tokens before finishing', out.text);
-    if (action.output_schema) {
-      let value;
-      try { value = JSON.parse(out.text); } catch { return fail('The model output is not JSON', out.text); }
-      const problem = schemaProblem(action.output_schema, value);
-      if (problem) return fail(`The model output does not match output_schema: ${problem}`, out.text);
+  const summary = redact(
+    JSON.stringify({
+      provider: action.provider,
+      model: action.model,
+      url,
+      issuer: dbaIssuer(env),
+      max_tokens: action.max_tokens,
+      prompt_characters: prompt.length,
+      input_keys: Object.keys(context.input || {})
+    }),
+    redactions
+  ).slice(0, 4096);
+  const { response, answer, base } = await fetchBrokerAnswer(
+    request,
+    env,
+    context.account.id,
+    action.timeout_seconds,
+    broker,
+    {
+      started,
+      summary,
+      outputType: 'ai',
+      headerNames: ['dba-payer', 'dba-link', 'dba-cost-microdollars', 'dba-event-cost-microdollars', 'retry-after']
     }
-    const text = redact(out.text, redactions);
-    return { status: 'success', ...base, response_excerpt: text.slice(0, RESULT_MAX), content_type: action.output_schema ? 'application/json' : 'text/plain', response_truncated: text.length > RESULT_MAX };
-  } finally { clearTimeout(timeout); }
+  );
+  const fail = (error, text = '') => ({
+    status: 'failure',
+    error,
+    ...base,
+    response_excerpt: redact(text, redactions).slice(0, RESULT_MAX),
+    content_type: 'text/plain',
+    response_truncated: text.length > RESULT_MAX
+  });
+  if (!answer.complete) return fail('The model answer exceeded 256 KiB');
+  let json;
+  try {
+    json = JSON.parse(answer.text);
+  } catch {
+    return fail('devicebasedauth.org did not answer with JSON', answer.text);
+  }
+  if (!response.ok) {
+    const detail =
+      typeof json?.code === 'string'
+        ? `${json.code}: ${String(json.error || '').slice(0, 200)}`
+        : `Broker answered ${response.status}`;
+    return fail(detail, answer.text);
+  }
+  const out = aiOutput(action.provider, json);
+  if (out.refused) return fail('The model declined to answer', out.text);
+  if (out.cut) return fail('The model reached max_tokens before finishing', out.text);
+  if (action.output_schema) {
+    let value;
+    try {
+      value = JSON.parse(out.text);
+    } catch {
+      return fail('The model output is not JSON', out.text);
+    }
+    const problem = schemaProblem(action.output_schema, value);
+    if (problem) return fail(`The model output does not match output_schema: ${problem}`, out.text);
+  }
+  const text = redact(out.text, redactions);
+  return {
+    status: 'success',
+    ...base,
+    response_excerpt: text.slice(0, RESULT_MAX),
+    content_type: action.output_schema ? 'application/json' : 'text/plain',
+    response_truncated: text.length > RESULT_MAX
+  };
 }

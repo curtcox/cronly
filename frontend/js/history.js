@@ -35,16 +35,20 @@ function localDateTime(time) {
   return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
 }
 
-export async function upcomingPage() {
-  const version = state.renderVersion;
-  const from = Math.floor(Date.now() / 60000) * 60000;
-  const to = from + 86400000;
+function fetchUpcoming(from, to) {
   const query = new URLSearchParams({
     from: new Date(from).toISOString(),
     to: new Date(to).toISOString(),
     limit: '100'
   });
-  const result = await api(`/api/upcoming?${query}`);
+  return api(`/api/upcoming?${query}`);
+}
+
+export async function upcomingPage() {
+  const version = state.renderVersion;
+  const from = Math.floor(Date.now() / 60000) * 60000;
+  const to = from + 86400000;
+  const result = await fetchUpcoming(from, to);
   if (version !== state.renderVersion || currentPage() !== 'upcoming') return;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   content.innerHTML = `<h1 class="app-title">Upcoming</h1>
@@ -69,12 +73,7 @@ export async function filterUpcoming(form, data) {
     if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || to - from > 31 * 86400000) {
       throw new Error('Choose an end after the start and a window of at most 31 days.');
     }
-    const query = new URLSearchParams({
-      from: new Date(from).toISOString(),
-      to: new Date(to).toISOString(),
-      limit: '100'
-    });
-    const result = await api(`/api/upcoming?${query}`);
+    const result = await fetchUpcoming(from, to);
     if (results.isConnected) results.innerHTML = upcomingResults(result, from, to);
   } catch (error) {
     if (results.isConnected) throw error;

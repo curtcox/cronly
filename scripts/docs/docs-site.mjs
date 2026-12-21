@@ -34,30 +34,41 @@ const LIST_PAGES = {
 };
 const PACK_BYTES = 52 * 1024;
 
-/** Concept entries from docs/concepts/*.md (spec/docs-manifest.md §4.2). */
-function loadConcepts(kit, dir, site) {
+function readMarkdownFiles(kit, dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter(name => name.endsWith('.md') && name !== 'README.md')
     .sort()
-    .map(name => {
-      const { data, body } = kit.splitFrontMatter(readFileSync(join(dir, name), 'utf8'), name);
-      const slug = name.replace(/\.md$/, '');
-      const links = {};
-      for (const type of kit.LINK_TYPES)
-        if (Array.isArray(data.links?.[type]) && data.links[type].length) links[type] = [...data.links[type]];
-      return {
-        id: kit.makeId(site, 'concept', slug),
-        kind: 'concept',
-        site,
-        title: String(data.title || slug),
-        summary: String(data.summary || ''),
-        url: `/docs/concepts/${slug}.html`,
-        status: data.status || 'stable',
-        links,
-        _render: { body, file: name }
-      };
-    });
+    .map(name => ({
+      name,
+      slug: name.replace(/\.md$/, ''),
+      ...kit.splitFrontMatter(readFileSync(join(dir, name), 'utf8'), name)
+    }));
+}
+
+function collectEntryLinks(kit, data) {
+  const links = {};
+  for (const type of kit.LINK_TYPES) {
+    if (Array.isArray(data.links?.[type]) && data.links[type].length) {
+      links[type] = [...data.links[type]];
+    }
+  }
+  return links;
+}
+
+/** Concept entries from docs/concepts/*.md (spec/docs-manifest.md §4.2). */
+function loadConcepts(kit, dir, site) {
+  return readMarkdownFiles(kit, dir).map(({ name, slug, data, body }) => ({
+    id: kit.makeId(site, 'concept', slug),
+    kind: 'concept',
+    site,
+    title: String(data.title || slug),
+    summary: String(data.summary || ''),
+    url: `/docs/concepts/${slug}.html`,
+    status: data.status || 'stable',
+    links: collectEntryLinks(kit, data),
+    _render: { body, file: name }
+  }));
 }
 
 /** Guide entries from hand-written pages that carry a dba-docs block (§4.1). */
@@ -96,37 +107,29 @@ function loadGuides(kit, dir, site, urlFor) {
  * reference pages are packed, so its id links point at their final anchors.
  */
 function loadMarkdownPages(kit, dir, site) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter(name => name.endsWith('.md') && name !== 'README.md')
-    .sort()
-    .map(name => {
-      const { data, body } = kit.splitFrontMatter(readFileSync(join(dir, name), 'utf8'), name);
-      const slug = name.replace(/\.md$/, '');
-      const parsed = kit.parseId(data.id);
-      if (!parsed || parsed.site !== site || parsed.kind !== 'guide')
-        throw new Error(`${name}: id ${data.id} is not a ${site} guide id`);
-      const links = {};
-      for (const type of kit.LINK_TYPES)
-        if (Array.isArray(data.links?.[type]) && data.links[type].length) links[type] = [...data.links[type]];
-      return {
-        id: data.id,
-        kind: 'guide',
-        site,
-        title: String(data.title || slug),
-        summary: String(data.summary || ''),
-        url: `/docs/${slug}.html`,
-        status: data.status || 'stable',
-        links,
-        _render: {
-          body,
-          file: name,
-          lead: data.lead ? String(data.lead) : '',
-          search: data.search === true,
-          markdown: true
-        }
-      };
-    });
+  return readMarkdownFiles(kit, dir).map(({ name, slug, data, body }) => {
+    const parsed = kit.parseId(data.id);
+    if (!parsed || parsed.site !== site || parsed.kind !== 'guide') {
+      throw new Error(`${name}: id ${data.id} is not a ${site} guide id`);
+    }
+    return {
+      id: data.id,
+      kind: 'guide',
+      site,
+      title: String(data.title || slug),
+      summary: String(data.summary || ''),
+      url: `/docs/${slug}.html`,
+      status: data.status || 'stable',
+      links: collectEntryLinks(kit, data),
+      _render: {
+        body,
+        file: name,
+        lead: data.lead ? String(data.lead) : '',
+        search: data.search === true,
+        markdown: true
+      }
+    };
+  });
 }
 
 /** The other sites' manifests copied into the repo (sync-docs-manifests.mjs --site), one per file or shard. */

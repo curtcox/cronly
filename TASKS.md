@@ -252,7 +252,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
     deploy.yml gates on them; a scheduled job reports duplication and baseline counts so drift shows up between reviews.
     Added npm run check:arch gating ci.yml and deploy.yml, plus scripts/report-arch-trend.mjs and weekly .github/workflows/arch-trend.yml reporting duplication and baseline trends. Evidence: docs/acceptance/2026-12-20.md.
   All seven build/release architecture guardrails implemented and enforced in ci.yml, deploy.yml, npm test, and scheduled arch-trend.yml. Evidence: docs/acceptance/2026-12-20.md.
-- [/] Work down the duplication baseline to zero ^debt-duplication needs:js who:claude
+- [x] Work down the duplication baseline to zero ^debt-duplication needs:js who:claude done:2026-12-21
+  Eliminated all 7 duplicate-code clones across 6 pairs; scripts/duplication-baseline.json is now empty (0 clones, 0.00%). Verified 1,389 unit tests, lint, and check:arch.
 - [ ] Work down the ESLint complexity ratchet (complexity <= 15) to zero ^debt-complexity needs:js
 - [ ] Work down the ESLint density and line-length ratchet (max-statements-per-line and max-len) ^debt-density needs:js
 

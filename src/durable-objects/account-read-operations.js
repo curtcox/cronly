@@ -7,27 +7,34 @@ import { funds } from './ledger.js';
 import { runActivity } from './run-activity.js';
 import { topupUrl } from '../services/tally-client.js';
 
+async function currentAccountMetrics(tx) {
+  const balance = await funds(tx);
+  const state = await accountMoney(tx);
+  const day = new Date().toISOString().slice(0, 10);
+  const month = day.slice(0, 7);
+  const daily = await accountMetric(tx, day, state);
+  const monthly = await accountMetric(tx, month, state);
+  return { balance, day, month, daily, monthly };
+}
+
 export const accountReadOperations = Object.freeze({
   async 'dba-summary'(object, tx, args) {
     const profile = await tx.get('profile');
-    const { balance_microdollars, held_microdollars } = await funds(tx);
-    const state = await accountMoney(tx);
-    const day = new Date().toISOString().slice(0, 10);
-    const daily = await accountMetric(tx, day, state);
-    const monthly = await accountMetric(tx, day.slice(0, 7), state);
+    const { balance, month, daily, monthly } = await currentAccountMetrics(tx);
+    const { balance_microdollars, held_microdollars } = balance;
     const spent = Object.fromEntries(
       await Promise.all(
         summaryCredentialIds(args.credentials).map(async cid => [
           cid,
           Object.hasOwn(monthly?.budget_spent?.key || {}, cid)
             ? monthly.budget_spent.key[cid]
-            : (await tx.get(`spent:key:${cid}:${day.slice(0, 7)}`)) || 0
+            : (await tx.get(`spent:key:${cid}:${month}`)) || 0
         ])
       )
     );
     return {
       credential_spend_version: 1,
-      credential_spend_month: day.slice(0, 7),
+      credential_spend_month: month,
       spent_month_by_credential: spent,
       site: 'cronly.org',
       account: profile.id,
@@ -45,11 +52,7 @@ export const accountReadOperations = Object.freeze({
     };
   },
   async account(object, tx, _args) {
-    const { holds, ...balance } = await funds(tx);
-    const state = await accountMoney(tx);
-    const day = new Date().toISOString().slice(0, 10);
-    const daily = await accountMetric(tx, day, state);
-    const monthly = await accountMetric(tx, day.slice(0, 7), state);
+    const { balance: { holds, ...balance }, daily, monthly } = await currentAccountMetrics(tx);
     return {
       ...(await tx.get('profile')),
       ...balance,
