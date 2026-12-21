@@ -70,6 +70,11 @@ function describeOperation(route, path) {
         'application/json': { schema: { type: 'object', required: ['resource', 'authorization_servers'] } }
       }
     };
+  if (route.handler === 'prices') {
+    operation.description =
+      'Generated price list from the cost model (PRINCIPLES.md §4.1.6, §4.2.3, §4.2.4), labeled with operator and ' +
+      'platform: worst-case cost, floor-to-50%-ceiling band, published price and margin for every SKU and surcharge.';
+  }
   if (route.handler === 'books') {
     operation.description =
       'Aggregate public books for the last twelve UTC months (cronly-books/1): settled revenue, expected kept share, ' +

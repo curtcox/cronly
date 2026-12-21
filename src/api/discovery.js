@@ -2,6 +2,7 @@ import { dbaIssuer } from '../services/dba-issuer.js';
 import { topupUrl } from '../services/tally-client.js';
 import { worstCaseCost } from '../utils/cost-policy.js';
 import { OPERATIONS } from '../utils/operation-registry.js';
+import { labeledPriceList } from '../utils/price-list.js';
 import { PRICES } from '../utils/pricing.js';
 
 /** Expose the configuration and price schedule the public UI uses. */
@@ -28,6 +29,11 @@ export function siteDiscovery(_route, _request, env) {
     events_jwks_url: 'https://cronly.org/.well-known/jwks.json', service_tokens: ['joined-view'],
     credential_spend_version: 1, credential_spend_covers_recurring: true
   };
+}
+
+/** Serve the generated price list labeled with operator and platform (§4.1.6, §4.2.4). */
+export function prices(_route, _request, env) {
+  return labeledPriceList(env);
 }
 
 /** Report the running build for deployment verification. */

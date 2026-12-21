@@ -139,6 +139,71 @@
         }
       }
     },
+    "/api/prices": {
+      "get": {
+        "operationId": "get__api_prices",
+        "summary": "prices",
+        "x-access": "public",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful result; money is integer micro-dollars.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Response"
+                }
+              }
+            },
+            "headers": {
+              "X-Cost-Microdollars": {
+                "description": "Charged cost, or the original receipt cost on replay.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              },
+              "X-Balance-Microdollars": {
+                "description": "Balance when exposed in the public JSON.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Integer micro-dollars (1 USD = 1,000,000)."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credential"
+          },
+          "402": {
+            "description": "Insufficient balance or budget"
+          },
+          "403": {
+            "description": "Insufficient scope"
+          },
+          "409": {
+            "description": "Stale proposal, overlap or idempotency conflict"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "description": "Generated price list from the cost model (PRINCIPLES.md §4.1.6, §4.2.3, §4.2.4), labeled with operator and platform: worst-case cost, floor-to-50%-ceiling band, published price and margin for every SKU and surcharge."
+      }
+    },
     "/api/books": {
       "get": {
         "operationId": "get__api_books",

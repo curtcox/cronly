@@ -1,10 +1,18 @@
 # cronly pricing and cost model
 
-Prices are set by D4–D6: each is the approved launch default, corrected upward wherever the
-price-floor test required it. Constants live only in `src/utils/pricing.js` (prices),
-`src/utils/cost-policy.js` (provider rates and allowances) and `src/utils/llm-policy.js` (model
-rates); the public pricing page and `/api/quote` read the same constants. Numbers in the master
-plan defer to this file.
+Constants live only in `src/utils/pricing.js` (prices), `src/utils/cost-policy.js` (provider
+rates and allowances), `src/utils/operation-registry.js` (operation rules), and
+`src/utils/llm-policy.js` (model rates); the public pricing page, `/api/prices`,
+`/api/public/config`, and `/api/quote` read the same constants. Numbers in the master plan
+defer to this file.
+
+**Generated price list.** `npm run prices:generate` (`scripts/generate-prices.mjs`) writes
+`pricing/prices.json` from the cost model: for each operation its worst-case cost, the band
+the model allows (floor to the 50% §4.2.2 margin ceiling), its published price, and its margin.
+`scripts/generate-prices.test.js` fails when `pricing/prices.json` drifts, and `GET /api/prices`
+serves it labeled with the operator and platform (`PRICES_OPERATOR`, `PRICES_PLATFORM`;
+PRINCIPLES.md §4.1.6, §4.2.3, §4.2.4). `src/utils/pricing.test.js` fails below the floor, and
+CI warns on any price above the 50% ceiling (`npm run check:price-ceiling`).
 
 ## Current prices
 

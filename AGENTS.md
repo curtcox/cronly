@@ -176,9 +176,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   cron explain, quotes, dry runs, and DBA link finish and unlink ("Bounded fixed operating cost").
   Plan: document the metering-versus-fixed-charge comparison, or meter them. Task:
   `^unmetered-ops`.
-- **§4.2.3** Prices are hand-set "approved launch defaults, corrected upward", not generated from
-  the cost model. The CI floor test exists (src/utils/pricing.test.js), but there is no warning
-  above the ceiling. Plan: generate the prices and add a ceiling warning. Task: `^price-generator`.
 - **§4.1.7** Meters are reconciled daily against Cloudflare analytics only. Reconciling against
   real bills has not started (task S3 in TASKS.md). Plan: reconcile against invoices monthly, and treat
   any gap as underpricing. Task: `^invoice-reconcile`.
@@ -190,5 +187,4 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   hashbin's whole-cent money and Clerk-required sign-in. Read it as applying after
   PRINCIPLES.md.
 
-Not yet audited: §3.3.2, §3.3.4, §4.1.3, §4.1.4, §4.1.6 (prices are public at
-`/api/public/config`, without operator and platform labels), §4.3.2, §8.3.3, §8.3.4, §10.2, §11.
+Not yet audited: §3.3.2, §3.3.4, §4.1.3, §4.1.4, §4.3.2, §8.3.3, §8.3.4, §10.2, §11.

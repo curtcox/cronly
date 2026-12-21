@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "currency": "USD",
+  "unit": "microdollars",
+  "generated_from": [
+    "src/utils/cost-policy.js",
+    "src/utils/operation-registry.js",
+    "src/utils/pricing.js"
+  ],
+  "rules": {
+    "revenue_kept": 0.92,
+    "minimum_margin_multiple": 1.5,
+    "ledger_share_per_10000": 21,
+    "margin_ceiling": 0.5
+  },
+  "skus": {
+    "account_event": {
+      "price_microdollars": 71,
+      "worst_case_cost_microdollars": 42,
+      "floor_microdollars": 71,
+      "ceiling_microdollars": 93,
+      "margin": 0.342,
+      "status": "in effect"
+    },
+    "change": {
+      "price_microdollars": 71,
+      "worst_case_cost_microdollars": 42,
+      "floor_microdollars": 71,
+      "ceiling_microdollars": 93,
+      "margin": 0.342,
+      "status": "in effect"
+    },
+    "dba_decision": {
+      "price_microdollars": 59,
+      "worst_case_cost_microdollars": 35,
+      "floor_microdollars": 59,
+      "ceiling_microdollars": 78,
+      "margin": 0.337,
+      "status": "in effect"
+    },
+    "dba_job": {
+      "price_microdollars": 102,
+      "worst_case_cost_microdollars": 61,
+      "floor_microdollars": 102,
+      "ceiling_microdollars": 134,
+      "margin": 0.339,
+      "status": "in effect"
+    },
+    "dba_job_proof": {
+      "price_microdollars": 22,
+      "worst_case_cost_microdollars": 12,
+      "floor_microdollars": 22,
+      "ceiling_microdollars": 28,
+      "margin": 0.358,
+      "status": "in effect"
+    },
+    "dba_link": {
+      "price_microdollars": 59,
+      "worst_case_cost_microdollars": 35,
+      "floor_microdollars": 59,
+      "ceiling_microdollars": 78,
+      "margin": 0.337,
+      "status": "in effect"
+    },
+    "hook": {
+      "price_microdollars": 89,
+      "worst_case_cost_microdollars": 52,
+      "floor_microdollars": 87,
+      "ceiling_microdollars": 115,
+      "margin": 0.353,
+      "status": "in effect"
+    },
+    "one_shot": {
+      "price_microdollars": 58,
+      "worst_case_cost_microdollars": 34,
+      "floor_microdollars": 58,
+      "ceiling_microdollars": 76,
+      "margin": 0.344,
+      "status": "in effect"
+    },
+    "prose": {
+      "price_microdollars": 500,
+      "worst_case_cost_microdollars": 64,
+      "floor_microdollars": 106,
+      "ceiling_microdollars": 141,
+      "margin": 0.857,
+      "status": "in effect"
+    },
+    "read": {
+      "price_microdollars": 23,
+      "worst_case_cost_microdollars": 12,
+      "floor_microdollars": 22,
+      "ceiling_microdollars": 28,
+      "margin": 0.386,
+      "status": "in effect"
+    },
+    "run": {
+      "price_microdollars": 84,
+      "worst_case_cost_microdollars": 50,
+      "floor_microdollars": 84,
+      "ceiling_microdollars": 110,
+      "margin": 0.34,
+      "status": "in effect"
+    },
+    "secret_rotation": {
+      "price_microdollars": 71,
+      "worst_case_cost_microdollars": 42,
+      "floor_microdollars": 71,
+      "ceiling_microdollars": 93,
+      "margin": 0.342,
+      "status": "in effect"
+    },
+    "site_event": {
+      "price_microdollars": 53,
+      "worst_case_cost_microdollars": 31,
+      "floor_microdollars": 53,
+      "ceiling_microdollars": 69,
+      "margin": 0.344,
+      "status": "in effect"
+    }
+  },
+  "surcharges": {
+    "read_per_job": {
+      "price_microdollars": 2,
+      "worst_case_cost_microdollars": 1.2
+    },
+    "dba_request": {
+      "price_microdollars": 7,
+      "worst_case_cost_microdollars": 3.64
+    },
+    "dba_unattended_check": {
+      "price_microdollars": 11,
+      "worst_case_cost_microdollars": 6.56
+    },
+    "js_activation": {
+      "price_microdollars": 3300,
+      "worst_case_cost_microdollars": 2000
+    },
+    "js_cpu_ms": {
+      "price_microdollars": 0.05,
+      "worst_case_cost_microdollars": 0.02
+    },
+    "js_subrequest": {
+      "price_microdollars": 5,
+      "worst_case_cost_microdollars": 2.3
+    }
+  }
+}

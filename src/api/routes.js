@@ -6,7 +6,7 @@ import { dbaLink } from './dba.js';
 import { dbaEvent } from './dba-events.js';
 import { dbaLeakedKeys } from './dba-leaked-keys.js';
 import { definitions, keys } from './definitions.js';
-import { health, publicConfig, siteDiscovery } from './discovery.js';
+import { health, prices, publicConfig, siteDiscovery } from './discovery.js';
 import { domainProof } from './domain-proof.js';
 import { jobAccess } from './job-access.js';
 import { adoptJob, cronExplain, runJob, testAction, toggleJob } from './jobs.js';
@@ -30,6 +30,7 @@ const publishDomainProof = (_route, request, env) => domainProof(request, env, e
 export const API_ROUTES = [
   { method: 'GET', path: '/openapi.json', access: PUBLIC, handler: 'openapi', dispatch: () => openapi(API_ROUTES) },
   { method: 'GET', path: '/api/public/config', access: PUBLIC, handler: 'public-config', dispatch: publicConfig },
+  { method: 'GET', path: '/api/prices', access: PUBLIC, handler: 'prices', dispatch: prices },
   {
     method: 'GET',
     path: '/api/books',

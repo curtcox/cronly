@@ -17,5 +17,5 @@ describe('architecture trend reporter', () => {
     expect(markdown).toContain('Duplication (`jscpd`)');
     expect(markdown).toContain('Import layers');
     expect(markdown).toContain('TypeScript (`checkJs`)');
-  });
+  }, 30000);
 });

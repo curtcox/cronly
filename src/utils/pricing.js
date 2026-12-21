@@ -83,6 +83,29 @@ export function margin(op, action = {}, options = {}) {
   return marginAt(op, price(op, action, options), action, options);
 }
 /**
+ * Lowest integer price meeting the floor after payment losses and tally's share.
+ * @param {import('./operation-registry.js').OperationName} op
+ * @param {Record<string, any>} [action]
+ * @param {{ dba?: boolean | number, unattended?: boolean }} [options]
+ */
+export function floorPrice(op, action = {}, options = {}) {
+  const baseCost = Math.ceil(worstCaseCost(op, action, options));
+  let p = Math.ceil((COST_POLICY.minimumMargin * baseCost) / COST_POLICY.revenueKept);
+  while (p * COST_POLICY.revenueKept < floorCost(op, action, options, p)) p++;
+  return p;
+}
+/**
+ * Highest integer price whose margin stays at or under the §4.2.2 50% ceiling.
+ * @param {import('./operation-registry.js').OperationName} op
+ * @param {Record<string, any>} [action]
+ * @param {{ dba?: boolean | number, unattended?: boolean }} [options]
+ */
+export function ceilingPrice(op, action = {}, options = {}) {
+  let p = floorPrice(op, action, options);
+  while (marginAt(op, p + 1, action, options) <= MARGIN_CEILING) p++;
+  return p;
+}
+/**
  * True when `op` stays at or below the §4.2.2 50% margin ceiling.
  * @param {import('./operation-registry.js').OperationName} op
  * @param {Record<string, any>} [action]

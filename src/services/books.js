@@ -68,7 +68,7 @@ export function buildBooks(months, env = {}, now = Date.now()) {
     currency: 'USD',
     unit: 'microdollars',
     revenue_kept_share: COST_POLICY.revenueKept,
-    prices_url: '/api/public/config',
+    prices_url: '/api/prices',
     months: rows,
     reserve: { ...reserveTarget(totalRevenue), held: RESERVE_HELD },
     notes: [

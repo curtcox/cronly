@@ -12,6 +12,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run check:arch
+      - run: npm run check:price-ceiling
       - run: npm test
       - run: npm audit --omit=dev
       - run: npx playwright install --with-deps chromium
