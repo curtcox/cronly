@@ -1,0 +1,127 @@
+{
+  "format": "cronly-http-v1",
+  "vectors": [
+    {
+      "id": "actions-unauthenticated-refused",
+      "says": "Writing or reading account definitions without credentials returns 401.",
+      "steps": [
+        {
+          "method": "GET",
+          "path": "/api/actions/ping",
+          "expect": { "status": 401, "body": { "code": "auth_required" } }
+        },
+        {
+          "method": "PUT",
+          "path": "/api/variables/v",
+          "json": { "value": "x" },
+          "expect": { "status": 401, "body": { "code": "auth_required" } }
+        }
+      ]
+    },
+    {
+      "id": "actions-variables-secrets-and-references",
+      "says": "Variables round-trip, secrets stay write-only, invalid references fail free, and referenced definitions cannot be deleted.",
+      "steps": [
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/variables/base",
+          "headers": { "Idempotency-Key": "put-base-{{run}}" },
+          "json": { "value": "https://example.com" },
+          "expect": {
+            "status": 200,
+            "body": { "cost_microdollars": { "$min": 1 }, "balance_microdollars": { "$type": "integer" } }
+          },
+          "capture": { "bal_after_var": "body.balance_microdollars" }
+        },
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/variables/base",
+          "headers": { "Idempotency-Key": "put-base-{{run}}" },
+          "json": { "value": "https://example.com" },
+          "expect": {
+            "status": 200,
+            "body": { "balance_microdollars": "{{bal_after_var}}" }
+          }
+        },
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/variables/base",
+          "headers": { "Idempotency-Key": "put-base-{{run}}" },
+          "json": { "value": "https://other.example.com" },
+          "expect": { "status": 409, "body": { "code": "idempotency_conflict" } }
+        },
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/secrets/token",
+          "json": { "value": "super-secret-value" },
+          "expect": { "status": 200, "body": { "cost_microdollars": { "$min": 1 } } }
+        },
+        {
+          "as": "alice",
+          "method": "GET",
+          "path": "/api/secrets/token",
+          "expect": {
+            "status": 200,
+            "body": {
+              "name": "token",
+              "value": { "fingerprint": { "$type": "string" }, "ciphertext": { "$absent": true }, "value": { "$absent": true } }
+            }
+          }
+        },
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/actions/bad",
+          "json": { "url": "{{var.missing}}/ping" },
+          "expect": { "status": 400, "body": { "cost_microdollars": 0 } }
+        },
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/actions/bad-body",
+          "json": { "url": "https://example.com", "method": "GET", "body": "not allowed" },
+          "expect": { "status": 400, "body": { "code": "invalid_body", "cost_microdollars": 0 } }
+        },
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/actions/ping",
+          "json": { "url": "{{var.base}}/ping", "headers": { "Authorization": "Bearer {{secret.token}}" } },
+          "expect": { "status": 200, "body": { "cost_microdollars": { "$min": 1 } } }
+        },
+        {
+          "as": "alice",
+          "method": "GET",
+          "path": "/api/actions/ping",
+          "expect": {
+            "status": 200,
+            "body": { "name": "ping", "value": { "type": "http", "url": "{{var.base}}/ping", "method": "GET" } }
+          }
+        },
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/jobs/pinger",
+          "json": { "action": "ping", "cron": null },
+          "expect": { "status": 200, "body": { "cost_microdollars": { "$min": 1 } } }
+        },
+        {
+          "as": "alice",
+          "method": "DELETE",
+          "path": "/api/variables/base",
+          "expect": { "status": 400, "body": { "cost_microdollars": 0 } }
+        },
+        {
+          "as": "alice",
+          "method": "DELETE",
+          "path": "/api/actions/ping",
+          "expect": { "status": 400, "body": { "cost_microdollars": 0 } }
+        }
+      ]
+    }
+  ]
+}

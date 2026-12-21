@@ -1,0 +1,124 @@
+{
+  "format": "cronly-http-v1",
+  "vectors": [
+    {
+      "id": "quotes-public-prices-and-cron-explain",
+      "says": "Public prices carry operator and platform labels, flat quotes are free, and cron explain is deterministic and free.",
+      "steps": [
+        {
+          "method": "GET",
+          "path": "/api/prices",
+          "expect": {
+            "status": 200,
+            "body": {
+              "operator": { "$type": "string" },
+              "platform": { "$type": "string" },
+              "version": 1,
+              "currency": "USD",
+              "unit": "microdollars",
+              "skus": {
+                "run": { "price_microdollars": { "$min": 1 }, "floor_microdollars": { "$min": 1 }, "ceiling_microdollars": { "$min": 1 } },
+                "hook": { "price_microdollars": { "$min": 1 } },
+                "change": { "price_microdollars": { "$min": 1 } },
+                "read": { "price_microdollars": { "$min": 1 } }
+              }
+            }
+          },
+          "capture": { "change_price": "body.skus.change.price_microdollars" }
+        },
+        {
+          "method": "GET",
+          "path": "/api/quote?op=change",
+          "expect": {
+            "status": 200,
+            "body": {
+              "operation": "change",
+              "quote_microdollars": "{{change_price}}",
+              "price_microdollars": "{{change_price}}",
+              "cost_microdollars": 0
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/cron/explain",
+          "json": { "cron": "0 9 * * 1-5", "timezone": "UTC" },
+          "expect": {
+            "status": 200,
+            "body": {
+              "cron": "0 9 * * 1-5",
+              "timezone": "UTC",
+              "explanation": { "$type": "string" },
+              "next_fires": { "$type": "array" },
+              "cost_microdollars": 0
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/api/cron/explain",
+          "json": { "cron": "not a cron" },
+          "expect": { "status": 400, "body": { "code": "invalid_cron" } }
+        }
+      ]
+    },
+    {
+      "id": "quotes-dry-run-preserves-balance-and-key",
+      "says": "Dry runs preview price and sufficiency without mutating state, changing balance, or consuming the Idempotency-Key.",
+      "steps": [
+        {
+          "as": "alice",
+          "method": "GET",
+          "path": "/api/account",
+          "expect": { "status": 200 },
+          "capture": { "start_balance": "body.balance_microdollars" }
+        },
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/variables/draft?dry_run=1",
+          "headers": { "Idempotency-Key": "dry-{{run}}" },
+          "json": { "value": "preview" },
+          "expect": {
+            "status": 200,
+            "body": {
+              "quote_microdollars": { "$min": 1 },
+              "price_microdollars": { "$min": 1 },
+              "sufficient": true,
+              "cost_microdollars": 0,
+              "balance_microdollars": "{{start_balance}}"
+            }
+          },
+          "capture": { "quoted": "body.quote_microdollars" }
+        },
+        {
+          "as": "alice",
+          "method": "GET",
+          "path": "/api/variables/draft",
+          "expect": { "status": 404, "body": { "code": "not_found" } }
+        },
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/variables/draft",
+          "headers": { "Idempotency-Key": "dry-{{run}}" },
+          "json": { "value": "committed" },
+          "expect": {
+            "status": 200,
+            "body": { "cost_microdollars": "{{quoted}}" }
+          }
+        },
+        {
+          "as": "unfunded",
+          "method": "PUT",
+          "path": "/api/variables/draft?dry_run=1",
+          "json": { "value": "cannot-afford" },
+          "expect": {
+            "status": 200,
+            "body": { "quote_microdollars": "{{quoted}}", "sufficient": false, "cost_microdollars": 0 }
+          }
+        }
+      ]
+    }
+  ]
+}

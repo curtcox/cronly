@@ -1,0 +1,91 @@
+{
+  "format": "cronly-http-v1",
+  "vectors": [
+    {
+      "id": "triggers-lifecycle-and-revocation",
+      "says": "Triggers quote free, create a signed token, queue runs with CORS, and stop accepting calls after revocation.",
+      "steps": [
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/actions/ping",
+          "json": { "url": "https://example.com/{{input.message}}" },
+          "expect": { "status": 200 }
+        },
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/jobs/pinger",
+          "json": { "action": "ping", "cron": null },
+          "expect": { "status": 200 }
+        },
+        {
+          "as": "alice",
+          "method": "POST",
+          "path": "/api/jobs/pinger/triggers?dry_run=1",
+          "json": { "rate_per_minute": 15 },
+          "expect": {
+            "status": 200,
+            "body": { "quote_microdollars": { "$min": 1 }, "cost_microdollars": 0, "token": { "$absent": true } }
+          }
+        },
+        {
+          "as": "alice",
+          "method": "POST",
+          "path": "/api/jobs/pinger/triggers",
+          "headers": { "Idempotency-Key": "trig-{{run}}" },
+          "json": { "rate_per_minute": 15 },
+          "expect": {
+            "status": 200,
+            "body": {
+              "id": { "$type": "string" },
+              "token": { "$prefix": "tk_" },
+              "url": { "$contains": "/hook/tk_" },
+              "cost_microdollars": { "$min": 1 }
+            }
+          },
+          "capture": { "trigger_id": "body.id", "token": "body.token" }
+        },
+        {
+          "as": "alice",
+          "method": "GET",
+          "path": "/api/jobs/pinger/triggers",
+          "expect": {
+            "status": 200,
+            "body": {
+              "items": [{ "id": "{{trigger_id}}", "rate_per_minute": 15, "revoked": false, "token": { "$absent": true } }]
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/hook/{{token}}x",
+          "json": { "message": "tampered" },
+          "expect": { "status": 401, "body": { "code": "invalid_trigger" } }
+        },
+        {
+          "method": "POST",
+          "path": "/hook/{{token}}",
+          "json": { "message": "hello" },
+          "expect": {
+            "status": 200,
+            "headers": { "access-control-allow-origin": "*" },
+            "body": { "run": { "id": { "$type": "string" }, "status": "queued" }, "reserved_microdollars": { "$min": 1 } }
+          }
+        },
+        {
+          "as": "alice",
+          "method": "DELETE",
+          "path": "/api/jobs/pinger/triggers/{{trigger_id}}",
+          "expect": { "status": 200, "body": { "cost_microdollars": { "$min": 1 } } }
+        },
+        {
+          "method": "POST",
+          "path": "/hook/{{token}}",
+          "json": { "message": "after-revoke" },
+          "expect": { "status": 401 }
+        }
+      ]
+    }
+  ]
+}

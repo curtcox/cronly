@@ -1,0 +1,116 @@
+{
+  "format": "cronly-http-v1",
+  "vectors": [
+    {
+      "id": "holds-reserve-replay-and-overlap",
+      "says": "Manual runs hold their maximum price before execution, replay idempotently without double holding, and reject overlapping runs.",
+      "steps": [
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/actions/ping",
+          "json": { "url": "https://example.com" },
+          "expect": { "status": 200 }
+        },
+        {
+          "as": "alice",
+          "method": "PUT",
+          "path": "/api/jobs/pinger",
+          "json": { "action": "ping", "cron": null },
+          "expect": { "status": 200 }
+        },
+        {
+          "as": "alice",
+          "method": "GET",
+          "path": "/api/quote?op=run&job=pinger",
+          "expect": { "status": 200, "body": { "quote_microdollars": { "$min": 1 }, "cost_microdollars": 0 } },
+          "capture": { "run_quote": "body.quote_microdollars" }
+        },
+        {
+          "as": "alice",
+          "method": "POST",
+          "path": "/api/jobs/pinger/run",
+          "headers": { "Idempotency-Key": "run-{{run}}" },
+          "json": {},
+          "expect": {
+            "status": 200,
+            "body": {
+              "run": { "id": { "$type": "string" }, "status": "queued" },
+              "reserved_microdollars": "{{run_quote}}"
+            }
+          },
+          "capture": { "run_id": "body.run.id" }
+        },
+        {
+          "as": "alice",
+          "method": "GET",
+          "path": "/api/account",
+          "expect": { "status": 200, "body": { "held_microdollars": "{{run_quote}}" } }
+        },
+        {
+          "as": "alice",
+          "method": "POST",
+          "path": "/api/jobs/pinger/run",
+          "headers": { "Idempotency-Key": "run-{{run}}" },
+          "json": {},
+          "expect": { "status": 200, "body": { "run": { "id": "{{run_id}}" } } }
+        },
+        {
+          "as": "alice",
+          "method": "POST",
+          "path": "/api/jobs/pinger/run",
+          "headers": { "Idempotency-Key": "overlap-{{run}}" },
+          "json": {},
+          "expect": { "status": 409, "body": { "code": "overlap" } }
+        },
+        {
+          "as": "alice",
+          "method": "GET",
+          "path": "/api/account",
+          "expect": { "status": 200, "body": { "held_microdollars": "{{run_quote}}" } }
+        },
+        {
+          "as": "alice",
+          "method": "POST",
+          "path": "/api/actions/ping/test",
+          "json": {},
+          "expect": {
+            "status": 200,
+            "body": {
+              "run": { "id": { "$type": "string" }, "status": "queued" },
+              "reserved_microdollars": "{{run_quote}}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "holds-insufficient-balance-refusal",
+      "says": "An unfunded account is refused with 402 insufficient_balance, shortfall details, topup_url, and zero hold.",
+      "steps": [
+        {
+          "as": "unfunded",
+          "method": "PUT",
+          "path": "/api/variables/v",
+          "json": { "value": "blocked" },
+          "expect": {
+            "status": 402,
+            "body": {
+              "code": "insufficient_balance",
+              "required_microdollars": { "$min": 1 },
+              "needed_microdollars": { "$min": 1 },
+              "topup_url": { "$type": "string" },
+              "cost_microdollars": 0
+            }
+          }
+        },
+        {
+          "as": "unfunded",
+          "method": "GET",
+          "path": "/api/account",
+          "expect": { "status": 200, "body": { "balance_microdollars": 0, "held_microdollars": 0 } }
+        }
+      ]
+    }
+  ]
+}
