@@ -258,7 +258,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Refactored all 45 complexity > 15 functions across 39 files down to complexity <= 15 (complexity=0 in scripts/lint-baseline.json; max-len 373->228, max-statements-per-line 346->254). Verified 1,389 unit tests, lint, and check:arch.
 - [x] Work down the ESLint density and line-length ratchet (max-statements-per-line and max-len) ^debt-density needs:js who:claude done:2026-12-21
   Cleaned all remaining max-len (160) and max-statements-per-line (1) violations across 100 files; scripts/lint-baseline.json is now empty (complexity=0, max-len=0, max-statements-per-line=0 across 156 files). Verified 1,389 unit tests, lint, and check:arch.
-- [ ] Create or link the account from a terminal, with the owner's approval at DBA ^dba-account-terminal needs:js,docs,tests,decide
+- [/] Create or link the account from a terminal, with the owner's approval at DBA ^dba-account-terminal needs:js,docs,tests,decide who:claude
   An owner who sets up from a terminal or an agent can make jobs with a DBA device credential, but must first open a browser once: `POST /api/auth/dba/start` and `POST /api/dba/link/start` both end in an OIDC redirect, and until then credentials get `403 account_not_linked` and DBA's shared balances answer with the link address. Proposal: let a `cronly:account` credential create the `dba_<acct>` account, or link it, through the online DBA step-up approval that already guards `ACCOUNT_SESSION` routes, with the first-link charge as today; or offer a device-code start for the CLI. Docs: docs/devicebasedauth.md "Using one" step 1. needs:decide because it changes how a payer is first identified (^first-dba-link).
 
 ## Ecosystem principles
