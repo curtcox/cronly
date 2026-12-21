@@ -231,7 +231,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   All eight architecture-review tasks completed; constants, routes, DO RPCs, metering, layers and dense files are now declarative and split. Evidence: docs/acceptance/2026-12-20.md.
 - [ ] Tools in the build and release process that flag duplication and boundary bypasses ^arch-tools
   Each tool runs in npm test or npm run lint (and so before deploy in .github/workflows/deploy.yml), with a baseline that may only shrink, as check-file-sizes does.
-  - [ ] Survey tools that would have flagged the 2026-12-20 review findings ^tool-survey needs:js
+  - [/] Survey tools that would have flagged the 2026-12-20 review findings ^tool-survey needs:js who:claude
     Try each on the current tree and record what it finds against ^arch's findings: jscpd (duplication), dependency-cruiser (layers), ESLint rules (max-len, complexity, max-statements-per-line, no-restricted-syntax), tsc --checkJs with JSDoc types, knip (dead code), semgrep or repo tests for custom rules. Pick the ones worth their noise.
   - [ ] Duplicate-code detection in CI ^tool-duplication needs:js after:tool-survey
   - [ ] Enforce the declared import layers in CI ^tool-layers needs:js after:tool-survey,layering
