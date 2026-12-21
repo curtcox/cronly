@@ -290,7 +290,7 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   §3.3.1, §3.3.3. There is only the generated frontend/openapi.json; docs/ops/launch.md is the owner's runbook, not a self-hosting guide.
   - [x] Add spec/ with vectors for actions, triggers, quotes and holds ^spec-vectors who:claude done:2026-12-20
     Added spec/protocol.md, implementation-neutral spec/run-vectors.mjs, four cronly-http-v1 suites (actions, triggers, quotes, holds), spec/run-vectors.test.js in npm test, and scripts/check-conformance.mjs (npm run test:conformance). Evidence: docs/acceptance/2026-12-20.md.
-  - [ ] Write a fork and self-host guide ^self-host-guide
+  - [/] Write a fork and self-host guide ^self-host-guide who:claude
 - [x] Docs second pass: kit v1.0.8, docs_search, llms docs, Markdown pages, reference links, cross-site links (DBA ^sibling-docs-second) ^docs-second who:claude done:2026-12-15
   kit v1.0.8 vendored; docs_search on /mcp (free, src/services/docs-mcp.js); docs/pages/{index,agents}.md render to the same /docs/*.html; route mentions link into /docs/api/operations.html; docs/site-manifests/ resolves dba:/hashbin:/subetha: ids (unknown ones fail the build); frontend/llms-docs.txt + llms-docs-index.txt linked from llms.txt; 1318 tests
   Examples: docs/examples/<slug>/ publish through the kit's node/examples.mjs (kit v1.0.10); first is jobs-and-account, recorded on DBA's joined stack; pages are static until the docs runner is enabled
