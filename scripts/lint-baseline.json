@@ -189,14 +189,7 @@
     "src/durable-objects/tally.js": {
       "max-len": 2
     },
-    "src/executor/agent-session.js": {
-      "complexity": 2,
-      "max-len": 8,
-      "max-statements-per-line": 5
-    },
     "src/executor/ai.js": {
-      "complexity": 1,
-      "max-len": 1,
       "max-statements-per-line": 3
     },
     "src/executor/consumer.js": {
@@ -204,17 +197,15 @@
       "max-statements-per-line": 7
     },
     "src/executor/http.js": {
-      "complexity": 1,
-      "max-len": 6,
-      "max-statements-per-line": 7
+      "max-len": 3,
+      "max-statements-per-line": 6
     },
     "src/executor/javascript.js": {
       "max-len": 1,
       "max-statements-per-line": 1
     },
     "src/executor/job-coordinator.js": {
-      "complexity": 1,
-      "max-len": 3,
+      "max-len": 2,
       "max-statements-per-line": 1
     },
     "src/executor/job-http.js": {
@@ -222,9 +213,8 @@
       "max-statements-per-line": 3
     },
     "src/executor/job-issuer.js": {
-      "complexity": 2,
-      "max-len": 18,
-      "max-statements-per-line": 13
+      "max-len": 13,
+      "max-statements-per-line": 10
     },
     "src/executor/job-maintenance.js": {
       "max-statements-per-line": 2

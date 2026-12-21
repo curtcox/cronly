@@ -24,6 +24,37 @@ export async function readExcerpt(response, secrets, max = 8192) {
   const redacted = redact(text + decoder.decode(), secrets);
   return { text: redacted.slice(0, max), truncated: !complete || redacted.length > max };
 }
+function dpopNonceChallenge(broker, response, index, maxRequests) {
+  if (!broker || response.status !== 401 || index + 1 >= maxRequests) return null;
+  const nonce = response.headers.get('DPoP-Nonce');
+  return nonce && nonce.length <= 2048 ? nonce : null;
+}
+
+function buildRedirectRequest(current, url, response, replayBody, broker) {
+  const location = response.headers.get('location');
+  const destination = validateDestination(
+    broker?.redirect ? broker.redirect(location, current.url) : new URL(location, current.url).href
+  );
+  assert(!broker || destination.origin === url.origin, 'invalid_job_destination', 'Job credentials cannot follow a cross-origin redirect', 403);
+  if (broker) broker.nonce(null);
+  const headers = new Headers(current.headers);
+  if (destination.origin !== url.origin) {
+    for (const name of [...headers.keys()]) headers.delete(name);
+  }
+  // Follow Fetch's method rewrite rules, including HEAD preservation on 303.
+  // A discarded body must not leave its representation headers on the GET.
+  const rewrite =
+    (response.status === 303 && !['GET', 'HEAD'].includes(current.method)) ||
+    ([301, 302].includes(response.status) && current.method === 'POST');
+  const method = rewrite ? 'GET' : current.method;
+  if (rewrite) {
+    for (const name of ['content-encoding', 'content-language', 'content-location', 'content-type']) {
+      headers.delete(name);
+    }
+  }
+  return new Request(destination, { method, headers, body: ['GET', 'HEAD'].includes(method) ? undefined : replayBody });
+}
+
 /** Every redirect is checked and counted; credentials do not follow cross-origin redirects. */
 export async function guardedFetch(request, env, account, signal, redirects = 0, maxRequests = 6, broker = null) {
   let current = request;
@@ -36,25 +67,17 @@ export async function guardedFetch(request, env, account, signal, redirects = 0,
     const replayBody = ['GET', 'HEAD'].includes(current.method) ? undefined : await current.clone().arrayBuffer();
     const outgoing = broker ? await broker.sign(current.clone()) : current;
     const response = await (env.OUTBOUND_FETCH || fetch)(outgoing, { redirect: 'manual', signal });
-    const nonce = response.headers.get('DPoP-Nonce');
-    if (broker && response.status === 401 && nonce && nonce.length <= 2048 && index + 1 < maxRequests) {
-      broker.nonce(nonce); await response.body?.cancel();
+    const nonce = dpopNonceChallenge(broker, response, index, maxRequests);
+    if (nonce) {
+      broker.nonce(nonce);
+      await response.body?.cancel();
       current = new Request(current.url, { method: current.method, headers: current.headers, body: replayBody });
       continue;
     }
-    if (![301, 302, 303, 307, 308].includes(response.status) || !response.headers.has('location') || index >= redirects) return { response, subrequests: index + 1 };
+    const isRedirect = [301, 302, 303, 307, 308].includes(response.status) && response.headers.has('location');
+    if (!isRedirect || index >= redirects) return { response, subrequests: index + 1 };
     try {
-      const destination = validateDestination(broker?.redirect ? broker.redirect(response.headers.get('location'), current.url) : new URL(response.headers.get('location'), current.url).href);
-      assert(!broker || destination.origin === url.origin, 'invalid_job_destination', 'Job credentials cannot follow a cross-origin redirect', 403);
-      if (broker) broker.nonce(null);
-      const headers = new Headers(current.headers);
-      if (destination.origin !== url.origin) for (const name of [...headers.keys()]) headers.delete(name);
-      // Follow Fetch's method rewrite rules, including HEAD preservation on 303.
-      // A discarded body must not leave its representation headers on the GET.
-      const rewrite = (response.status === 303 && !['GET', 'HEAD'].includes(current.method)) || ([301, 302].includes(response.status) && current.method === 'POST');
-      const method = rewrite ? 'GET' : current.method;
-      if (rewrite) for (const name of ['content-encoding', 'content-language', 'content-location', 'content-type']) headers.delete(name);
-      current = new Request(destination, { method, headers, body: ['GET', 'HEAD'].includes(method) ? undefined : replayBody });
+      current = buildRedirectRequest(current, url, response, replayBody, broker);
     } finally {
       // Release even refused/malformed redirect bodies before leaving the run.
       await response.body?.cancel();

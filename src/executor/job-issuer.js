@@ -55,35 +55,74 @@ async function json(env, url, init) {
   return data;
 }
 
+function validApprovalUrl(url, issuerOrigin) {
+  return (
+    url?.origin === issuerOrigin &&
+    !url.username &&
+    !url.password &&
+    url.pathname === '/approve.html' &&
+    !url.search &&
+    url.hash.startsWith('#enr_') &&
+    url.href.length <= 16384
+  );
+}
+
+function validPollUrl(url, issuerOrigin, enrollmentId) {
+  return (
+    url?.origin === issuerOrigin &&
+    !url.username &&
+    !url.password &&
+    !url.hash &&
+    url.pathname === `/api/v1/enrollments/${enrollmentId}` &&
+    [...url.searchParams.keys()].length === 1 &&
+    (url.searchParams.get('poll_token')?.length || 0) >= 8 &&
+    url.href.length <= 4096
+  );
+}
+
 /** Start a paid-by-the-coordinator enrollment; only the public signed request leaves Cronly. */
 export async function startJobEnrollment(env, request, now = Date.now()) {
   assert(typeof request === 'string' && request.length <= 8192, 'invalid_job_request', 'Invalid signed job enrollment');
-  const data = await json(env, `${issuer(env)}/api/v1/enrollments`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request }) });
-  let approval, poll;
-  try { approval = new URL(data.approval_url); poll = new URL(data.poll_url); } catch { /* refused below */ }
+  const issuerOrigin = issuer(env);
+  const data = await json(env, `${issuerOrigin}/api/v1/enrollments`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ request })
+  });
+  let approval;
+  let poll;
+  try {
+    approval = new URL(data.approval_url);
+    poll = new URL(data.poll_url);
+  } catch {
+    /* refused below */
+  }
   assert(
     /^enr_[A-Za-z0-9_-]{8,100}$/.test(data.enrollment_id) &&
-      approval?.origin === issuer(env) &&
-      !approval.username &&
-      !approval.password &&
-      approval.pathname === '/approve.html' &&
-      !approval.search &&
-      approval.hash.startsWith('#enr_') &&
-      approval.href.length <= 16384 &&
-      poll?.origin === issuer(env) &&
-      !poll.username &&
-      !poll.password &&
-      !poll.hash &&
-      poll.pathname === `/api/v1/enrollments/${data.enrollment_id}` &&
-      [...poll.searchParams.keys()].length === 1 &&
-      (poll.searchParams.get('poll_token')?.length || 0) >= 8 &&
-      poll.href.length <= 4096,
+      validApprovalUrl(approval, issuerOrigin) &&
+      validPollUrl(poll, issuerOrigin, data.enrollment_id),
     'job_issuer_response',
     'The credential issuer returned invalid enrollment URLs',
     502
   );
-  assert(Number.isInteger(data.expires_in) && data.expires_in > 0 && data.expires_in <= 3600 && Number.isInteger(data.interval) && data.interval >= 1 && data.interval <= 60, 'job_issuer_response', 'Invalid enrollment timing', 502);
-  return { id: data.enrollment_id, approval_url: approval.href, poll_url: poll.href, expires_at: now + data.expires_in * 1000, interval: data.interval };
+  assert(
+    Number.isInteger(data.expires_in) &&
+      data.expires_in > 0 &&
+      data.expires_in <= 3600 &&
+      Number.isInteger(data.interval) &&
+      data.interval >= 1 &&
+      data.interval <= 60,
+    'job_issuer_response',
+    'Invalid enrollment timing',
+    502
+  );
+  return {
+    id: data.enrollment_id,
+    approval_url: approval.href,
+    poll_url: poll.href,
+    expires_at: now + data.expires_in * 1000,
+    interval: data.interval
+  };
 }
 
 /** Poll once after explicit completion; never start an unpaid background polling loop. */
@@ -114,33 +153,61 @@ function verifier(env, audience) {
   return cache.get(key);
 }
 
-/** Verify the issuer signature/status, then enforce the exact saved key, owner and approval. */
-export async function verifyJobCredential(env, expected, credential, previous = null) {
-  let result, audience;
-  try { const { payload } = decodeJws(credential, 16384); audience = expected.access.aud.find(name => Array.isArray(payload.aud) && payload.aud.includes(name)); } catch { /* refused below */ }
-  assert(audience, 'invalid_job_credential', 'The issued credential does not name a requested audience', 502);
-  try { result = await verifier(env, audience).verify(credential); }
-  catch (error) {
-    if (['revoked', 'expired'].includes(error.code)) throw new ApiError(401, 'job_credential_refused', 'The job credential needs reapproval');
-    if (error instanceof ApiError || ['jwks_unavailable', 'status_unavailable'].includes(error.code)) throw new ApiError(503, 'job_issuer_unavailable', 'The job credential could not be verified');
+async function verifyIssuedSignature(env, audience, credential) {
+  try {
+    return await verifier(env, audience).verify(credential);
+  } catch (error) {
+    if (['revoked', 'expired'].includes(error.code)) {
+      throw new ApiError(401, 'job_credential_refused', 'The job credential needs reapproval');
+    }
+    if (error instanceof ApiError || ['jwks_unavailable', 'status_unavailable'].includes(error.code)) {
+      throw new ApiError(503, 'job_issuer_unavailable', 'The job credential could not be verified');
+    }
     throw new ApiError(502, 'invalid_job_credential', 'The issuer returned an invalid job credential');
   }
-  const { payload } = result;
-  assert(
+}
+
+function credentialMatchesApproval(payload, expected) {
+  return (
     new TextEncoder().encode(payload.status.status_list.uri).length <= 512 &&
-      payload.svc === undefined &&
-      payload.acct === expected.requested_account &&
-      payload.cnf?.jkt === expected.jkt &&
-      payload.aud.length > 0 &&
-      payload.aud.every(name => expected.access.aud.includes(name)) &&
-      payload.grants.every(child => expected.access.grants.some(parent => budgetNarrower(child, parent))) &&
-      payload.exp > Date.now() / 1000 &&
-      payload.exp - payload.iat <= expected.access.lifetime_seconds,
+    payload.svc === undefined &&
+    payload.acct === expected.requested_account &&
+    payload.cnf?.jkt === expected.jkt &&
+    payload.aud.length > 0 &&
+    payload.aud.every(name => expected.access.aud.includes(name)) &&
+    payload.grants.every(child => expected.access.grants.some(parent => budgetNarrower(child, parent))) &&
+    payload.exp > Date.now() / 1000 &&
+    payload.exp - payload.iat <= expected.access.lifetime_seconds
+  );
+}
+
+/** Verify the issuer signature/status, then enforce the exact saved key, owner and approval. */
+export async function verifyJobCredential(env, expected, credential, previous = null) {
+  let audience;
+  try {
+    const { payload } = decodeJws(credential, 16384);
+    audience = expected.access.aud.find(name => Array.isArray(payload.aud) && payload.aud.includes(name));
+  } catch {
+    /* refused below */
+  }
+  assert(audience, 'invalid_job_credential', 'The issued credential does not name a requested audience', 502);
+  const { payload } = await verifyIssuedSignature(env, audience, credential);
+  assert(
+    credentialMatchesApproval(payload, expected),
     'invalid_job_credential',
     'The issued job credential does not match its approval',
     502
   );
-  assert(!previous || (payload.cid === previous.cid && payload.sub === previous.sub && payload.iat >= previous.iat && payload.exp >= previous.exp), 'invalid_job_credential', 'Renewal changed the job identity', 502);
+  assert(
+    !previous ||
+      (payload.cid === previous.cid &&
+        payload.sub === previous.sub &&
+        payload.iat >= previous.iat &&
+        payload.exp >= previous.exp),
+    'invalid_job_credential',
+    'Renewal changed the job identity',
+    502
+  );
   return payload;
 }
 

@@ -57,6 +57,18 @@ export async function fetchBrokerAnswer(request, env, accountId, timeoutSeconds,
   }
 }
 
+function validateAiSchema(schema, text, fail) {
+  if (!schema) return null;
+  let value;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return fail('The model output is not JSON', text);
+  }
+  const problem = schemaProblem(schema, value);
+  return problem ? fail(`The model output does not match output_schema: ${problem}`, text) : null;
+}
+
 /**
  * Run an `ai` action (services/ai-action.js): render the prompt, POST it to devicebasedauth.org's
  * broker for the provider with the job's credential and a fresh DPoP proof, and turn the answer
@@ -72,7 +84,11 @@ export async function executeAi(execution, context, env, secrets) {
   const body = JSON.stringify(aiRequestBody(action, prompt, system, context.input || {}));
   // The canonical audience; local mode maps it to the configured DBA in the signer's transport.
   const url = `https://${AI_AUDIENCE}${route.path}`;
-  const request = new Request(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(action.provider === 'anthropic' ? { 'anthropic-version': '2023-06-01' } : {}) }, body });
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(action.provider === 'anthropic' ? { 'anthropic-version': '2023-06-01' } : {})
+  };
+  const request = new Request(url, { method: 'POST', headers, body });
   const started = Date.now();
   const summary = redact(
     JSON.stringify({
@@ -124,16 +140,8 @@ export async function executeAi(execution, context, env, secrets) {
   const out = aiOutput(action.provider, json);
   if (out.refused) return fail('The model declined to answer', out.text);
   if (out.cut) return fail('The model reached max_tokens before finishing', out.text);
-  if (action.output_schema) {
-    let value;
-    try {
-      value = JSON.parse(out.text);
-    } catch {
-      return fail('The model output is not JSON', out.text);
-    }
-    const problem = schemaProblem(action.output_schema, value);
-    if (problem) return fail(`The model output does not match output_schema: ${problem}`, out.text);
-  }
+  const schemaFailure = validateAiSchema(action.output_schema, out.text, fail);
+  if (schemaFailure) return schemaFailure;
   const text = redact(out.text, redactions);
   return {
     status: 'success',
