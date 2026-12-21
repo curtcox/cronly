@@ -259,7 +259,7 @@ One task per declared deviation's plan (AGENTS.md, "Deviations"). When a task is
 its deviation from AGENTS.md in the same commit. Plans that finish an existing task are its
 parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invoice-reconcile` (S3).
 
-- [ ] Bring the change and DBA link start prices under the ceiling, or list why not ^sku-ceiling needs:js
+- [/] Bring the change and DBA link start prices under the ceiling, or list why not ^sku-ceiling needs:js who:claude
   §4.2.2. "Change" is 100 µ$ against 20 µ$ (about 78%), and DBA link start is 100 µ$ against 35 µ$ (about 62%), with no reason listed (docs/business/pricing.md).
   Plan: lower "change" toward its floor or list it as an abuse deterrent, and price link start on its own.
   Owner 2026-12-16 (asked in session): lower both under the 50% ceiling, each priced on its own worst case, including the failed-authentication costs "change" absorbs
