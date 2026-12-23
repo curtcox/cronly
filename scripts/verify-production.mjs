@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 
-/** Wait for the public release, then make at most one optional billed account read. */
-export async function verifyProduction(env = process.env, { fetchImpl = fetch, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), attempts = 6, delay = 2000 } = {}) {
+/**
+ * Wait for the public release, then make at most one optional billed account read. For most of a
+ * minute after a deploy, Cloudflare may answer some requests from the old release and some from the
+ * new one, so `passes` clean rounds in a row are needed before the release counts as live.
+ */
+export async function verifyProduction(env = process.env, { fetchImpl = fetch, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), attempts = 6, delay = 2000, passes = 1 } = {}) {
   let origin;
   try { origin = new URL(env.CRONLY_ORIGIN || 'https://cronly.org'); }
   catch { assert(false, 'CRONLY_ORIGIN must be an HTTPS origin.'); }
   assert(origin.protocol === 'https:' && !origin.username && !origin.password && origin.pathname === '/' && !origin.search && !origin.hash, 'CRONLY_ORIGIN must be an HTTPS origin.');
   assert(Number.isInteger(attempts) && attempts >= 1 && attempts <= 10 && Number.isFinite(delay) && delay >= 0 && delay <= 10000, 'Invalid verification retry limits.');
+  assert(Number.isInteger(passes) && passes >= 1 && passes <= attempts, 'Invalid verification retry limits.');
   if (env.EXPECTED_GIT_SHA) assert(/^[a-f0-9]{40}$/.test(env.EXPECTED_GIT_SHA), 'EXPECTED_GIT_SHA must be a full release SHA.');
 
   async function request(path, authorization, status = 200, json = false) {
@@ -36,6 +41,7 @@ export async function verifyProduction(env = process.env, { fetchImpl = fetch, w
     if (env.EXPECTED_GIT_SHA) assert(health.git_sha === env.EXPECTED_GIT_SHA, '/health: release has not propagated');
     const configuration = await request('/api/public/config', undefined, 200, true);
     assert(configuration?.local === false && /^pk_live_/.test(configuration.clerk_publishable_key), '/api/public/config: live Clerk configuration has not propagated');
+    if (env.EXPECTED_GIT_SHA) assert(configuration.git_sha === env.EXPECTED_GIT_SHA, '/api/public/config: release has not propagated');
     const contract = await request('/openapi.json', undefined, 200, true);
     assert(contract?.openapi === '3.1.0', '/openapi.json: expected OpenAPI 3.1.0');
     for (const path of ['/', '/app.html', '/pricing.html', '/docs/index.html', '/docs/agents.html', '/llms.txt', '/sdk/v1/cronly.js', '/sdk/v1.0.0/cronly.js', '/terms.html', '/privacy.html']) await request(path);
@@ -43,12 +49,17 @@ export async function verifyProduction(env = process.env, { fetchImpl = fetch, w
     await request('/api/account', 'LocalDev production-check', 401);
   }
 
+  let clean = 0;
   for (let attempt = 1; ; attempt++) {
-    try { await publicChecks(); break; }
-    catch (error) {
+    try {
+      await publicChecks();
+      if (++clean >= passes) break;
+      assert(attempt < attempts, 'The release did not settle: old and new answers are still mixed.');
+    } catch (error) {
       if (attempt >= attempts) throw error;
-      await wait(delay);
+      clean = 0;
     }
+    await wait(delay);
   }
   // A lost response may already have incurred a charge. Public propagation retries
   // must never replay this read, and redirects must never forward its credential.
@@ -60,7 +71,7 @@ export async function verifyProduction(env = process.env, { fetchImpl = fetch, w
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   try {
-    await verifyProduction();
+    await verifyProduction(process.env, { attempts: 10, delay: 8000, passes: 3 });
     console.log('Production read-only verification passed. Real payment, signed webhooks, live JS CPU limit and prose eval remain separate acceptance steps.');
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

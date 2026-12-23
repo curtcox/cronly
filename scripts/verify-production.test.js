@@ -7,7 +7,7 @@ function service() {
   return vi.fn(async (url, options) => {
     const path = new URL(url).pathname;
     if (path === '/health') return Response.json({ environment: 'production', git_sha: sha });
-    if (path === '/api/public/config') return Response.json({ local: false, clerk_publishable_key: 'pk_live_fixture' });
+    if (path === '/api/public/config') return Response.json({ local: false, clerk_publishable_key: 'pk_live_fixture', git_sha: sha });
     if (path === '/openapi.json') return Response.json({ openapi: '3.1.0' });
     if (path === '/api/account') return options.headers.Authorization?.startsWith('ApiKey ') ? Response.json({ balance_microdollars: 1000 }) : Response.json({ error: 'Unauthorized' }, { status: 401 });
     return new Response('public page');
@@ -39,6 +39,24 @@ it('waits for code and secret propagation before a single optional billed read',
   await verifyProduction({ ...release, CRONLY_API_KEY: 'private-key' }, { fetchImpl, wait });
   expect(wait.mock.calls).toEqual([[2000], [2000]]);
   expect(fetchImpl.mock.calls.filter(([, options]) => options.headers.Authorization === 'ApiKey private-key')).toHaveLength(1);
+});
+
+it('starts counting again when an old release answers between new ones, before any billed read', async () => {
+  const healthy = service(); let configCalls = 0; const wait = vi.fn();
+  // New, old, new, new, new: the old answer starts the count again.
+  const fetchImpl = vi.fn(async (url, options) => url.endsWith('/api/public/config') && ++configCalls === 2
+    ? Response.json({ local: false, clerk_publishable_key: 'pk_live_fixture', git_sha: 'b'.repeat(40) }) : healthy(url, options));
+  await verifyProduction({ ...release, CRONLY_API_KEY: 'private-key' }, { fetchImpl, wait, passes: 3 });
+  expect(configCalls).toBe(5); expect(wait).toHaveBeenCalledTimes(4);
+  expect(fetchImpl.mock.calls.filter(([, options]) => options.headers.Authorization === 'ApiKey private-key')).toHaveLength(1);
+});
+
+it('fails a release that never settles', async () => {
+  const healthy = service(); let calls = 0; const wait = vi.fn();
+  const fetchImpl = vi.fn(async (url, options) => url.endsWith('/health') && ++calls % 2 === 0
+    ? Response.json({ environment: 'production', git_sha: 'b'.repeat(40) }) : healthy(url, options));
+  await expect(verifyProduction(release, { fetchImpl, wait, attempts: 4, passes: 2 })).rejects.toThrow('/health: release has not propagated');
+  await expect(verifyProduction(release, { fetchImpl: service(), wait, attempts: 1, passes: 2 })).rejects.toThrow('Invalid verification retry limits.');
 });
 
 it('bounds persistent public failures and never attempts the billed read', async () => {
