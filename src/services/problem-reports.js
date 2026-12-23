@@ -6,7 +6,7 @@ const only = (value, names) =>
   value !== null && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).every(name => names.includes(name));
 
 /**
- * Parse PROBLEM_REPORTS: the JSON `subetha reports init` prints, and the days the topic keeps a report,
+ * Parse PROBLEM_REPORTS: the JSON `subetha reports init` prints, the days the topic keeps a report included,
  * `{ topic, key, days }`. The key is public (a P-256 JWK with only kty, crv, x and y); a private one is refused, because browsers read this.
  * Anything missing, unknown or malformed turns reports off, which hides the button.
  * @returns {{ topic: string, key: { kty: 'EC', crv: 'P-256', x: string, y: string }, days: number } | null}

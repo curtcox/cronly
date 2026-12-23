@@ -29,8 +29,8 @@ It is encrypted on your device to the key of the people who run the deployment, 
 
 A deployment takes no reports until its operator gives it a topic of their own:
 
-1. Run `subetha reports init @you/cronly-reports`. It keeps the private key on your device and prints the topic and the public key.
-2. Add the days the topic keeps a report, and set the result as the variable `PROBLEM_REPORTS`. The deployment workflow reads it from the repository variable `CRONLY_PROBLEM_REPORTS`:
+1. Run `subetha reports init @you/cronly-reports`. It keeps the private key on your device and prints the topic, the public key and the days a report is kept.
+2. Set the line it prints as the variable `PROBLEM_REPORTS`. The deployment workflow reads it from the repository variable `CRONLY_PROBLEM_REPORTS`:
 
 ```json
 { "topic": "@you/cronly-reports", "key": { "kty": "EC", "crv": "P-256", "x": "…", "y": "…" }, "days": 30 }
