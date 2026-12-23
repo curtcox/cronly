@@ -10,6 +10,12 @@ await mkdir(output, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 page.setDefaultTimeout(30000);
+// Why a page did not work, printed only when the check fails. Addresses go without their query.
+const trouble = [];
+const address = url => url.split(/[?#]/)[0];
+page.on('pageerror', error => trouble.push(`page error: ${error.message}`));
+page.on('requestfailed', request => trouble.push(`failed: ${address(request.url())} (${request.failure()?.errorText})`));
+page.on('response', response => { if (response.status() >= 400) trouble.push(`HTTP ${response.status()}: ${address(response.url())}`); });
 await page.addInitScript(() => {
   window.cronlyCspViolations = [];
   document.addEventListener('securitypolicyviolation', event => window.cronlyCspViolations.push(event.effectiveDirective));
@@ -32,8 +38,9 @@ try {
   assert.deepEqual(await page.evaluate(() => window.cronlyCspViolations), [], 'Sign-in resources were blocked by the content security policy.');
   await page.screenshot({ path: join(output, 'sign-in.png'), fullPage: true });
   console.log('Production browser verification passed: home, workspace and Clerk email/Google sign-in form. No sign-in or paid operation was performed.');
-} catch {
+} catch (error) {
   await page.screenshot({ path: join(output, 'failure.png'), fullPage: true }).catch(() => {});
   console.error(`Production browser verification failed at ${stage}. Inspect the signed-out screenshots.`);
+  console.error([error.message.split('\n')[0], ...trouble.slice(0, 20)].join('\n'));
   process.exitCode = 1;
 } finally { await browser.close(); }

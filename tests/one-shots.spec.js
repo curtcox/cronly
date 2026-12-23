@@ -18,6 +18,8 @@ test('one-shot UI reviews both prices and cancellation before applying', async (
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   const form = page.locator('#one-shot-form'); await expect(form).toBeVisible();
   const at = new Date(Date.now() + 600000);
+  // The browser drops seconds that are zero, and Playwright then calls the value malformed.
+  at.setSeconds(at.getSeconds() || 1);
   const local = new Date(at.getTime() - at.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
   await form.locator('[name=at]').fill(local);
   await form.locator('[name=input]').fill('{}');
