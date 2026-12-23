@@ -39,6 +39,7 @@ own `ANTHROPIC_API_KEY`) remains required before offering prose.
 | `CRONLY_JS_LIVE_ACCEPTED` | `false` | Lets accounts other than `JS_ACCEPTANCE_ACCOUNT` run JavaScript |
 | `CRONLY_DO_NAMESPACES` | six IDs | Comma-separated cronly namespace IDs the cost monitor counts (deployed as `COST_SAFETY_DO_NAMESPACES`). Matches all six deployed bindings, including DBA; preflight rejects omitted or foreign namespaces |
 | `CRONLY_COST_SAFETY_HARD_STOP` | unset | Optional CI control of the emergency stop (below) |
+| `CRONLY_PROBLEM_REPORTS` | unset | Turns on "Report a problem": the JSON of your SubEtha reports topic, public key and days ([setup](../pages/problem-reports.md#turning-reports-on)). Unset means no button |
 | `CRONLY_STRIPE_CREDIT_PRODUCT_ID`, `CRONLY_STRIPE_CARD_COST_PRODUCT_ID` | delete | No longer used: money is added in tally (task L3) |
 
 ## Deploying

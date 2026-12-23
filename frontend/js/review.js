@@ -1,6 +1,7 @@
 /** The review dialog (every quote is shown before a separate paid apply) and the run-input dialog. */
 import { api, dollars as usd } from './api.js';
 import { $, state, render, notify } from './workspace.js';
+import { actionFailed, step } from './problem-reports.js';
 
 let pendingApply;
 let pendingRun;
@@ -58,6 +59,7 @@ $('#run-input-form').addEventListener('submit', async event => {
     if (pendingRun === run) $('#run-input').close();
   } catch (error) {
     if (pendingRun === run && $('#run-input').open) {
+      actionFailed(error);
       $('#run-input-error').textContent = error.message;
       $('#run-input-error').hidden = false;
     }
@@ -68,6 +70,7 @@ $('#run-input-form').addEventListener('submit', async event => {
 $('#review-apply').addEventListener('click', async () => {
   const callback = pendingApply;
   if (!callback) return;
+  step('applied after review');
   document.body.dataset.applying = 'true';
   $('#review-apply').disabled = true;
   try {
@@ -76,6 +79,7 @@ $('#review-apply').addEventListener('click', async () => {
     await callback();
   } catch (error) {
     notify(error.message, true);
+    actionFailed(error);
   } finally {
     $('#review-apply').disabled = false;
     delete document.body.dataset.applying;

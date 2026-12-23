@@ -174,10 +174,11 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 
 - [ ] SubEtha releases its diagnostics client (its ^diag-client) ^diag-ready who:subetha #external
   SubEtha's client is on its main and live, 2026-12-23.
-- [/] "Report a problem": send a diagnostic log through SubEtha ^diagnostics needs:tests who:claude after:diag-ready
+- [x] "Report a problem": send a diagnostic log through SubEtha ^diagnostics needs:tests who:claude after:diag-ready done:2026-12-23
   Owner decisions 2026-12-22. An app sends a log only when the person agrees: they press "Report a problem", or accept the offer made after an error. They see exactly what will be sent first. Tokens, keys and message contents are always removed. Reports are encrypted on the sender's device; only the topic's owner, and agents the owner gives a read-only key, can read them. Everyone can report, signed in or not. An unpaid user can send 5 reports an hour and 20 a day from one device; a report sent in parts counts once.
   Use SubEtha's diagnostics client, with this app's topic in its configuration (none in a fork until its owner sets one), and record this app's own steps and errors. Cover sign-in, jobs that fail and their request ids, and the CLI. Never record secrets, variables or a job's inputs and output unless the person adds them. Test that reporting works signed out, that planted secrets are removed, and that nothing is sent without agreement. Disclose it where the app says what it sends.
   Claimed with --force: ^diag-ready is external and still open in this list, but SubEtha's client is on its main and served at https://subetha.us/sdk/v0.1.0/reports.js.
+  Workspace button, offers after faults and failed sign-ins, and the terminal script (--report, or an offer after a fault), with the vendored SubEtha client pinned by hash. Off until PROBLEM_REPORTS is set: the owner still has to run `subetha reports init @you/cronly-reports` and put the topic, key and days in the repository variable CRONLY_PROBLEM_REPORTS (docs/pages/problem-reports.md). Evidence: src/services/problem-reports.test.js, scripts/report-problem.test.js, tests/problem-reports.spec.js (signed out, planted secrets absent from the opened report, nothing requested before Send, no topic no button); 1,402 unit and 46 browser tests on 2026-12-23.
 - [ ] Anything in master plan §11 that customers ask for ^B1 who:curt
   Add a task per request.
 - [/] One-shot, cancellable future runs for P2PMFA ^B5
@@ -268,6 +269,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   An owner who sets up from a terminal or an agent can make jobs with a DBA device credential, but must first open a browser once: `POST /api/auth/dba/start` and `POST /api/dba/link/start` both end in an OIDC redirect, and until then credentials get `403 account_not_linked` and DBA's shared balances answer with the link address. Proposal: let a `cronly:account` credential create the `dba_<acct>` account, or link it, through the online DBA step-up approval that already guards `ACCOUNT_SESSION` routes, with the first-link charge as today; or offer a device-code start for the CLI. Docs: docs/devicebasedauth.md "Using one" step 1. needs:decide because it changes how a payer is first identified (^first-dba-link).
   Curt approved the signed terminal loopback flow for production on 2026-12-21. DBA still approves the existing OIDC authorization; linking keeps its existing account authentication and billing.
   Added an optional signed loopback handoff and Node terminal helper for the existing OIDC sign-in and link flows. Verified 1,392 tests, lint, architecture, and generated API docs.
+- [ ] Decide the privacy policy paragraph on problem reports ^problem-reports-privacy who:curt
+  Policy changes need the owner’s approval (docs/ops/launch.md), so only docs/pages/problem-reports.md discloses reports today. Proposed before turning them on: "If you choose to send a problem report, it goes to us through SubEtha, encrypted so that only we can read it. You see its contents first. It holds the steps, errors and request IDs the workspace recorded and what you write, never your secrets, variables or run data unless you type them, and is deleted after the number of days shown."
 
 ## Ecosystem principles
 

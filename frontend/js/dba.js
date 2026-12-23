@@ -162,7 +162,9 @@ export async function finishDbaSignIn() {
   sessionStorage.removeItem(DBA_CALLBACK);
   const { code, state, error } = JSON.parse(pending);
   if (error || !code || !state) {
-    throw new Error(`devicebasedauth.org did not complete sign-in${error ? ` (${error})` : ''}.`);
+    throw Object.assign(new Error(`devicebasedauth.org did not complete sign-in${error ? ` (${error})` : ''}.`), {
+      code: error === 'access_denied' ? 'access_denied' : 'sign_in_incomplete'
+    });
   }
   return api('/api/auth/dba/finish', 'POST', { code, state, ticket });
 }

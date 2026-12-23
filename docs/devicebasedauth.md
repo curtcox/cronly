@@ -112,6 +112,9 @@ CRONLY_SESSION_TOKEN="$session" node scripts/dba-terminal.mjs --link
 Set `--wait` in seconds if needed. Sign-in lasts up to 900 seconds. Linking can wait up to
 345600 seconds. First-link funding and charges are identical to the workspace flow.
 
+If something breaks, the script offers to send a problem report, after showing it;
+`node scripts/dba-terminal.mjs --report` makes one ([what it holds](pages/problem-reports.md)).
+
 A terminal client can pass its bound IPv4 loopback port as `terminal_port` to the existing start
 route. Check that the callback's state matches the returned `terminal_state`, then POST the code
 and state to the matching finish route. Include the start ticket for sign-in or the same account

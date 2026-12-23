@@ -20,8 +20,15 @@ import { savedDevice, enrollDevice, loadSdk, grantsSession } from './device.js';
 import { jobAccessClick, submitJobAccess } from './job-access.js';
 import { proseAccessClick, submitProseAccess } from './prose-access.js';
 import { cancelOneShot, scheduleOneShot } from './one-shots.js';
+import { actionFailed, pageShown, runShown, signInFailed, step, useSettings } from './problem-reports.js';
 
 $('#sign-out').addEventListener('click', signOut);
+
+/** Tells the person what failed, and keeps it for a problem report. */
+function failed(error) {
+  notify(error.message, true);
+  actionFailed(error);
+}
 
 async function render() {
   const version = ++state.renderVersion;
@@ -33,6 +40,7 @@ async function render() {
     if (link.hash === `#${page}`) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  pageShown(page);
   try {
     await refreshHeader();
     if (version !== state.renderVersion || page !== currentPage()) return;
@@ -46,7 +54,7 @@ async function render() {
     else location.hash = 'dashboard';
     document.title = `${page[0].toUpperCase() + page.slice(1)} — cronly`;
   } catch (error) {
-    notify(error.message, true);
+    failed(error);
   } finally {
     if (version === state.renderVersion) content.setAttribute('aria-busy', 'false');
   }
@@ -102,6 +110,7 @@ async function handleDatasetClick(button, page) {
   }
   if (dataset.runDetail) {
     const result = await api(`/api/runs/${encodeURIComponent(dataset.runDetail)}`);
+    runShown(result.run);
     review('Run detail', result.run.cost_microdollars || 0, result.run, async () => {}, 'Close');
   }
   if (dataset.revokeTrigger) {
@@ -111,6 +120,9 @@ async function handleDatasetClick(button, page) {
   if (dataset.revokeKey) await reviewed(`/api/keys/${dataset.revokeKey}`, 'DELETE');
 }
 
+const CLICK_DATA = [
+  'edit', 'delete', 'run', 'toggle', 'runDetail', 'runsCursor', 'revokeTrigger', 'cancelOnce', 'revokeKey', 'jobAccess', 'proseAccess'
+];
 const CLICK_BY_ID = Object.freeze({
   'new-definition': async (_button, page) => {
     state.editing = null;
@@ -143,6 +155,9 @@ content.addEventListener('click', async event => {
   const button = event.target.closest('button');
   if (!button) return;
   const page = location.hash.slice(1) || 'dashboard';
+  // Which control, never which job, action or secret it was for.
+  const control = Object.hasOwn(CLICK_BY_ID, button.id) ? button.id : CLICK_DATA.find(name => button.dataset[name]);
+  if (control) step('pressed', { control });
   try {
     await handleDatasetClick(button, page);
     if (button.id === 'dba-oidc-login' || button.id === 'device-login') {
@@ -153,7 +168,7 @@ content.addEventListener('click', async event => {
     if (await proseAccessClick(button)) return;
     if (Object.hasOwn(CLICK_BY_ID, button.id)) await CLICK_BY_ID[button.id](button, page);
   } catch (error) {
-    notify(error.message, true);
+    failed(error);
   }
 });
 
@@ -205,10 +220,11 @@ content.addEventListener('submit', async event => {
   const form = event.target;
   const data = new FormData(form);
   const fields = Object.fromEntries(data);
+  if (Object.hasOwn(SUBMIT_BY_ID, form.id)) step('submitted', { form: form.id });
   try {
     if (Object.hasOwn(SUBMIT_BY_ID, form.id)) await SUBMIT_BY_ID[form.id](form, fields, data);
   } catch (error) {
-    notify(error.message, true);
+    failed(error);
   }
 });
 
@@ -225,6 +241,7 @@ window.addEventListener('hashchange', () => {
 });
 
 async function signedIn() {
+  step('signed in');
   $('#workspace-nav').hidden = false;
   $('#sign-out').hidden = false;
   await render();
@@ -233,7 +250,7 @@ async function signedIn() {
     try {
       await finishDbaLink();
     } catch (error) {
-      notify(error.message, true);
+      failed(error);
     }
   }
 }
@@ -270,6 +287,7 @@ async function dbaOidcSignIn(button) {
     await startDbaSignIn();
   } catch (error) {
     notify(`devicebasedauth.org sign-in could not start: ${error.message}`, true);
+    signInFailed(error);
     button.disabled = false;
   }
 }
@@ -311,6 +329,7 @@ async function deviceSignIn(button) {
     await startDevice(device);
   } catch (error) {
     notify(`devicebasedauth.org did not sign this browser in: ${error.message}`, true);
+    signInFailed(error);
   } finally {
     button.disabled = false;
   }
@@ -330,6 +349,7 @@ function loadScript(src, data = {}) {
 
 async function boot() {
   state.deployment = await settings();
+  useSettings(state.deployment);
   try {
     const finished = await finishDbaSignIn();
     if (finished?.token) {
@@ -338,6 +358,7 @@ async function boot() {
     }
   } catch (error) {
     notify(error.message, true);
+    signInFailed(error);
   }
   if (getDbaSession()) return signedIn();
   const device = await savedDevice(state.deployment).catch(() => null);
@@ -394,4 +415,7 @@ async function boot() {
   });
 }
 
-boot().catch(error => notify(error.message, true));
+boot().catch(error => {
+  notify(error.message, true);
+  signInFailed(error);
+});

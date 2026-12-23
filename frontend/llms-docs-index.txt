@@ -17,6 +17,7 @@
 
 - cronly:guide/agents: Scripts, agents & web pages https://cronly.org/docs/agents.html
 - cronly:guide/getting-started: Documentation https://cronly.org/docs/index.html
+- cronly:guide/problem-reports: Report a problem https://cronly.org/docs/problem-reports.html
 
 ### Examples
 

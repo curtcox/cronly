@@ -32,3 +32,13 @@ it('refuses malformed stop controls instead of silently clearing the stop', () =
 it('requires an identifiable release before starting a deployment', () => {
   for (const sha of [undefined, '', 'main', 'a'.repeat(39)]) expect(() => deploymentArgs({ ...release, GITHUB_SHA: sha })).toThrow('A full deployment GITHUB_SHA is required.');
 });
+
+it('deploys the operator’s problem reports topic, and turns reports off when it is unset', () => {
+  const key = { kty: 'EC', crv: 'P-256', x: 'a'.repeat(43), y: 'b'.repeat(43) };
+  const settings = { topic: '@example/app-reports', key, days: 30 };
+  expect(deploymentArgs({ ...release, PROBLEM_REPORTS: JSON.stringify(settings) })).toContain(`PROBLEM_REPORTS:${JSON.stringify(settings)}`);
+  for (const unset of [undefined, '']) expect(deploymentArgs({ ...release, PROBLEM_REPORTS: unset })).toContain('PROBLEM_REPORTS:');
+  for (const wrong of ['yes', JSON.stringify({ ...settings, key: { ...key, d: 'private-invalid-value' } })]) {
+    expect(() => deploymentArgs({ ...release, PROBLEM_REPORTS: wrong })).toThrow('PROBLEM_REPORTS must be');
+  }
+});

@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { problemReportSettings } from '../src/services/problem-reports.js';
 
 /** Preserve operator controls while applying the reviewed release configuration. */
 export function deploymentArgs(env) {
@@ -12,6 +13,10 @@ export function deploymentArgs(env) {
     assert(['true', 'false'].includes(env.COST_SAFETY_HARD_STOP), 'COST_SAFETY_HARD_STOP must be true, false or unset.');
     variables.COST_SAFETY_HARD_STOP = env.COST_SAFETY_HARD_STOP;
   }
+  // Where problem reports go. Unset turns them off; a typo must not do so unnoticed.
+  const reports = env.PROBLEM_REPORTS?.trim() || '';
+  assert(!reports || problemReportSettings(reports), 'PROBLEM_REPORTS must be {"topic","key","days"} with a public key only, or unset.');
+  variables.PROBLEM_REPORTS = reports && JSON.stringify(problemReportSettings(reports));
   const args = ['wrangler', 'deploy', '--keep-vars'];
   for (const [name, value] of Object.entries(variables)) args.push('--var', `${name}:${value}`);
   return args;

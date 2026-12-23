@@ -40,6 +40,8 @@ TALLY_ORIGIN = "https://tally.devicebasedauth.org"
 # Optional: DBA_DOMAIN_PROOF_KEY enables publication on APP_ORIGIN. See docs/devicebasedauth.md.
 # Optional: DBA_EVENTS_KEY (a devicebasedauth.org key of the cronly.org audience owner with scope
 # events:issue). With SITE_EVENT_KEYS it turns on run.finished/run.failed events for owners who consented.
+# Optional: PROBLEM_REPORTS, the operator's SubEtha topic, public key and days for "Report a problem"
+# (docs/ops/launch.md). Never set it here, or a fork's reports would go to this operator.
 # LAUNCH_APPROVED=true only after Terms/Privacy and invite-only setup are approved.
 # Required for live runs: COST_SAFETY_DO_NAMESPACES (comma-separated cronly namespace IDs).
 # JS_ACCEPTANCE_ACCOUNT allows the owner to perform live acceptance; JS_LIVE_ACCEPTED=true unlocks JS after acceptance.

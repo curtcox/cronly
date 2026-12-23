@@ -1,4 +1,5 @@
 import { dbaIssuer } from '../services/dba-issuer.js';
+import { problemReportSettings } from '../services/problem-reports.js';
 import { topupUrl } from '../services/tally-client.js';
 import { worstCaseCost } from '../utils/cost-policy.js';
 import { OPERATIONS } from '../utils/operation-registry.js';
@@ -15,7 +16,8 @@ export function publicConfig(_route, _request, env) {
   costs.dba_request = Math.ceil(worstCaseCost('read', {}, { dba: true }) - worstCaseCost('read'));
   return {
     local: env.ENVIRONMENT === 'local', clerk_publishable_key: env.CLERK_PUBLISHABLE_KEY || null,
-    dba_issuer: dbaIssuer(env), prices: PRICES, costs
+    dba_issuer: dbaIssuer(env), prices: PRICES, costs,
+    git_sha: env.GIT_SHA || 'local', problem_reports: problemReportSettings(env.PROBLEM_REPORTS)
   };
 }
 

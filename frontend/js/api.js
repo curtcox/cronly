@@ -3,6 +3,7 @@ let dbaSession = sessionStorage.getItem('cronly-dba-session');
 let clerk;
 let device;
 let onGate = () => {};
+let onRequest = () => {};
 /** Fetch the public deployment settings; never exposes Worker secrets. */
 export async function settings() {
   return (await fetch('/api/public/config')).json();
@@ -34,6 +35,10 @@ export function getDbaSession() {
 /** Called once per request whose devicebasedauth.org gates are still deciding. */
 export function onGatePending(callback) {
   onGate = callback;
+}
+/** Called with how each API request ended: `{ method, url, status, code, requestId }`, never what it carried. */
+export function onRequestEnd(callback) {
+  onRequest = callback;
 }
 /** Read the current local development identity. */
 export function getLocalUser() {
@@ -77,14 +82,20 @@ export async function api(path, method = 'GET', body, idempotency) {
   if (authorization) headers.Authorization = authorization;
   if (method !== 'GET') headers['Idempotency-Key'] = idempotency || crypto.randomUUID();
   const init = { method, headers, body: body === undefined ? undefined : JSON.stringify(body) };
-  const response = device
-    ? await device.fetchWithGates(path, init, { onPending: gate => onGate(gate) })
-    : await fetch(path, init);
-  const data = await response.json();
+  let response;
+  let data;
+  try {
+    response = device
+      ? await device.fetchWithGates(path, init, { onPending: gate => onGate(gate) })
+      : await fetch(path, init);
+    data = await response.json();
+  } finally {
+    onRequest({ method, url: path, status: response?.status, code: data?.code, requestId: response?.headers.get('cf-ray') });
+  }
   if (!response.ok) {
     const expired = device && response.status === 401 && data.code !== 'use_dpop_nonce';
     const suffix = expired ? '. This device can no longer sign in here; sign out and enroll it again.' : '';
-    throw new Error(`${data.error} (${data.code})${suffix}`);
+    throw Object.assign(new Error(`${data.error} (${data.code})${suffix}`), { status: response.status, code: data.code });
   }
   return data;
 }

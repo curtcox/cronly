@@ -64,6 +64,8 @@ Optional secrets (every feature stays safely off when omitted):
 - `DBA_DOMAIN_PROOF_KEY`: enables `PUT /api/dba/domain-proof` for automated DBA audience proof.
 - `SITE_EVENT_KEYS` and `DBA_EVENTS_KEY`: enables signed `run.finished`/`run.failed` and
   `balance.low`/`account.link_removed` site events ([site-events.md](../site-events.md)).
+- `PROBLEM_REPORTS` (a variable, not a secret): your own SubEtha topic for "Report a problem"
+  ([setup](../pages/problem-reports.md#turning-reports-on)). A fork starts without one.
 - `ALERT_WEBHOOK_URL`: receives cost-monitor failure and brake notifications.
 
 ## Your prices and reserve are yours
