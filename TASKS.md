@@ -117,7 +117,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [ ] Update the cost model and prices from them ^S3-prices after:S3-bills
   - [ ] Reconcile meters against the invoices monthly, treating any gap as underpricing ^invoice-reconcile needs:ops who:curt #external
     §4.1.7. Meters are reconciled daily against Cloudflare analytics only.
-- [/] Lower per-run row writes and pass the saving into the price ^S4
+- [/] Lower per-run row writes and pass the saving into the price ^S4 who:claude
   Worst-case HTTP run is 35 row writes (two for the tally lease) and 27 DO requests; run price 84 µ$.
   Further reductions remain.
   [Cost model](docs/business/pricing.md#cost-assumptions).
