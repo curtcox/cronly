@@ -18,6 +18,7 @@ status; these files hold the detail behind it.
 | [2026-12-06](2026-12-06.md) | L14 latest main deployed; automatic production deployments enabled |
 | [2026-12-20](2026-12-20.md) | Exact-version browser SDK, derived job prices and the operation registry |
 | [2026-12-24](2026-12-24.md) | B5 P2PMFA joined check at current commits, and the one-shot definition hash fix |
+| [2026-12-25](2026-12-25.md) | S2 CPU time reported for sandboxed JavaScript, and the 2,000 ms over its limit |
 
 **Adding a record:** append a `## <IDs> <what> — <date>` section to that day's file (create
 `YYYY-MM-DD.md` and add it to the table if it is new). Link evidence under `docs/ops/evidence/`

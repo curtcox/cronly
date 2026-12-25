@@ -25,6 +25,18 @@ function verifyIsolation(value, result, index) {
   assert(!JSON.stringify(result).includes('probe-private-marker'));
 }
 
+/** Every run must report its own CPU time once, and that time must follow the work done, not the time taken. */
+function verifyCpuTime(runs) {
+  for (const { name, traces } of runs) {
+    assert.equal(traces.length, 1, `${name}: expected one trace`);
+    assert(Number.isFinite(traces[0].cpu_ms), `${name}: CPU time missing`);
+  }
+  const cpu = name => runs.find(run => run.name === name).traces[0].cpu_ms;
+  assert(cpu('waiting') < 50, 'Waiting was counted as CPU time');
+  assert(cpu('busy-60') > cpu('busy-20') && cpu('busy-20') > cpu('idle-again'), 'CPU time does not follow the work done');
+  for (const limit of [50, 200]) assert(cpu(`limit-${limit}`) >= limit / 2, 'A stopped run did not report its CPU time');
+}
+
 /** Reject generic action failures: only explicit native-limit diagnostics pass. */
 export function verifyProbe(name, data) {
   assert.equal(data.case, name);
@@ -32,6 +44,7 @@ export function verifyProbe(name, data) {
     assert.match(nativeDiagnostic(data), LIMITS[name], `${name}: native limit rejection missing`);
     return;
   }
+  if (name === 'cpu-time') return verifyCpuTime(data.result);
   const results = name === 'isolation' ? data.result : [data.result];
   assert.equal(results?.length, name === 'isolation' ? 2 : 1);
   for (const [index, result] of results.entries()) {
@@ -55,6 +68,16 @@ export async function requestProbe(origin, name, token) {
     });
     if (response.status !== 401 || attempt === 7) return response;
     await response.body?.cancel();
+    await new Promise(resolve => setTimeout(resolve, 2000));
+  }
+}
+
+/** A new workers.dev address answers 404 until it is live; the Worker itself answers 401 without a token. */
+export async function unauthenticatedStatus(origin) {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(`${origin}/smoke`, { method: 'POST', signal: AbortSignal.timeout(15000) });
+    await response.body?.cancel();
+    if (response.status !== 404 || attempt === 14) return response.status;
     await new Promise(resolve => setTimeout(resolve, 2000));
   }
 }
@@ -101,11 +124,14 @@ export async function probeSandbox() {
       `preview_urls = false\n[vars]\nPROBE_EXPIRES_AT = "${expires}` +
       `"\n[limits]\ncpu_ms = 1000\n[[worker_loaders]]\nbinding = "LOADER"\n[[ratelimits]]\nname = "PROBE_LIMITER"\n` +
       `namespace_id = "${parseInt(crypto.randomUUID().slice(0, 8), 16)}` +
-      `"\nsimple = { limit = 12, period = 60 }\n[observability]\nenabled = false\n`
+      `"\nsimple = { limit = 12, period = 60 }\n[observability]\nenabled = false\n` +
+      `[[durable_objects.bindings]]\nname = "TRACES"\nclass_name = "ProbeTraces"\n` +
+      `[[migrations]]\ntag = "v1"\nnew_sqlite_classes = ["ProbeTraces"]\n`
   );
   const token = crypto.randomUUID() + crypto.randomUUID();
   const sources = [
     'scripts/sandbox-probe-worker.js',
+    'scripts/sandbox-probe-cpu.js',
     'src/executor/javascript.js',
     'src/services/javascript-package.js',
     'src/services/redaction.js'
@@ -140,8 +166,7 @@ export async function probeSandbox() {
       ['secret', 'bulk', '--config', config],
       JSON.stringify({ PROBE_TOKEN: token, TOKEN_SIGNING_KEY: crypto.randomUUID() + crypto.randomUUID() })
     );
-    const denied = await fetch(`${origin}/smoke`, { method: 'POST', signal: AbortSignal.timeout(15000) });
-    assert.equal(denied.status, 401);
+    assert.equal(await unauthenticatedStatus(origin), 401);
     for (const name of [
       'smoke',
       'cpu-control',
@@ -150,7 +175,8 @@ export async function probeSandbox() {
       'native-connect',
       'subrequest-control',
       'subrequest-limit',
-      'isolation'
+      'isolation',
+      'cpu-time'
     ]) {
       try {
         const response = await requestProbe(origin, name, token);

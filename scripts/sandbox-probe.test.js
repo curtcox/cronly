@@ -1,8 +1,8 @@
 import { afterEach, it, expect, vi } from 'vitest';
 import probe, { PROBE_CASES } from './sandbox-probe-worker.js';
-import { verifyProbe, requestProbe } from './probe-sandbox-live.mjs';
+import { verifyProbe, requestProbe, unauthenticatedStatus } from './probe-sandbox-live.mjs';
 
-vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {} }));
+vi.mock('cloudflare:workers', () => ({ WorkerEntrypoint: class {}, DurableObject: class {} }));
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 it('waits for secret propagation but never repeats requests that reached execution', async () => {
@@ -50,4 +50,22 @@ it('rejects mixed concurrent logs and unredacted synthetic secrets', () => {
   const result = ['left', 'right'].map(marker => ({ status: 'success', return_value: JSON.stringify(marker), console: `${marker} «secret:token»` }));
   expect(() => verifyProbe('isolation', { case: 'isolation', result })).not.toThrow();
   for (const console of ['left right «secret:token»', 'left probe-private-marker «secret:token»']) expect(() => verifyProbe('isolation', { case: 'isolation', result: [{ ...result[0], console }, result[1]] })).toThrow();
+});
+
+it('accepts CPU times only when each run reports one and they follow the work done', () => {
+  const times = { idle: 2, 'idle-again': 1, waiting: 1, 'busy-20': 40, 'busy-60': 120, 'limit-50': 50, 'limit-200': 200 };
+  const runs = changed => ({ case: 'cpu-time', result: Object.entries({ ...times, ...changed }).map(([name, cpu_ms]) => ({ name, traces: cpu_ms === null ? [] : [{ cpu_ms }] })) });
+  expect(() => verifyProbe('cpu-time', runs())).not.toThrow();
+  for (const changed of [{ idle: null }, { idle: undefined }, { waiting: 500 }, { 'busy-60': 30 }, { 'limit-200': 0 }]) expect(() => verifyProbe('cpu-time', runs(changed))).toThrow();
+});
+
+it('waits only while the new address is not live yet', async () => {
+  vi.useFakeTimers();
+  const fetch = vi.fn().mockResolvedValueOnce(new Response(null, { status: 404 })).mockResolvedValueOnce(new Response(null, { status: 200 }));
+  vi.stubGlobal('fetch', fetch);
+  const open = unauthenticatedStatus('https://probe');
+  await vi.runAllTimersAsync(); expect(await open).toBe(200); expect(fetch).toHaveBeenCalledTimes(2);
+  fetch.mockReset().mockResolvedValue(new Response(null, { status: 404 }));
+  const missing = unauthenticatedStatus('https://probe');
+  await vi.runAllTimersAsync(); expect(await missing).toBe(404); expect(fetch).toHaveBeenCalledTimes(15);
 });

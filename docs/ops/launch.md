@@ -129,13 +129,13 @@ CRONLY_LIVE_ACCEPTANCE=1 npm run test:sandbox:runtime
 ```
 
 It deploys a uniquely named `cronly-sandbox-probe-*` Worker on workers.dev with the production
-`executeJavaScript` and log wrapper, runs eight fixed cases (controls, explicit CPU and
+`executeJavaScript` and log wrapper, runs nine fixed cases (controls, explicit CPU and
 subrequest rejection, native fetch/connect denial, concurrent log isolation, synthetic-secret
-redaction) behind an ephemeral secret, and removes the Worker in `finally`. It costs under $0.10
+redaction, reported CPU time) behind an ephemeral secret, and removes the Worker in `finally`. It costs under $0.10
 and writes a sanitized JSON report to a printed temporary path. If interrupted, delete only the
 Worker named in that report with `wrangler delete`. It does not exercise billing, the Queue or
-the gateway, so it does not replace the JavaScript acceptance above. Last passed 2026-11-16:
-[evidence](evidence/sandbox-runtime-2026-11-16.json).
+the gateway, so it does not replace the JavaScript acceptance above. Last passed 2026-12-25:
+[evidence](evidence/sandbox-runtime-2026-12-25.json), [CPU results](../acceptance/2026-12-25.md).
 
 ## Emergency stop and cost brake
 

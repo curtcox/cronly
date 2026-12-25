@@ -74,6 +74,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 - [/] JavaScript actions: sandbox, outbound gateway, CPU/subrequest limits and pricing, editor ^L10 needs:ops who:curt #external
   Worker Loader sandbox, counted gateway, daily activation billing and editor implemented; runtime limits verified live 2026-11-16 ([evidence](docs/ops/evidence/sandbox-runtime-2026-11-16.json)).
   Remaining: deployed billing/Queue/gateway acceptance (`npm run test:sandbox:live`), then set `CRONLY_JS_LIVE_ACCEPTED`. §2.2, §3.4.
+  ^js-cpu-overrun comes first: a run can use 2,000 ms more CPU than its limit, which the price does not cover.
 - [/] Abuse and cost safety: limits, destination rules, rate limits, daily cost reconciliation and brake, invite-only sign-up ^L12 needs:ops who:curt #external
   Caps, destination rules, native ingress limiter, daily analytics reconciliation with a fail-closed brake and CI-managed emergency stop implemented; Clerk is invite-only.
   Healthy, fresh live report verified 2026-11-28 (266 µ$ observed infrastructure cost, brake off; no customer revenue).
@@ -97,12 +98,15 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   [Deployment acceptance](docs/acceptance/2026-12-06.md).
   Remaining (owner): publish the Google OAuth app (External / Testing today), Clerk webhook delivery evidence, live JS and the broader HTTP/L9/L12 acceptance checks.
   [Procedure](docs/ops/launch.md#first-single-user-validation).
+- [ ] Cover the 2,000 ms of CPU Cloudflare allows past a JavaScript action's limit ^js-cpu-overrun needs:js,decide
+  Up to 40 µ$ a run that `worstCaseCost` leaves out: a repeat run with a 10 ms limit costs up to 90.4 µ$ and leaves 78.2 µ$ of its price ([measured](docs/acceptance/2026-12-25.md)). Fix before `CRONLY_JS_LIVE_ACCEPTED` (^L10): raise the price, or hold the extra and charge measured time (^S2).
 
 ## Soon after launch
 
-- [/] Charge measured JS CPU instead of the configured limit ^S2 who:claude
+- [ ] Charge measured JS CPU instead of the configured limit ^S2
   §3.4; needs per-invocation CPU data.
-  2026-12-24: a loaded Worker's `tails` receive a TraceItem whose type has cpuTime, delivered after the response; Cloudflare's docs do not mention cpuTime. Next: confirm it with the live sandbox probe, then settle late from it.
+  Confirmed live 2026-12-25: a tail reports each run's `cpuTime` once, within half a second ([results](docs/acceptance/2026-12-25.md)). Next: decide the charge (a cap for overlapping runs, a minimum for 0 ms), then settle late from it.
+  The probe is done; what is left changes prices, so it waits for a decision.
 - [ ] Recalibrate prices from a month of real Cloudflare and Anthropic bills ^S3
   `docs/business/pricing.md`.
   - [ ] Collect a month of real Cloudflare and Anthropic bills ^S3-bills needs:ops who:curt #external

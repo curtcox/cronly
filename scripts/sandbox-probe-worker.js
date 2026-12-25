@@ -1,6 +1,9 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { executeJavaScript } from '../src/executor/javascript.js';
 import { verifyToken } from '../src/utils/crypto.js';
+import { measureCpu } from './sandbox-probe-cpu.js';
+
+export { ProbeTail, ProbeTraces } from './sandbox-probe-cpu.js';
 
 const burn = 'export default () => { let n=0; for(let i=0;i<100000000;i++) n+=Math.sqrt(i); return n; }';
 const isolation = 'export default async ctx => { console.log(ctx.input.marker, { token: ctx.secrets.token }); await ctx.fetch("https://fixture.example/"); return ctx.input.marker; }';
@@ -52,9 +55,10 @@ export default {
       return new Response(null, { status: 401 });
     }
     const name = new URL(request.url).pathname.slice(1);
-    if (request.method !== 'POST' || !Object.hasOwn(PROBE_CASES, name)) return new Response(null, { status: 404 });
+    if (request.method !== 'POST' || !(name === 'cpu-time' || Object.hasOwn(PROBE_CASES, name))) return new Response(null, { status: 404 });
     if (!(await env.PROBE_LIMITER.limit({ key: 'probe' })).success) return new Response(null, { status: 429 });
     try {
+      if (name === 'cpu-time') return Response.json({ case: name, result: await measureCpu(env, ctx) });
       const result = name === 'isolation' ? await Promise.all(['left', 'right'].map(marker => execute(name, env, ctx, marker))) : await execute(name, env, ctx);
       return Response.json({ case: name, result });
     } catch (error) {

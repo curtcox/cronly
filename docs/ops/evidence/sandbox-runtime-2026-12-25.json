@@ -1,0 +1,538 @@
+{
+  "worker": "cronly-sandbox-probe-28a2e264",
+  "checked_at": "2026-12-25T06:54:44.700Z",
+  "source_sha256": {
+    "scripts/sandbox-probe-worker.js": "389f62c05b1fcbdc2bc4497e51a1c47b03c90c01fcd19b7791300db1d0c155b9",
+    "scripts/sandbox-probe-cpu.js": "bbaab3f7a9605a46e82223c1bfb3e119571a89bd94c4f908919072ecdc40015c",
+    "src/executor/javascript.js": "71321ce60c1a9cedab13f0192d06dc2c16e2eadec31de784f74955fb15df2f0b",
+    "src/services/javascript-package.js": "92c4f70c6fb3c571251110ccdbc79b137ce779157723a341a5797bf78d829de9",
+    "src/services/redaction.js": "99a5675f0756c54b5bf1b8608183b2b4ff8d43dcad8a42b67129d85d7d2b8923"
+  },
+  "cases": [
+    {
+      "case": "smoke",
+      "result": {
+        "status": "success",
+        "return_value": "\"sandbox-ready\"",
+        "console": "",
+        "cpu_limit_ms": 100,
+        "subrequest_limit": 0
+      }
+    },
+    {
+      "case": "cpu-control",
+      "result": {
+        "status": "success",
+        "return_value": "666666661666.567",
+        "console": "",
+        "cpu_limit_ms": 1000,
+        "subrequest_limit": 0
+      }
+    },
+    {
+      "case": "cpu-limit",
+      "runtime_error": {
+        "name": "Error",
+        "message": "Worker exceeded CPU time limit."
+      }
+    },
+    {
+      "case": "native-fetch",
+      "result": {
+        "status": "success",
+        "return_value": "true",
+        "console": "",
+        "cpu_limit_ms": 100,
+        "subrequest_limit": 0
+      }
+    },
+    {
+      "case": "native-connect",
+      "result": {
+        "status": "success",
+        "return_value": "true",
+        "console": "",
+        "cpu_limit_ms": 100,
+        "subrequest_limit": 0
+      }
+    },
+    {
+      "case": "subrequest-control",
+      "result": {
+        "status": "success",
+        "return_value": "200",
+        "console": "",
+        "cpu_limit_ms": 100,
+        "subrequest_limit": 1
+      }
+    },
+    {
+      "case": "subrequest-limit",
+      "result": {
+        "status": "success",
+        "return_value": "{\"native_error\":\"Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits\"}",
+        "console": "",
+        "cpu_limit_ms": 100,
+        "subrequest_limit": 1
+      }
+    },
+    {
+      "case": "isolation",
+      "result": [
+        {
+          "status": "success",
+          "return_value": "\"left\"",
+          "console": "left {\"token\":\"«secret:token»\"}\n",
+          "cpu_limit_ms": 100,
+          "subrequest_limit": 1
+        },
+        {
+          "status": "success",
+          "return_value": "\"right\"",
+          "console": "right {\"token\":\"«secret:token»\"}\n",
+          "cpu_limit_ms": 100,
+          "subrequest_limit": 1
+        }
+      ]
+    },
+    {
+      "case": "cpu-time",
+      "result": [
+        {
+          "name": "idle",
+          "status": "success",
+          "limit_ms": 100,
+          "elapsed_ms": 12,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 113,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "idle-again",
+          "status": "success",
+          "limit_ms": 100,
+          "elapsed_ms": 3,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 110,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "idle-again",
+          "status": "success",
+          "limit_ms": 100,
+          "elapsed_ms": 5,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 108,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "idle-again",
+          "status": "success",
+          "limit_ms": 100,
+          "elapsed_ms": 5,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 108,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "idle-again",
+          "status": "success",
+          "limit_ms": 100,
+          "elapsed_ms": 5,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 108,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "idle-again",
+          "status": "success",
+          "limit_ms": 100,
+          "elapsed_ms": 5,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 0,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 129,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "waiting",
+          "status": "success",
+          "limit_ms": 100,
+          "elapsed_ms": 512,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 500,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 13,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "logging",
+          "status": "success",
+          "limit_ms": 100,
+          "elapsed_ms": 11,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 12,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "fetching",
+          "status": "success",
+          "limit_ms": 100,
+          "elapsed_ms": 37,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 27,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 11,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "busy-20",
+          "status": "success",
+          "limit_ms": 1000,
+          "elapsed_ms": 59,
+          "traces": [
+            {
+              "cpu_ms": 50,
+              "wall_ms": 50,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 12,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "busy-60",
+          "status": "success",
+          "limit_ms": 1000,
+          "elapsed_ms": 190,
+          "traces": [
+            {
+              "cpu_ms": 178,
+              "wall_ms": 179,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 14,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "busy-60-again",
+          "status": "success",
+          "limit_ms": 1000,
+          "elapsed_ms": 180,
+          "traces": [
+            {
+              "cpu_ms": 177,
+              "wall_ms": 177,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 13,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "busy-60-again",
+          "status": "success",
+          "limit_ms": 1000,
+          "elapsed_ms": 551,
+          "traces": [
+            {
+              "cpu_ms": 368,
+              "wall_ms": 547,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 12,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "busy-60-together",
+          "status": "success",
+          "limit_ms": 1000,
+          "elapsed_ms": 15,
+          "traces": [
+            {
+              "cpu_ms": 361,
+              "wall_ms": 361,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 362,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "busy-60-together",
+          "status": "success",
+          "limit_ms": 1000,
+          "elapsed_ms": 14,
+          "traces": [
+            {
+              "cpu_ms": 147,
+              "wall_ms": 148,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 462,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "busy-60-together",
+          "status": "success",
+          "limit_ms": 1000,
+          "elapsed_ms": 11,
+          "traces": [
+            {
+              "cpu_ms": 149,
+              "wall_ms": 150,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 318,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "busy-60-together",
+          "status": "success",
+          "limit_ms": 1000,
+          "elapsed_ms": 11,
+          "traces": [
+            {
+              "cpu_ms": 152,
+              "wall_ms": 152,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 318,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "limit-50",
+          "status": "Worker exceeded CPU time limit.",
+          "limit_ms": 50,
+          "elapsed_ms": 2554,
+          "traces": [
+            {
+              "cpu_ms": 2050,
+              "wall_ms": 2137,
+              "outcome": "exceededCpu",
+              "logs": 0,
+              "exceptions": 1,
+              "batch": 1,
+              "delay_ms": 143,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "limit-200",
+          "status": "Worker exceeded CPU time limit.",
+          "limit_ms": 200,
+          "elapsed_ms": 2311,
+          "traces": [
+            {
+              "cpu_ms": 2200,
+              "wall_ms": 2250,
+              "outcome": "exceededCpu",
+              "logs": 0,
+              "exceptions": 1,
+              "batch": 1,
+              "delay_ms": 16,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "limit-1000",
+          "status": "Worker exceeded CPU time limit.",
+          "limit_ms": 1000,
+          "elapsed_ms": 3076,
+          "traces": [
+            {
+              "cpu_ms": 3000,
+              "wall_ms": 3059,
+              "outcome": "exceededCpu",
+              "logs": 0,
+              "exceptions": 1,
+              "batch": 1,
+              "delay_ms": 11,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "over-100",
+          "status": "success",
+          "limit_ms": 100,
+          "elapsed_ms": 503,
+          "traces": [
+            {
+              "cpu_ms": 494,
+              "wall_ms": 494,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 12,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "over-100-again",
+          "status": "success",
+          "limit_ms": 100,
+          "elapsed_ms": 495,
+          "traces": [
+            {
+              "cpu_ms": 492,
+              "wall_ms": 492,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 13,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "warm",
+          "status": "success",
+          "limit_ms": 50,
+          "elapsed_ms": 14,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0,
+              "batch": 1,
+              "delay_ms": 14,
+              "url_redacted": true
+            }
+          ]
+        },
+        {
+          "name": "warm-limit-50",
+          "status": "Worker exceeded CPU time limit.",
+          "limit_ms": 50,
+          "elapsed_ms": 2154,
+          "traces": [
+            {
+              "cpu_ms": 2099,
+              "wall_ms": 2149,
+              "outcome": "exceededCpu",
+              "logs": 0,
+              "exceptions": 1,
+              "batch": 1,
+              "delay_ms": 9,
+              "url_redacted": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "cleaned_up": true
+}
