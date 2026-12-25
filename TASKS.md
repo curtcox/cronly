@@ -277,6 +277,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 - [x] Job credentials for any registered DBA audience, not only the listed services ^job-audiences needs:js,docs,tests who:claude done:2026-12-24
   Issue: https://github.com/curtcox/cronly/issues/5
   Any audience registered at DBA except cronly.org, tally and hosts cronly never calls; its namespace is read from DBA before charging. Tests: src/services/job-identity.test.js, src/executor/job-http.test.js, tests/job-access.spec.js. Not tried against a real third-party site: no todospace instance is deployed.
+- [/] Bring dependencies up to date and clear the open security alerts ^debt-deps who:claude
+- [ ] Remove exports that nothing uses ^debt-dead-code
 
 ## Ecosystem principles
 
