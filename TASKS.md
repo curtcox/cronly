@@ -131,6 +131,10 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 - [x] Stop skipping runs of every-minute jobs when alarms jitter ^minute-jitter who:claude done:2026-12-25
   The one-run-a-minute limit compares start times, so a run whose alarm fires sooner after the minute than the last one did (30 ms, then 50 ms before it) is refused and lost. Reproduced in a unit test on 2026-12-25; enforceRunLimits in src/durable-objects/runs.js.
   Scheduled runs and their retries are compared by scheduled time, every other pair by start time; unit tests replay alarms 0 ms to 45 s late.
+- [ ] Bring the master plan up to date with tally and today's prices ^plan-stale needs:docs
+  todo/master_plan.md still describes Stripe deposits, the removed POST /api/payments/checkout, token-priced prose, changes at 100 µ$ (71) and reads at 21 µ$ (23). docs/devicebasedauth.md says the job proof costs 20 µ$ (22).
+- [ ] Pass the saved destination write into the JavaScript subrequest price ^js-subrequest-price needs:js,tests
+  Since ^S4 one destination write covers six requests, but jsSubrequest still counts one for each (2.3 µ$ cost, 5 µ$ price). Measure it as run-cost.test.js does for HTTP runs.
 
 ## Backlog
 
@@ -151,6 +155,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Both parts done; P2PMFA's joined check passes at current commits ([record](docs/acceptance/2026-12-24.md)).
 - [/] Vendor integrations with DBA (devicebasedauth.org B12 GH4 §8.2, B17) ^B4
   Detail and progress moved from STATUS.md: todo/dba_vendor_integrations.md
+  2026-12-25: nothing left for an agent. Waits on live vendor connections: a real AI client against production, a real ai link, and DBA's operator apps (its D23, D32, D35).
 - [/] Joined accounts with DBA ^B3
   J1: balance-only `account:read`, compact `/api/dba/summary` without job scans, and read-only service token opt-in (no credential/device row).
   Normal read + DBA verification price.
@@ -186,3 +191,5 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
     Implemented DBA-style reserve target (.20 before revenue: .20 domain + prepaid obligations + zsh chargebacks +  loss budget, never user balances) and public books (GET /api/books, /books.html, SafetyDO monthly totals, docs/business/reserve.md, docs/business/reviews.md). Evidence: docs/acceptance/2026-12-20.md.
   - [ ] Keep a dated review log ^review-log who:curt after:reserve-model
 - [ ] Set the DBA_DOMAIN_PROOF_KEY deploy secret (random base64url, 32-128 chars, one per environment) ^domain-proof-secret who:curt needs:secrets,ops after:dba-domain-proof
+- [ ] Audit the principle sections AGENTS.md lists as not yet audited ^principles-audit needs:js,docs
+  §3.3.2, §3.3.4, §4.1.3, §4.1.4, §4.3.2, §8.3.3, §8.3.4, §10.2 and §11. A deviation found needs the owner's approval before AGENTS.md declares it.
