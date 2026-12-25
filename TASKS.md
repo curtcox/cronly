@@ -300,6 +300,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Vendored copy is DBA 17982ee1 (verify 0.3.1). No new fetches: named lists, roles and routes stay unread and refuse. account.changed webhooks are now accepted instead of refused with 400.
 - [ ] Honor DBA named address, area and hours lists in cronly grants ^dba-named-lists needs:js,decide
   Grants naming a list refuse today. The vendored verifier can fetch them; each check then costs fetches that dbaVerification's price must cover.
+- [x] Remove the retry outbox and completion republish that nothing has written since 2026-11-23 ^debt-legacy-outbox needs:js who:claude done:2026-12-24
+  Removed; a finished run's redelivery is now just acknowledged. Rows older than the change are past the 30-day retention and Queues' 14 days.
 
 ## Ecosystem principles
 

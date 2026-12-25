@@ -15,7 +15,6 @@ export async function armJob(job) {
     ...pending.map(run => (run.enqueued ? run.expires_at : Date.now() + 1000)),
     ...(await oneShotTimers(job))
   ];
-  if (summaries.some(run => run.retry?.dispatch)) timers.push(Date.now() + 1000);
   if (settings?.job?.enabled && !settings.paused && settings.next_fire) timers.push(settings.next_fire);
   if (settings?.resume_at) timers.push(settings.resume_at);
   // A disabled job still needs to clear retained logs before hibernating.
@@ -64,9 +63,6 @@ async function recoverPendingRuns(job, settings) {
     } else if (!run.enqueued) {
       await job.send(run, settings);
     }
-  }
-  for (const summary of await job.summaries()) {
-    if (summary.retry?.dispatch) await job.dispatchRetry(summary.id, null, false);
   }
 }
 

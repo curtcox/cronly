@@ -8,7 +8,7 @@ import { PRICES } from '../utils/pricing.js';
 
 afterEach(() => vi.useRealTimers());
 
-for (const status of ['queued', 'running', 'failure']) {
+for (const status of ['queued', 'running']) {
   for (const limit of ['age', 'count']) {
     it(`preserves a ${status} recovery outbox beyond the retention ${limit} after restart`, async () => {
       const storage = new MemoryStorage(); const ctx = { storage, blockConcurrencyWhile: fn => fn() };
@@ -16,15 +16,14 @@ for (const status of ['queued', 'running', 'failure']) {
       const created_at = Date.now() - (limit === 'age' ? 31 * 86400000 : 10000);
       const run = { id: 'recover', status, created_at };
       await storage.put('run:recover', run);
-      await job.history(run, false, null, status === 'failure' ? { dispatch: true, input: { event: 'private' } } : undefined);
+      await job.history(run);
       if (limit === 'count') for (let index = 0; index < 1000; index++) await job.history({ id: `new-${index}`, status: 'success', created_at: Date.now() - index });
       const cold = new JobDO(ctx, {});
       await cold.prune();
       expect(await storage.get('history:recover')).toBeDefined();
       expect(await cold.readRun('recover')).toMatchObject(run);
       const summary = await storage.get('history:recover');
-      if (status === 'failure') delete summary.retry;
-      else { summary.status = 'expired'; delete summary.pending; }
+      summary.status = 'expired'; delete summary.pending;
       await storage.put('history:recover', summary);
       const finished = new JobDO(ctx, {});
       await finished.prune();

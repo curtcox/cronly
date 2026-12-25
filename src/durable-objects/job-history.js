@@ -17,8 +17,7 @@ export async function readRunRecord(job, summary) {
   // Finalization commits only the compact index. The immutable staged body is
   // already durable before billing; overlay the committed settlement metadata.
   if (settlement && completion) {
-    const { input: _input, key_id: _key, ...result } = { ...body, ...completion, ...publicSummary, ...settlement };
-    delete result.runtime_published;
+    const { input: _input, key_id: _key, ...result } = { ...body, ...completion, ...publicSummary, subrequests: settlement.subrequests };
     return result;
   }
   return body;
@@ -83,7 +82,7 @@ function summarize(run, finalized = false, retry) {
     reason
   };
   if (retry) summary.retry = retry;
-  if (finalized) summary.settlement = { subrequests: run.subrequests, runtime_published: true };
+  if (finalized) summary.settlement = { subrequests: run.subrequests };
   // Pending metadata fits in the compact index; only completed logs need a body row.
   if (status === 'queued' || status === 'running') {
     const { expires_at, reserved_microdollars, attempt, key_id, enqueued } = run;
@@ -96,9 +95,9 @@ export async function pruneRunHistory(job) {
     .map(r => [`history:${r.id}`, r])
     .sort(([, a], [, b]) => b.created_at - a.created_at);
   for (const [index, [key, run]] of records.entries()) {
-    // These rows are also recovery outboxes. Retention must not discard paid
-    // work or a retry that has not yet been reserved, even after a long outage.
-    if (['queued', 'running'].includes(run.status) || run.retry?.dispatch) continue;
+    // These rows are also recovery outboxes, and hold the private input of a retry not yet
+    // reserved. Retention must not discard paid work, even after a long outage.
+    if (['queued', 'running'].includes(run.status)) continue;
     if (index < 1000 && run.created_at >= Date.now() - 30 * DAY) continue;
     await job.storage.transaction(async tx => {
       await tx.delete(`run:${run.id}`);
@@ -106,10 +105,4 @@ export async function pruneRunHistory(job) {
     });
     job.historyCache = job.historyCache.filter(r => r.id !== run.id);
   }
-}
-
-/** Clear a dispatched retry from the compact summary and its cached copy. */
-export async function replaceRunSummary(job, id, summary) {
-  await job.storage.put(`history:${id}`, summary);
-  if (job.historyCache) job.historyCache = job.historyCache.map(run => (run.id === id ? summary : run));
 }

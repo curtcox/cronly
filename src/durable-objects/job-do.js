@@ -9,7 +9,6 @@ import {
   pruneRunHistory,
   readRun,
   readRunRecord,
-  replaceRunSummary,
   runSummaries
 } from './job-history.js';
 import { jobOperations } from './job-operations.js';
@@ -267,11 +266,11 @@ export class JobDO {
     const summary = await this.storage.get(`history:${args.id}`);
     // The compact completion is authoritative. Redelivery must not load the
     // retained body (up to 16 KB) merely to acknowledge an already finished run.
-    if (isFinished(summary)) return this.completed(args.id, summary);
+    if (isFinished(summary)) return { duplicate: true };
     const run = summary ? await this.record(summary) : await this.storage.get(`run:${args.id}`);
     if (recover && !run) return {};
     assert(run, 'not_found', 'Run not found', 404);
-    if (isFinished(run)) return this.completed(args.id, summary);
+    if (isFinished(run)) return { duplicate: true };
     const staged = await this.storage.get(`run:${args.id}`);
     if (recover && !staged?.completion) return {};
     const outcome = staged?.completion || args.result;
@@ -294,27 +293,6 @@ export class JobDO {
     await this.arm();
     return result;
   }
-  async completed(id, summary) {
-    // Older completions may still need publication. New completions publish
-    // atomically with settlement, including when its response was lost.
-    try {
-      if (!summary?.settlement?.runtime_published) await this.publish(await this.storage.get('settings'));
-    } finally {
-      await this.dispatchRetry(id, summary);
-    }
-    return { duplicate: true };
-  }
-  /** Reserve a failed run's private retry, then clear its outbox; `rearm` is false when the caller arms afterwards. */
-  async dispatchRetry(id, summary, rearm = true) {
-    summary ||= await this.storage.get(`history:${id}`);
-    if (!summary?.retry?.dispatch) return;
-    const {
-      retry: { dispatch: _dispatch, ...retry },
-      ...completed
-    } = summary;
-    await this.startRetry(id, retry, null, rearm);
-    await replaceRunSummary(this, id, completed);
-  }
   /**
    * Start a failed run's retry; returns true when a refusal pause also committed `finalize`.
    * Revoked/expired keys, newly required input and budget/balance refusals cannot authorize
@@ -322,10 +300,9 @@ export class JobDO {
    * failures throw, keeping the parent recoverable for funded redelivery.
    * @param {string} id
    * @param {any} retry
-   * @param {{ summary: any, last_outcome: string } | null} [finalize] the parent run to complete with it
-   * @param {boolean} [rearm]
+   * @param {{ summary: any, last_outcome: string }} finalize the parent run to complete with it
    */
-  async startRetry(id, retry, finalize = null, rearm = false) {
+  async startRetry(id, retry, finalize) {
     try {
       if (isDbaKeyId(retry.key_id)) {
         // A known revocation refuses the retry before any hold. A status outage (bounded by the
@@ -337,7 +314,7 @@ export class JobDO {
           if ([401, 403].includes(error.status)) throw error;
         }
       }
-      await this.start({ ...retry, id: `${id}:retry`, retry: true }, rearm, finalize);
+      await this.start({ ...retry, id: `${id}:retry`, retry: true }, false, finalize);
     } catch (error) {
       if (
         ![400, 401, 402, 403, 404, 409, 429].includes(error.status) &&
@@ -351,7 +328,7 @@ export class JobDO {
   /**
    * A retry started by a devicebasedauth.org credential re-checks it at DBA (pushed revocations,
    * then the status list) before it is reserved; a revoked one is marked, so the reservation is
-   * refused (401) and the retry dropped. An unreachable status list keeps the outbox for later.
+   * refused (401) and the retry dropped. An unreachable status list does not stop it here (see startRetry).
    */
   async checkDbaCredential(credentialId) {
     const account = (await this.storage.get('settings'))?.account;

@@ -66,43 +66,6 @@ it('executes an old-key snapshot after the active key and stored secret change',
   expect(JSON.stringify(runs)).not.toContain('secret-token');
 });
 
-it('recovers legacy completion publication on Queue redelivery after restart', async () => {
-  const { api, messages, env } = await setup();
-  await api('/api/jobs/pinger/run', 'POST', {});
-  const job = env.JOBS.get('a:pinger');
-  const ack = vi.fn(); const message = { body: messages[0], ack };
-  await consume({ ...message, ack() {} }, env, {});
-  // Emulate a completion written before publication was part of settlement.
-  const summary = await job.storage.get(`history:${message.body.id}`);
-  delete summary.settlement.runtime_published;
-  await job.storage.put(`history:${message.body.id}`, summary);
-  const accountStorage = env.ACCOUNTS.get('a').storage;
-  const runtime = await accountStorage.get('runtime:pinger');
-  await accountStorage.put('runtime:pinger', { ...runtime, last_outcome: null });
-  const publication = vi.spyOn(job, 'publish').mockRejectedValueOnce(new Error('account unavailable'));
-  await expect(consume(message, env, {})).rejects.toMatchObject({ status: 500 });
-  expect(ack).not.toHaveBeenCalled();
-  expect((await job.readRun(message.body.id)).status).toBe('success');
-  const before = await api('/api/account');
-  expect(before.held_microdollars).toBe(0);
-  expect(before.job_runtime.pinger.last_outcome).toBe(null);
-  publication.mockRestore();
-  const cold = new JobDO({ storage: job.storage, blockConcurrencyWhile: fn => fn() }, env);
-  env.JOBS.objects.set('a:pinger', cold);
-  const list = vi.spyOn(cold.storage, 'list');
-  // A second reporting outage must still leave the delivery unacknowledged.
-  vi.spyOn(cold, 'publish').mockRejectedValueOnce(new Error('still unavailable'));
-  await expect(consume(message, env, {})).rejects.toMatchObject({ status: 500 });
-  expect(ack).not.toHaveBeenCalled();
-  await consume(message, env, {});
-  expect(ack).toHaveBeenCalledTimes(1);
-  expect(env.OUTBOUND_FETCH).toHaveBeenCalledTimes(1);
-  const after = await api('/api/account');
-  expect(after.balance_microdollars).toBe(before.balance_microdollars);
-  expect(after.job_runtime.pinger.last_outcome).toBe('success');
-  expect(list.mock.calls.some(([options]) => options?.prefix === 'history:')).toBe(false);
-});
-
 for (const failureAt of ['runtime:pinger', 'receipt']) it(`rolls back runtime and billing when ${failureAt} fails and recovers the outcome and retry together`, async () => {
   const { api, messages, env } = await setup();
   await api('/api/jobs/pinger', 'PUT', { action: 'ping', cron: '* * * * *', retries: 1 });
@@ -200,21 +163,17 @@ it('leaves a claimed run with no staged outcome pending on Queue redelivery', as
   expect(await object.storage.get(`run:${id}`)).toBeUndefined();
 });
 
-it('repairs a legacy completed body without a compact index on Queue redelivery', async () => {
+it('acknowledges a completed body without its compact index, and never runs it again', async () => {
   const { api, messages, env } = await setup();
   await api('/api/jobs/pinger/run', 'POST', {});
   const id = messages[0].id; const object = env.JOBS.get('a:pinger');
   await object.result({ id, result: { status: 'success' } });
   await object.storage.put(`run:${id}`, await object.readRun(id));
   await object.storage.delete(`history:${id}`);
-  const accountStorage = env.ACCOUNTS.get('a').storage;
-  const runtime = await accountStorage.get('runtime:pinger');
-  await accountStorage.put('runtime:pinger', { ...runtime, last_outcome: null });
   env.JOBS.objects.set('a:pinger', new JobDO({ storage: object.storage, blockConcurrencyWhile: fn => fn() }, env));
   const ack = vi.fn();
   await consume({ body: messages[0], ack }, env, {});
   expect(ack).toHaveBeenCalledOnce(); expect(env.OUTBOUND_FETCH).not.toHaveBeenCalled();
-  expect((await api('/api/account')).job_runtime.pinger.last_outcome).toBe('success');
 });
 
 it('acknowledges an unknown expired delivery without fabricating a run', async () => {
