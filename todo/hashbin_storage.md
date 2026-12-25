@@ -8,20 +8,26 @@ Written to be picked up cold. Nothing is built yet. Status lives in [`TASKS.md`]
   and audit rows stay in cronly.
 - **cronly pays hashbin and rebills the user** in its own price. No hashbin or devicebasedauth.org
   account is needed.
-- **hashbin's upload price is changing.** Its 1¢ minimum goes away (hashbin task `^upload-price`).
+- **hashbin's upload price changed first.** Its 1¢ minimum is gone (hashbin task `^upload-price`).
 
-## Why it waits for hashbin's new price
+## What hashbin charges
 
-cronly's price must be at least 1.5 × cost ÷ 0.92, so what hashbin charges decides what a saved
-change costs. The estimate below uses hashbin's price floor for one upload (74 µ$) plus its
-$0.03 per GB-month for ten years. It is added once per saved change, however many definitions the
-change touches, on top of today's 71 µ$ for each.
+hashbin's new price is live (its task `^upload-price`): 465 µ$ an upload plus 28,500 µ$ a GB-month,
+with no minimum. cronly's price must be at least 1.5 × cost ÷ 0.92, so this decides what a saved
+change costs. The amounts below are for one upload kept ten years, checked against hashbin's quote
+on 2026-12-25. cronly's part is added once per saved change, however many definitions the change
+touches, on top of today's 71 µ$ for each.
 
-| Definitions in the account | cronly adds, 1¢ minimum | cronly adds, estimated new price |
+| Definitions in the account | hashbin charges | cronly adds |
 |---:|---:|---:|
-| 5 KB | 16,305 µ$ | 150 µ$ |
-| 50 KB | 16,305 µ$ | 415 µ$ |
-| 1 MB (the most allowed) | 16,305 µ$ | 6,276 µ$ |
+| 5 KB | 483 µ$ | 788 µ$ |
+| 50 KB | 636 µ$ | 1,037 µ$ |
+| 1 MB (the most allowed) | 3,885 µ$ | 6,335 µ$ |
+
+Most of the 465 µ$ pays for the 100 downloads every upload includes. cronly would use very few of
+them, because a working copy answers reads (step 4 below). An upload without downloads would cost
+hashbin about 45 µ$, a 74 µ$ price, so cronly would add about 150 µ$ for 5 KB. hashbin sells no such
+upload today; offering one is the owner's decision.
 
 ## Proposed design
 
@@ -52,7 +58,7 @@ and must go through the same path; export must include them.
 
 ## Steps
 
-1. After `^upload-price`: put hashbin's rate in `src/utils/cost-policy.js` and the per-change part in
+1. Put hashbin's rate in `src/utils/cost-policy.js` and the per-change part in
    the operation registry, with quotes and the price-floor test.
 2. Adapter, file format, encryption and fake, with tests for a wrong hash, a lost reply and an outage.
 3. Move every definition write to hold, upload, commit; then reads and runs to the working copy.

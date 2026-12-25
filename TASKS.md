@@ -197,8 +197,9 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
 - [ ] Decide whether stored records and definitions pay rent, and whether the runtime needs an adapter ^rent-decision needs:decide who:curt
   §4.1.4, §3.3.2. Numbers and findings: docs/acceptance/2026-12-25.md. An approved deviation goes in AGENTS.md
   Owner 2026-12-25 (asked in session): definitions go to hashbin (^hashbin-storage). Left: approve keeping receipts and audit rows without rent, and the missing runtime adapter, as deviations
-- [ ] hashbin charges its new upload price, without the 1¢ minimum ^hashbin-price
+- [x] hashbin charges its new upload price, without the 1¢ minimum ^hashbin-price done:2026-12-25
   The work is `^upload-price` in ../hashbin.org.
+  Live: 465 µ$ an upload plus 28,500 µ$ a GB-month, no minimum. One saved change would add 788 µ$ for 5 KB of definitions (todo/hashbin_storage.md).
 - [ ] Store all definitions on hashbin and rebill its charge ^hashbin-storage needs:js,tests who:claude after:hashbin-price
   §4.1.4. Owner 2026-12-25 (asked in session): all definitions; cronly pays and rebills; receipts and audit rows stay here. Plan: todo/hashbin_storage.md
   - [ ] Fund a hashbin account for cronly and set the HASHBIN_API_KEY deploy secret ^hashbin-account who:curt needs:secrets,ops
