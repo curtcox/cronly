@@ -20,6 +20,7 @@ import {
 
 export const BASELINE_PATH = 'scripts/lint-baseline.json';
 export const TARGET_DIRS = ['src', 'scripts', 'frontend/js', 'test-utils'];
+/** @type {import('eslint').Linter.RulesRecord} */
 export const STRICT_RULES = {
   'max-len': ['error', { code: 160, ignoreUrls: true }],
   'max-statements-per-line': ['error', { max: 1 }],

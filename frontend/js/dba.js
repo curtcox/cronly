@@ -1,6 +1,6 @@
 /** devicebasedauth.org account linking and device-bound keys on the Account page (S5). */
 import { api, escapeHtml as e, dollars as usd } from './api.js';
-import { date, notify, render } from './workspace.js';
+import { $, date, notify, render } from './workspace.js';
 import { review } from './review.js';
 
 // devicebasedauth.org redirects back to /auth/dba/callback (which serves the workspace). Move the
@@ -116,7 +116,7 @@ export function dbaSection(link, { device = false } = {}) {
 /** Handles the section's buttons; returns true when the click was one of them. */
 export async function dbaClick(button) {
   if (button.id === 'dba-link') {
-    const body = { approval_timeout_seconds: Number(document.getElementById('dba-link-window').value) };
+    const body = { approval_timeout_seconds: Number($('#dba-link-window').value) };
     const { quote_microdollars: quote } = await api('/api/dba/link/start?dry_run=1', 'POST', body);
     const idempotency = crypto.randomUUID();
     review(

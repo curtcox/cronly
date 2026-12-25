@@ -18,7 +18,7 @@ const KID = /^[A-Za-z0-9_-]{1,64}$/;
 /**
  * A keyring holding one new active signing key.
  * @param {string} [kid]
- * @returns {Promise<Array<{kid: string, jwk: {kty: string, crv: string, x: string, y: string, d: string}}>>}
+ * @returns {Promise<Array<{kid: string, jwk: JsonWebKey}>>}
  */
 export async function generateKeyring(kid = 'cronly-events-1') {
   if (!KID.test(kid)) throw new Error('kid must be 1-64 letters, digits, - or _');

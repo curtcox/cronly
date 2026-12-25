@@ -267,7 +267,7 @@ export async function definitionsPage(kind) {
     const target = document.createElement('div');
     target.id = 'one-shots';
     target.className = 'section';
-    document.getElementById('job-access').before(target);
+    $('#job-access').before(target);
     await loadOneShots(editing);
     if (state.editing !== editing || !$('#job-access')) return;
     await loadJobAccess(editing);

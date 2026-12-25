@@ -35,6 +35,21 @@ function meter(ns, usage) {
   };
 }
 
+// The clock is fixed, so cases that start at the same time share the same 999 stored runs.
+const seeded = new Map();
+async function seedRecentRuns(job) {
+  const now = Date.now();
+  if (!seeded.has(now)) {
+    for (let index = 0; index < 999; index++) {
+      const run = { id: `recent-${index}`, created_at: now - index - 1, status: 'success' };
+      await job.storage.put(`run:${run.id}`, run); await job.history(run);
+    }
+    seeded.set(now, [...job.storage.rows].filter(([key]) => /^(run|history):recent-/.test(key)));
+    expect(seeded.get(now)).toHaveLength(1998);
+  }
+  for (const [key, row] of seeded.get(now)) job.storage.rows.set(key, row);
+}
+
 for (const activityMode of ['ordinary', 'eviction']) for (const holdMode of ['compact', 'standalone']) for (const summaryMode of ['compact', 'rollover', 'large-periods']) {
   for (const mode of ['schedule', 'manual', 'test', 'hook']) {
     for (const recovery of ['normal', 'settlement', 'runtime', 'settlement-response', 'completion', ...(mode === 'test' ? [] : ['retry', 'retry-dispatch', 'retry-cleanup', 'retry-budget', 'retry-budget-runtime', 'retry-budget-settlement-response'])]) {
@@ -104,10 +119,7 @@ for (const activityMode of ['ordinary', 'eviction']) for (const holdMode of ['co
         }
         const old = { id: 'old', created_at: Date.now() - 31 * 86400000, status: 'success' };
         await job.storage.put('run:old', old); await job.history(old);
-        for (let index = 0; index < 999; index++) {
-          const run = { id: `recent-${index}`, created_at: Date.now() - index - 1, status: 'success' };
-          await job.storage.put(`run:${run.id}`, run); await job.history(run);
-        }
+        await seedRecentRuns(job);
         job.historyCache = null; // Include the cold object's index scan.
         const accountStorage = env.ACCOUNTS.get('a').storage;
         if (activityMode === 'eviction') await accountStorage.put('recent-jobs', { items: Array.from({ length: 100 }, (_, index) => [`old-${index}`, Date.now() - 1000]) });

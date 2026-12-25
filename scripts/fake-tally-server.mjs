@@ -23,7 +23,7 @@ createServer(async (req, res) => {
     }
     const request = new Request(`http://localhost:${port}${req.url}`, {
       method: req.method,
-      headers: req.headers,
+      headers: /** @type {Record<string, string>} */ (req.headers),
       body: chunks.length ? Buffer.concat(chunks) : undefined
     });
     const response = await tally.fetch(request);

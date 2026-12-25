@@ -32,6 +32,7 @@ export async function fakeDbaIssuer() {
   const codes = new Map();
   const calls = [];
   const catalog = [];
+  /** @type {{ answer: any, status: number, calls: any[] }} */
   const online = { answer: { allow: true }, status: 200, calls: [] };
   const dns = {};
   forgetPushedDbaRevocations();
@@ -88,14 +89,14 @@ export async function fakeDbaIssuer() {
         credential, payload, publicJwk, privateKey: keys.privateKey,
         /** Authorization headers for one request (a fresh single-use proof each call). */
         async headers(method, url, overrides = {}) {
-          const proof = await createProof({
+          const proof = await createProof(/** @type {any} */ ({
             privateKey: overrides.privateKey || keys.privateKey,
             publicJwk: overrides.publicJwk || publicJwk,
             method: overrides.method || method,
             url: overrides.url || url,
             credential,
             nonce: overrides.nonce
-          });
+          }));
           return { Authorization: `DBA ${credential}`, DPoP: proof };
         }
       };
@@ -167,11 +168,12 @@ function handleDnsRequest(url, dns) {
   if (dns.fail) return new Response('unavailable', { status: 503 });
   const query = new URL(url).searchParams;
   const v6 = query.get('type') === 'AAAA';
-  const addrs = (dns[query.get('name')] || []).filter(a => a.includes(':') === v6);
+  const name = query.get('name') ?? '';
+  const addrs = (dns[name] || []).filter(a => a.includes(':') === v6);
   return Response.json({
-    Status: query.get('name') in dns ? 0 : 3,
+    Status: name in dns ? 0 : 3,
     AD: false,
-    Answer: addrs.map(data => ({ name: query.get('name'), type: v6 ? 28 : 1, TTL: 60, data }))
+    Answer: addrs.map(data => ({ name, type: v6 ? 28 : 1, TTL: 60, data }))
   });
 }
 

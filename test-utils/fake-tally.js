@@ -148,7 +148,7 @@ export async function fundAccount(object, env, { id, amount }) {
  * For ledger unit tests that drive a storage transaction directly: makes `amount` µ$ spendable on
  * the local lease of the account (profile id `self` unless one exists) without a ledger call.
  */
-export async function leaseFunds(tx, id, amount, now = Date.now()) {
+export async function leaseFunds(tx, _id, amount, now = Date.now()) {
   const profile = await tx.get('profile');
   if (!(await tx.get(LOCAL_ACCOUNT))) await tx.put(LOCAL_ACCOUNT, profile?.id || 'self');
   const account = (await tx.get('dba-link'))?.dba_account || await tx.get(LOCAL_ACCOUNT);

@@ -10,8 +10,8 @@ function renderTable(headers, rows) {
 }
 
 async function main() {
-  const monthsTarget = document.querySelector('#months');
-  const reserveTarget = document.querySelector('#reserve');
+  const monthsTarget = /** @type {HTMLElement} */ (document.querySelector('#months'));
+  const reserveTarget = /** @type {HTMLElement} */ (document.querySelector('#reserve'));
   let books;
   try {
     const response = await fetch('/api/books');

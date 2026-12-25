@@ -94,8 +94,9 @@ export function checkTree(sizes, baseline) {
   }
   for (const [path, allowed] of Object.entries(baseline)) {
     const size = sizes.get(path);
-    const rule = size === undefined ? null : ruleFor(path);
-    if (!rule || size <= rule.limit) stale.push({ path, allowed, size, reason: size === undefined ? 'gone' : 'fixed' });
+    const rule = ruleFor(path);
+    if (size === undefined) stale.push({ path, allowed, size, reason: 'gone' });
+    else if (!rule || size <= rule.limit) stale.push({ path, allowed, size, reason: 'fixed' });
     else if (size < allowed) stale.push({ path, allowed, size, reason: 'shrank' });
   }
   return { tooBig, grew, stale };
@@ -111,8 +112,8 @@ export function tightenBaseline(sizes, baseline) {
   const next = {};
   for (const [path, allowed] of Object.entries(baseline)) {
     const size = sizes.get(path);
-    const rule = size === undefined ? null : ruleFor(path);
-    if (rule && size > rule.limit) next[path] = Math.min(size, allowed);
+    const rule = ruleFor(path);
+    if (rule && size !== undefined && size > rule.limit) next[path] = Math.min(size, allowed);
   }
   return sortKeys(next);
 }

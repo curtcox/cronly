@@ -11,6 +11,7 @@ import { decodeJws } from '../src/vendor/devicebasedauth/jose.js';
 /** Give `account` (signed in as `LocalDev <account>`) active prose access; returns the fake issuer and enrollment state. */
 export async function withProseAccess(env, account, { finish = true, approve = 'approved', body = { budget_usd_per_month: 1 } } = {}) {
   const issuer = await fakeDbaIssuer();
+  /** @type {any} */
   const state = { issuer, issued: null, approve, enrollments: [], revoked: [], renewals: 0 };
   env.DBA_ISSUER = issuer.issuer;
   env.DBA_LINKS ||= namespace(DbaLinkDO, env);

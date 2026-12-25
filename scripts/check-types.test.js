@@ -5,6 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { checkTypes, parseTscOutput } from './check-types.mjs';
 
 describe('JSDoc TypeScript checking', () => {
+  it('fails when a project config is missing instead of passing with nothing checked', async () => {
+    const result = await checkTypes({ projects: ['tsconfig.missing.json'] });
+    expect(result.ok).toBe(false);
+    expect(result.errors[0].message).toContain('tsconfig.missing.json');
+  });
+
   it('filters vendored diagnostics while preserving first-party errors', () => {
     const sample = [
       "src/vendor/devicebasedauth/verifier.js(10,5): error TS2339: Property 'x' does not exist.",
@@ -24,13 +30,13 @@ describe('JSDoc TypeScript checking', () => {
     ]);
   });
 
-  it('passes with zero first-party errors on the repository', () => {
-    const result = checkTypes();
+  it('passes with zero first-party errors on the repository', async () => {
+    const result = await checkTypes();
     expect(result.errors).toEqual([]);
     expect(result.ok).toBe(true);
   });
 
-  it('rejects invalid operation names, cross-binding DO RPC names and unchecked missing values', () => {
+  it('rejects invalid operation names, cross-binding DO RPC names and unchecked missing values', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cronly-tsc-probe-'));
     try {
       const toSrc = target => relative(dir, join(process.cwd(), target)).replaceAll('\\', '/');
@@ -60,7 +66,7 @@ describe('JSDoc TypeScript checking', () => {
           files: [probeFile, join(process.cwd(), 'types/runtime.d.ts')]
         })
       );
-      const result = checkTypes({ project: cfgFile });
+      const result = await checkTypes({ projects: [cfgFile] });
       const probeErrors = result.errors.filter(e => e.file.endsWith('probe.js'));
       expect(probeErrors.map(e => e.line)).toEqual([4, 5, 6, 7, 8, 9]);
       expect(probeErrors.slice(0, 5).every(e => e.code === 'TS2345')).toBe(true);

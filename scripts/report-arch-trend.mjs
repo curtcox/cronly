@@ -31,7 +31,7 @@ export async function collectArchTrend() {
   const lintOk = !lintDiff.added.length && !lintDiff.grew.length && !lintDiff.stale.length;
 
   const layers = checkLayers();
-  const types = checkTypes();
+  const types = await checkTypes();
   const sizeBaselineEntries = readSizeBaselineCount();
 
   return {

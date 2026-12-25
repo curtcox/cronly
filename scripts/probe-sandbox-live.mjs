@@ -120,6 +120,7 @@ export async function probeSandbox() {
       ])
     )
   );
+  /** @type {{ cases: any[], errors: Array<{ case: string, message: string }>, [field: string]: any }} */
   const report = {
     worker: name,
     checked_at: new Date().toISOString(),

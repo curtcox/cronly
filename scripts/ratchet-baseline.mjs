@@ -118,11 +118,21 @@ export function runRatchetIfMain(metaUrl, hooks) {
   }
 }
 
-/** Invoke a simple `--json` / human-summary checker when executed directly as a script. */
-export function runCheckIfMain(metaUrl, { check, failureTitle, formatFailure, okMessage, jsonReport }) {
+/**
+ * Invoke a simple `--json` / human-summary checker when executed directly as a script.
+ * @param {string} metaUrl
+ * @param {{
+ *   check: () => any,
+ *   failureTitle: string,
+ *   formatFailure: (result: any) => string,
+ *   okMessage: (result: any) => string,
+ *   jsonReport?: (result: any) => any
+ * }} hooks
+ */
+export async function runCheckIfMain(metaUrl, { check, failureTitle, formatFailure, okMessage, jsonReport }) {
   if (!process.argv[1] || metaUrl !== pathToFileURL(process.argv[1]).href) return;
   const asJson = process.argv.slice(2).includes('--json');
-  const result = check();
+  const result = await check();
   if (asJson) {
     console.log(JSON.stringify(jsonReport ? jsonReport(result) : result, null, 2));
   } else if (!result.ok) {

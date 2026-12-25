@@ -73,7 +73,7 @@ const callback = new Promise(resolve => {
   settle = resolve;
 });
 const server = createServer((request, response) => {
-  const url = new URL(request.url, 'http://127.0.0.1');
+  const url = new URL(request.url ?? '/', 'http://127.0.0.1');
   const state = url.searchParams.get('state');
   const code = url.searchParams.get('code');
   const error = url.searchParams.get('error');
@@ -103,7 +103,7 @@ try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const start = await post('start', {
-    terminal_port: server.address().port,
+    terminal_port: /** @type {import('node:net').AddressInfo} */ (server.address()).port,
     ...(values.link ? { approval_timeout_seconds: wait } : {})
   });
   expectedState = start.terminal_state;

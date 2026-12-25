@@ -51,7 +51,7 @@ const rows = [
 ];
 
 const bodyRows = rows.map(row => `<tr>${row.map(value => `<td>${e(value)}</td>`).join('')}</tr>`).join('');
-document.querySelector('#price-table').innerHTML = `<table>
+/** @type {HTMLElement} */ (document.querySelector('#price-table')).innerHTML = `<table>
     <thead><tr><th>Operation</th><th>Your price</th><th>Estimated worst-case cost</th></tr></thead>
     <tbody>${bodyRows}</tbody>
   </table>

@@ -44,7 +44,7 @@ export async function reportProblem({ recorder, origin, io, offer = false, fetch
   const host = new URL(origin).host;
   try {
     const { settings, release } = await reportSettings(origin, fetchImpl);
-    if (!recorder.configure(settings, /^[\w.-]{1,64}$/.test(release) ? release : undefined)) {
+    if (!recorder.configure(settings, /^[\w.-]{1,64}$/.test(release) ? release : undefined) || !settings) {
       if (!offer) io.say(`${host} takes no problem reports.`);
       return null;
     }

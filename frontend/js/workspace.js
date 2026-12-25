@@ -7,6 +7,13 @@ import { api, escapeHtml as e, dollars as usd } from './api.js';
 
 export const $ = selector => document.querySelector(selector);
 export const content = $('#content');
+/**
+ * What the workspace knows. The first four are set while signing in, before any page renders.
+ * @type {{
+ *   config: any, account: any, forecast: any, deployment: any,
+ *   editing: any, runsQuery: string, renderVersion: number, [extra: string]: any
+ * }}
+ */
 export const state = {
   config: undefined,
   account: undefined,

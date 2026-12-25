@@ -13,7 +13,7 @@ const recorder = createRecorder({
   page: () => location.pathname,
   secrets: () => [getDbaSession(), getLocalUser()]
 });
-const button = document.querySelector('#report-problem');
+const button = /** @type {HTMLButtonElement} */ (document.querySelector('#report-problem'));
 const dialog = { readers: `the people who run ${location.host}`, days: 30 };
 // What fails before the page knows where reports go is offered once it does.
 let waiting = false;

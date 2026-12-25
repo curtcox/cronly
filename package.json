@@ -46,6 +46,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.57.0",
+    "@types/node": "26.6.12",
     "eslint": "10.17.0",
     "globals": "17.15.1",
     "jscpd": "^5.4.4",

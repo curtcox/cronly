@@ -198,17 +198,21 @@ function section(kit, entry, link) {
 /** Split one kind's entries into numbered pages under the size limit, and point each entry's url at its page. */
 function packEntries(site, list, name) {
   const { kit, link } = site;
-  const packs = [[]];
+  /** @type {any[][]} */
+  const packs = [];
+  let pack = [];
   let bytes = 0;
   for (const entry of list) {
     const size = section(kit, entry, link).length + 200;
-    if (packs.at(-1).length && bytes + size > PACK_BYTES) {
-      packs.push([]);
+    if (!packs.length || (pack.length && bytes + size > PACK_BYTES)) {
+      pack = [];
+      packs.push(pack);
       bytes = 0;
     }
-    packs.at(-1).push(entry);
+    pack.push(entry);
     bytes += size;
   }
+  if (!packs.length) packs.push(pack);
   const pageName = n => (n === 0 ? name : `${name}-${n + 1}`);
   packs.forEach((pack, n) => {
     for (const entry of pack) entry.url = `/docs/api/${pageName(n)}.html#${entry._anchor || kit.slugOf(entry.id)}`;
@@ -413,7 +417,7 @@ function linkProblems({ kit, config, entries, concepts, markdownPages, guidePage
 
 /** Read every source of entries this site has; each directory is optional. */
 async function loadSources(kit, config) {
-  const from = (dir, load, none = []) => (dir ? load(join(config.root, dir)) : none);
+  const from = (dir, load, /** @type {any} */ none = []) => (dir ? load(join(config.root, dir)) : none);
   const guides = from(config.guidesDir, dir => loadGuides(kit, dir, config.site, config.guideUrl), {
     entries: [],
     pages: []
@@ -425,7 +429,7 @@ async function loadSources(kit, config) {
     guidePages: guides.pages,
     markdownPages: from(config.pagesDir, dir => loadMarkdownPages(kit, dir, config.site)),
     examplesKit,
-    examples: from(config.examplesDir, dir => examplesKit.exampleEntries(dir, config)),
+    examples: from(config.examplesDir, dir => examplesKit?.exampleEntries(dir, config)),
     siblings: kit.createResolver(from(config.siblingManifestsDir, loadSiblingManifests))
   };
 }
@@ -437,6 +441,7 @@ async function loadSources(kit, config) {
  * @param {string} config.site site key (hashbin, cronly)
  * @param {string} config.origin
  * @param {string[]} config.siblings the other docs origins the search box loads
+ * @param {string} [config.outDir] relative to root; frontend/docs unless set
  * @param {object} [config.synonyms]
  * @param {object[]} config.entries operation, error, price and tool entries (url set to their reference page here)
  * @param {(page: { title: string, description: string, body: string, path: string }) => string} config.layout

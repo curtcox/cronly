@@ -9,7 +9,3 @@ declare module 'cloudflare:workers' {
 declare module 'node:net' {
   export function isIP(input: string): number;
 }
-
-interface RequestInit {
-  duplex?: 'half';
-}

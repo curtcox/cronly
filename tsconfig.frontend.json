@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": [], "paths": { "/docs-kit/*": ["./frontend/docs-kit/*"] } },
+  "include": ["frontend/js/**/*.js", "types/browser.d.ts", "types/fetch.d.ts"]
+}

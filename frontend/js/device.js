@@ -61,6 +61,8 @@ export async function savedDevice(deployment) {
 /**
  * Enroll this browser at devicebasedauth.org for a `cronly:session` credential. Call from a click:
  * DBA's approval page opens in a popup (or, if blocked, `onApprovalUrl` gets its address).
+ * @param {any} deployment
+ * @param {{ onApprovalUrl?: (url: string) => void }} [options]
  */
 export async function enrollDevice(deployment, { onApprovalUrl } = {}) {
   const dba = await client(deployment);

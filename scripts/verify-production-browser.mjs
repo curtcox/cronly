@@ -29,10 +29,9 @@ page.on('response', response => {
   if (response.status() >= 400) trouble.push(`HTTP ${response.status()}: ${address(response.url())}`);
 });
 await page.addInitScript(() => {
-  window.cronlyCspViolations = [];
-  document.addEventListener('securitypolicyviolation', event =>
-    window.cronlyCspViolations.push(event.effectiveDirective)
-  );
+  const violations = [];
+  Object.assign(window, { cronlyCspViolations: violations });
+  document.addEventListener('securitypolicyviolation', event => violations.push(event.effectiveDirective));
 });
 let stage = 'home page';
 try {
@@ -50,7 +49,7 @@ try {
   await page.locator('input[name="identifier"], input[autocomplete="email"]').first().waitFor({ state: 'visible' });
   await page.getByRole('button', { name: /google/i }).waitFor({ state: 'visible' });
   assert.deepEqual(
-    await page.evaluate(() => window.cronlyCspViolations),
+    await page.evaluate(() => /** @type {any} */ (window).cronlyCspViolations),
     [],
     'Sign-in resources were blocked by the content security policy.'
   );

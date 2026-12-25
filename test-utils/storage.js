@@ -11,6 +11,7 @@ export class MemoryStorage {
   async get(key) { return structuredClone(this.rows.get(key)); }
   async put(key, value) { this.rows.set(key, structuredClone(value)); }
   async delete(key) { return this.rows.delete(key); }
+  /** @param {{ prefix?: string, limit?: number, reverse?: boolean, start?: string, startAfter?: string, end?: string }} [options] */
   async list({ prefix = '', limit = Infinity, reverse = false, start, startAfter, end } = {}) {
     let entries = [...this.rows]
       .filter(

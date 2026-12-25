@@ -14,7 +14,8 @@ const PUBLIC_PATHS = [
   '/privacy.html'
 ];
 const DEFAULTS = {
-  fetchImpl: (...args) => fetch(...args),
+  /** @type {typeof fetch} */
+  fetchImpl: (input, init) => fetch(input, init),
   wait: ms => new Promise(resolve => setTimeout(resolve, ms)),
   attempts: 6,
   delay: 2000,

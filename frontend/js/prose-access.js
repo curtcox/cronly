@@ -85,5 +85,5 @@ export async function proseAccessClick(button) {
 
 export async function submitProseAccess(form) {
   const fields = Object.fromEntries(new FormData(form));
-  await request('start', { budget_usd_per_month: Number(fields.budget), payers: fields.payers.split(',') });
+  await request('start', { budget_usd_per_month: Number(fields.budget), payers: String(fields.payers).split(',') });
 }

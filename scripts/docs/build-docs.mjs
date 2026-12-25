@@ -97,7 +97,7 @@ const PRICE_TEXT = {
 /** The price an operation's scope is charged at with an API key or device credential. */
 const SCOPE_PRICES = { read: 'read', run: 'run', change: 'change', prose: 'proseBase', 'secrets:write': 'change' };
 /** Concepts each operation uses, by path prefix. */
-const OPERATION_CONCEPTS = [
+const OPERATION_CONCEPTS = /** @type {Array<[RegExp, string]>} */ ([
   [/^\/api\/jobs/, 'job'],
   [/^\/api\/actions/, 'action'],
   [/^\/api\/runs/, 'run'],
@@ -106,7 +106,7 @@ const OPERATION_CONCEPTS = [
   [/^\/api\/keys/, 'api-key'],
   [/^\/api\/(variables|secrets)/, 'variable'],
   [/^\/api\/cron\/explain/, 'schedule']
-];
+]);
 
 function operationEntries() {
   const spec = JSON.parse(readFileSync(join(ROOT, 'frontend/openapi.json'), 'utf8'));

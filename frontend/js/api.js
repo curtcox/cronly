@@ -2,7 +2,9 @@ let localUser = sessionStorage.getItem('cronly-local-user');
 let dbaSession = sessionStorage.getItem('cronly-dba-session');
 let clerk;
 let device;
+/** @type {(gate: any) => void} */
 let onGate = () => {};
+/** @type {(request: { method: string, url: string, status?: number, code?: string, requestId?: string | null }) => void} */
 let onRequest = () => {};
 /** Fetch the public deployment settings; never exposes Worker secrets. */
 export async function settings() {
