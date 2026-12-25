@@ -133,7 +133,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] Signed completion and failure events ^B5-events who:claude done:2026-12-24
     Issue: https://github.com/curtcox/cronly/issues/4. run.finished/run.failed are built (B3 J7); missing: a run id in the event data, and an event for runs that expire. Turning them on is ^B3-events-live.
     Event data has run_id, and a run that expires sends run.failed (outcome expired). A run refused before it starts sends nothing. Tests: src/site-event-producer.test.js. Not live until ^B3-events-live.
-  - [ ] Bump the cronly pin in P2PMFA ^B5-pin
+  - [/] Bump the cronly pin in P2PMFA ^B5-pin who:claude
     The work is in ../P2PMFA.
     Moving the pin needs a passing five-service run (docs/phase2-integration.md there) on clean checkouts of all five repos at the new pins. Not run 2026-12-24: the machine was overloaded.
 - [/] Vendor integrations with DBA (devicebasedauth.org B12 GH4 §8.2, B17) ^B4
