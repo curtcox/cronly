@@ -4,8 +4,8 @@ cronly implements the bounded `site-event+jwt` envelope from devicebasedauth.org
 [site-event specification](https://github.com/curtcox/device-based-auth/blob/main/spec/site-events.md)
 (DBA B11 J7). `GET /.well-known/jwks.json` publishes public signing keys with a 60-second cache
 lifetime, and `/.well-known/dba-site.json` names it as `events_jwks_url`. An unconfigured
-deployment returns `{"keys":[]}`. No event producer or background delivery is enabled by this
-foundation; ordinary runs incur no additional event fee.
+deployment returns `{"keys":[]}`. Events are sent, and charged for, only with both secrets below
+and the owner's consent at DBA; other runs incur no event fee.
 
 The signer (`src/services/site-events.js`, `signCronlyEvent`) signs only cronly's own types —
 `balance.low`, `account.frozen`, `account.link_removed`, `run.finished`,
@@ -49,15 +49,23 @@ audience owner with scope `events:issue`), cronly produces `run.finished` and `r
 1. devicebasedauth.org sends a signed `events.consent` webhook to `/api/dba/events` when the owner
    turns site events on, changes or stops them. cronly stores the newest version for the cronly
    account linked to that DBA account (`site-events` row); other accounts are ignored.
-2. A run's settlement, in the same transaction, charges `site_event` (53 µ$, the lowest integer
+2. A run's settlement (or the expiry of one that never answered), in the same transaction, charges `site_event` (53 µ$, the lowest integer
    passing the cost floor) and stages one message when the owner consented to that outcome, the
    balance covers it and fewer than 50 are pending. A replayed settlement stages nothing. Event
-   data is `{ job, outcome, charged_microdollars }`; the stable `jti` derives from the run id.
+   data is `{ job, run_id, outcome, charged_microdollars }`: `run_id` is the id `GET /api/runs/<id>`
+   takes and `{{run.id}}` gives an action (left out above 512 characters), and `outcome` is
+   `success` (`run.finished`), or `failure` or `expired` (`run.failed`). The stable `jti` derives
+   from the run id. The event for a run that expired on the account's own alarm is staged just after
+   its settlement, best effort.
 3. The account alarm moves it to `cronly-runs`; the consumer asks devicebasedauth.org for a
    5-minute publish token (DBA charges cronly 10 µ$), signs the event at that moment and posts the
    compact JWS to the token's subetha topic (paid from the owner's subetha balance there).
    One retry a minute later; a 4xx from subetha is final. A DBA refusal (`events_paused`,
    `source_not_allowed`) clears the stored types until DBA's next consent notice.
+
+A run refused before it starts (an empty allowance, a budget, a revoked credential) is not a run:
+it sends no event, and with no money left there would be nothing to pay for one. `balance.low` comes
+before an empty allowance, and a paused job shows its reason as `runtime.paused` in `GET /api/jobs`.
 
 Tokens and events are never logged or stored.
 

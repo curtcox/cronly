@@ -38,13 +38,20 @@ export async function consentOp(tx, { dba_account, types, version, refused = fal
   return { applied: true };
 }
 
+// Longer ids (a caller's own long Idempotency-Key) are left out: the whole signed event must fit in 4 KiB.
+const MAX_RUN_ID = 512;
+const runType = outcome => {
+  if (outcome === 'success') return 'run.finished';
+  return ['failure', 'expired'].includes(outcome) ? 'run.failed' : null;
+};
+
 /**
- * Called inside the settlement transaction of a run that was still held: when the owner consented
+ * Called when a run that was still held settles (in the same transaction) or expires: when the owner consented
  * to this outcome's type and can pay, charge `site_event` and stage the message. A rollback stages
  * nothing; a replayed settlement finds no hold and stages nothing again.
  */
 export async function queueRunEvent(tx, env, { hold, outcome, alarmBy }) {
-  const type = outcome === 'success' ? 'run.finished' : outcome === 'failure' ? 'run.failed' : null;
+  const type = runType(outcome);
   if (!type || !hold?.job) return null;
   const consent = await tx.get(CONSENT);
   const link = await tx.get('dba-link');
@@ -62,7 +69,7 @@ export async function queueRunEvent(tx, env, { hold, outcome, alarmBy }) {
     dba_account: link.dba_account,
     type,
     jti,
-    data: { job: hold.job, outcome, charged_microdollars: amount }
+    data: { job: hold.job, ...(hold.id.length <= MAX_RUN_ID ? { run_id: hold.id } : {}), outcome, charged_microdollars: amount }
   };
   await tx.put(`${SITE_EVENT_OUTBOX}${jti}`, message);
   await alarmBy(tx, Date.now() + 1000);

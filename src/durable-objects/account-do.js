@@ -8,7 +8,7 @@ import { doRpc } from '../rpc/rpc-client.js';
 import { settle } from './ledger.js';
 import { tallyMeter, refusalError } from './tally.js';
 import { listHolds } from './hold-storage.js';
-import { flushSiteEvent, rearmLowBalance } from './site-event-outbox.js';
+import { flushSiteEvent, queueRunEvent, rearmLowBalance } from './site-event-outbox.js';
 
 /** Account definitions and money share one transactional, SQLite-backed object. */
 export class AccountDO {
@@ -93,12 +93,15 @@ export class AccountDO {
     }
   }
   async alarm() {
-    await this.storage.transaction(async tx => {
+    const expired = await this.storage.transaction(async tx => {
+      const runs = [];
       const now = Date.now();
       let next;
       for (const hold of await listHolds(tx)) {
-        if (hold.expires_at <= now) await settle(tx, hold.id, hold.amount, now);
-        else next = Math.min(next || Infinity, hold.expires_at);
+        if (hold.expires_at <= now) {
+          await settle(tx, hold.id, hold.amount, now);
+          if (hold.kind === 'run' && hold.job) runs.push(hold);
+        } else next = Math.min(next || Infinity, hold.expires_at);
       }
       const due = (await tx.get('dba-job-schedule') || [])[0]?.at;
       if (due) next = Math.min(next || Infinity, Math.max(now + 1000, due));
@@ -107,7 +110,12 @@ export class AccountDO {
       const expiry = await pruneJobCredentials(tx, now);
       if (expiry) next = Math.min(next || Infinity, expiry);
       if (next) await tx.setAlarm(next);
+      return runs;
     });
+    // Apart from the expiry itself: an event that cannot be paid for must never hold up a settlement.
+    for (const hold of expired) {
+      await this.funded(tx => queueRunEvent(tx, this.env, { hold, outcome: 'expired', alarmBy })).catch(() => null);
+    }
     await runRetirementWatchdog(this);
     await runDueJobTask(this);
     await flushJobTask(this);

@@ -63,13 +63,46 @@ describe('cronly site events (DBA B11 J7)', () => {
     await settleRun('bad-run', 'failure');
     const staged = (await account('list', { prefix: 'evout:' })).items;
     expect(staged).toHaveLength(1);
-    expect(staged[0]).toMatchObject({ kind: 'site-event', account: 'alice', dba_account: 'dba_alice', type: 'run.failed', data: { job: 'nightly', outcome: 'failure', charged_microdollars: price('site_event') } });
+    expect(staged[0]).toMatchObject({ kind: 'site-event', account: 'alice', dba_account: 'dba_alice', type: 'run.failed', data: { job: 'nightly', run_id: 'bad-run', outcome: 'failure', charged_microdollars: price('site_event') } });
     expect((await account('account')).balance_microdollars).toBe(before - 2 * price('run') - price('site_event'));
     await account('settle', { id: 'bad-run', actual: price('run'), runtime: { next_fire: null, paused: false, last_outcome: 'failure' } });
     expect((await account('list', { prefix: 'evout:' })).items).toHaveLength(1);
     await env.ACCOUNTS.get('alice').alarm();
     expect(env.RUN_QUEUE.send).toHaveBeenCalledWith(staged[0]);
     expect((await account('list', { prefix: 'evout:' })).items).toHaveLength(0);
+  });
+
+  it('reports a run that never answered as failed, once, whichever object notices first', async () => {
+    await consent(['run.failed']);
+    await account('reserve', { id: 'lost-run', amount: price('run'), kind: 'run', job: 'nightly' });
+    const before = (await account('account')).balance_microdollars;
+    vi.setSystemTime(Date.now() + 121000);
+    await env.ACCOUNTS.get('alice').alarm();
+    const sent = env.RUN_QUEUE.send.mock.calls.map(([body]) => body).filter(body => body.kind === 'site-event');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ type: 'run.failed', data: { job: 'nightly', run_id: 'lost-run', outcome: 'expired' } });
+    expect((await account('account')).balance_microdollars).toBe(before - price('run') - price('site_event'));
+    const late = { actual: price('run'), runtime: { next_fire: null, paused: false, last_outcome: 'expired' } };
+    await account('settle', { id: 'lost-run', ...late });
+    expect((await account('list', { prefix: 'evout:' })).items).toHaveLength(0);
+    // JobDO can also settle the expiry itself, before the account's alarm.
+    await settleRun('lost-too', 'expired');
+    expect((await account('list', { prefix: 'evout:' })).items).toMatchObject([{ type: 'run.failed', data: { run_id: 'lost-too', outcome: 'expired' } }]);
+  });
+
+  it('settles an expired run even when its event cannot be paid for, and leaves out an oversized run id', async () => {
+    await consent(['run.failed']);
+    const id = 'x'.repeat(600);
+    await settleRun(id, 'failure');
+    const [staged] = (await account('list', { prefix: 'evout:' })).items;
+    expect(staged.data).toEqual({ job: 'nightly', outcome: 'failure', charged_microdollars: price('site_event') });
+    await env.ACCOUNTS.get('alice').alarm(); env.RUN_QUEUE.send.mockClear();
+    const { balance_microdollars: left } = await account('account');
+    await account('reserve', { id: 'last-run', amount: left, kind: 'run', job: 'nightly' });
+    vi.setSystemTime(Date.now() + 121000);
+    await env.ACCOUNTS.get('alice').alarm();
+    expect(await account('account')).toMatchObject({ balance_microdollars: 0, held_microdollars: 0 });
+    expect(env.RUN_QUEUE.send).not.toHaveBeenCalled();
   });
 
   it('stages nothing without consent, signing keys, the events key or funds', async () => {
