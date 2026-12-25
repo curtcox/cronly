@@ -39,7 +39,7 @@
     "prepare": "node scripts/install-git-hooks.mjs"
   },
   "dependencies": {
-    "@clerk/backend": "2.33.9",
+    "@clerk/backend": "3.41.0",
     "croner": "9.1.0",
     "cronstrue": "3.71.0"
   },
