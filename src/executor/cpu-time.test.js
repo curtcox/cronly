@@ -62,6 +62,19 @@ it('charges a stopped run for the time it used past its limit, and never more th
   expect(beyond.run.cost_microdollars).toBe(beyond.held - PRICES.jsActivation);
 });
 
+it('charges the CPU minimum for code that does not parse, but not for a syntax error the code throws', async () => {
+  const { run } = await setup();
+  await run('activate', succeed);
+  const refuse = async () => { throw new SyntaxError('Unexpected end of input'); };
+  const unparsed = await run('unparsed', refuse, { cpuTime: null });
+  expect(unparsed.run).toMatchObject({ status: 'failure', cpu_ms: 0, cost_microdollars: PRICES.run + PRICES.jsCpuMinimum });
+  const thrown = await run('thrown', refuse, { cpuTime: 2000 });
+  expect(thrown.run).toMatchObject({ cpu_ms: 2000, cost_microdollars: PRICES.run + 100 });
+  // An answer that is not JSON came from code that ran.
+  const garbled = await run('garbled', async () => new Response('{'), { cpuTime: null });
+  expect(garbled.run.cost_microdollars).toBe(garbled.held - PRICES.jsActivation);
+});
+
 it('charges the amount held when Cloudflare reports no CPU time', async () => {
   const { run } = await setup();
   const { held, run: missing } = await run('missing', succeed, { cpuTime: null });

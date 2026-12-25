@@ -43,12 +43,13 @@ it('requires explicit CPU/subrequest rejection rather than an arbitrary failed a
   expect(() => verifyProbe('subrequest-limit', { case: 'subrequest-limit', result: { status: 'success', return_value: JSON.stringify({ native_error: 'Too many subrequests by single Worker invocation.' }) } })).not.toThrow();
   expect(() => verifyProbe('cpu-limit', { case: 'cpu-limit', result: { status: 'success', return_value: '666666661666.567' } })).toThrow();
   expect(() => verifyProbe('cpu-control', { case: 'cpu-control', result: { status: 'failure' } })).toThrow();
-  expect(() => verifyProbe('native-fetch', { case: 'native-fetch', result: { status: 'success', return_value: 'false' } })).toThrow();
+  expect(() => verifyProbe('native-fetch', { case: 'native-fetch', result: { status: 'success', return_value: 'false', cpu_ms: 1 } })).toThrow();
 });
 
 it('rejects mixed concurrent logs and unredacted synthetic secrets', () => {
-  const result = ['left', 'right'].map(marker => ({ status: 'success', return_value: JSON.stringify(marker), console: `${marker} «secret:token»` }));
+  const result = ['left', 'right'].map(marker => ({ status: 'success', cpu_ms: 0, return_value: JSON.stringify(marker), console: `${marker} «secret:token»` }));
   expect(() => verifyProbe('isolation', { case: 'isolation', result })).not.toThrow();
+  expect(() => verifyProbe('isolation', { case: 'isolation', result: [result[0], { ...result[1], cpu_ms: undefined }] })).toThrow(/no CPU time/);
   for (const console of ['left right «secret:token»', 'left probe-private-marker «secret:token»']) expect(() => verifyProbe('isolation', { case: 'isolation', result: [{ ...result[0], console }, result[1]] })).toThrow();
 });
 
@@ -56,6 +57,9 @@ it('accepts CPU times only when each run reports one and they follow the work do
   const times = { idle: 2, 'idle-again': 1, waiting: 1, 'busy-20': 40, 'busy-60': 120, 'limit-50': 50, 'limit-200': 200, 'self-call': 1 };
   const runs = changed => ({ case: 'cpu-time', result: Object.entries({ ...times, ...changed }).map(([name, cpu_ms]) => ({ name, cpu_ms, return_value: '"none"', traces: cpu_ms === null ? [] : [{ cpu_ms }] })) });
   expect(() => verifyProbe('cpu-time', runs())).not.toThrow();
+  const broken = cpu_ms => ({ case: 'cpu-time', result: [...runs().result, { name: 'broken', cpu_ms, traces: [] }] });
+  expect(() => verifyProbe('cpu-time', broken(0))).not.toThrow();
+  expect(() => verifyProbe('cpu-time', broken(undefined))).toThrow();
   for (const changed of [{ idle: null }, { idle: undefined }, { waiting: 500 }, { 'busy-60': 30 }, { 'limit-200': 0 }]) expect(() => verifyProbe('cpu-time', runs(changed))).toThrow();
 });
 

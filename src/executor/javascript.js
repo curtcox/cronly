@@ -40,13 +40,18 @@ export async function executeJavaScript(execution, context, env, ctx, secrets) {
     signal: AbortSignal.timeout(60000)
   });
   const entrypoint = sandbox.getEntrypoint(null, { limits: { cpuMs: action.cpu_ms, subRequests: action.subrequests + 1 } });
+  let response;
   let output;
   try {
-    output = await readJson(await entrypoint.fetch(request), 131072);
+    response = await entrypoint.fetch(request);
+    output = await readJson(response, 131072);
     assert(['success', 'failure'].includes(output.status), 'invalid_sandbox_result', 'Invalid sandbox result', 502);
   } catch (error) {
-    // A run Cloudflare stopped still used CPU time, which settlement charges.
-    throw Object.assign(error, { cpu_ms: await measuredCpuTime(env, context.account.id, context.run.id) });
+    // A run Cloudflare stopped still used CPU time, which settlement charges. Code that does not parse
+    // never runs, so no time is reported for it. Code that throws a SyntaxError itself does get a report.
+    const unparsed = !response && /SyntaxError/.test(`${error.name}: ${error.message}`);
+    const cpu_ms = await measuredCpuTime(env, context.account.id, context.run.id);
+    throw Object.assign(error, { cpu_ms: cpu_ms ?? (unparsed ? 0 : undefined) });
   }
   const cpu_ms = await measuredCpuTime(env, context.account.id, context.run.id);
   return {

@@ -28,6 +28,10 @@ function verifyIsolation(value, result, index) {
 /** Every run must report its own CPU time once, and that time must follow the work done, not the time taken. */
 function verifyCpuTime(runs) {
   for (const { name, cpu_ms, traces } of runs) {
+    if (name === 'broken') {
+      assert.deepEqual([traces.length, cpu_ms], [0, 0], 'Code that does not parse was not recognized');
+      continue;
+    }
     assert.equal(traces.length, 1, `${name}: expected one trace`);
     assert(Number.isFinite(cpu_ms), `${name}: the executor got no CPU time`);
     assert.equal(cpu_ms, Math.ceil(traces[0].cpu_ms), `${name}: the executor got another CPU time`);
@@ -50,6 +54,7 @@ export function verifyProbe(name, data) {
   const results = name === 'isolation' ? data.result : [data.result];
   assert.equal(results?.length, name === 'isolation' ? 2 : 1);
   for (const [index, result] of results.entries()) {
+    assert(Number.isFinite(result.cpu_ms), `${name}: no CPU time, so this run would cost the whole hold`);
     assert.equal(result.status, 'success', `${name}: control did not succeed`);
     const value = JSON.parse(result.return_value);
     if (name === 'smoke') assert.equal(value, 'sandbox-ready');

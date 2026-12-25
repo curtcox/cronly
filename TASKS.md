@@ -100,7 +100,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   [Procedure](docs/ops/launch.md#first-single-user-validation).
 - [/] Cover the 2,000 ms of CPU Cloudflare allows past a JavaScript action's limit ^js-cpu-overrun needs:js who:claude
   Up to 40 µ$ a run that `worstCaseCost` leaves out: a repeat run with a 10 ms limit costs up to 90.4 µ$ and leaves 78.2 µ$ of its price ([measured](docs/acceptance/2026-12-25.md)). Fix before `CRONLY_JS_LIVE_ACCEPTED` (^L10): raise the price, or hold the extra and charge measured time (^S2).
-  Built 2026-12-25: each run holds its limit plus 2,000 ms and settles at the CPU time a tail reports ([how](docs/business/pricing.md)). Left: one paid run of `npm run test:sandbox:runtime` with the new code, which also checks that customer code cannot report its own time.
+  Built 2026-12-25: each run holds its limit plus 2,000 ms and settles at the CPU time a tail reports ([how](docs/business/pricing.md)). Live probes confirmed the charge for normal, stopped, unparsable and self-calling code. Open: two runs seconds after the probe's deployment had no time, so they would cost the whole hold. Suspected: the account object restarted and lost its memory. The probe now logs which object instance served each call; rerun `npm run test:sandbox:runtime` (paid) to tell.
 
 ## Soon after launch
 

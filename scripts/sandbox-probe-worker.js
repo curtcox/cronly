@@ -18,7 +18,7 @@ export const PROBE_CASES = Object.freeze({
   'cpu-limit': { source: 'export default () => { for(;;) Math.sqrt(Math.random()); }', cpu_ms: 10, subrequests: 0 },
   'native-fetch': { source: 'export default async () => { try { await fetch("https://example.com"); return false; } catch { return true; } }', cpu_ms: 100, subrequests: 0 },
   'native-connect': { source: nativeConnect, cpu_ms: 100, subrequests: 0 },
-  'subrequest-control': { source: 'export default async ctx => { return (await ctx.fetch("https://fixture.example/")).status; }', cpu_ms: 100, subrequests: 1 },
+  'subrequest-control': { source: 'export default async ctx => { try { return (await ctx.fetch("https://fixture.example/")).status; } catch(error) { return { native_error: error.message }; } }', cpu_ms: 100, subrequests: 1 },
   'subrequest-limit': { source: 'export default async ctx => { try { for(let i=0;i<3;i++) await ctx.fetch("https://fixture.example/"); return "escaped"; } catch(error) { return { native_error: error.message }; } }', cpu_ms: 100, subrequests: 1 },
   isolation: { source: isolation, cpu_ms: 100, subrequests: 1 }
 });
@@ -57,7 +57,7 @@ export default {
     if (request.method !== 'POST' || !(name === 'cpu-time' || Object.hasOwn(PROBE_CASES, name))) return new Response(null, { status: 404 });
     if (!(await env.PROBE_LIMITER.limit({ key: 'probe' })).success) return new Response(null, { status: 429 });
     try {
-      if (name === 'cpu-time') return Response.json({ case: name, result: await measureCpu(env, ctx) });
+      if (name === 'cpu-time') return Response.json({ case: name, ...(await measureCpu(env, ctx)) });
       const result = name === 'isolation' ? await Promise.all(['left', 'right'].map(marker => execute(name, env, ctx, marker))) : await execute(name, env, ctx);
       return Response.json({ case: name, result });
     } catch (error) {

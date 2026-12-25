@@ -34,17 +34,31 @@ export const CPU_STEPS = Object.freeze([
   ['warm-limit-50', { source: onRequest, cpu_ms: 50, subrequests: 0, input: { loop: 'yes' } }, 1],
   ['after-answer', { source: later, cpu_ms: 50, subrequests: 0 }, 1],
   ['broken', { source: 'export default () => {', cpu_ms: 100, subrequests: 0 }, 1],
-  ['self-call', { source: selfCall, cpu_ms: 100, subrequests: 1 }, 1]
+  ['self-call', { source: selfCall, cpu_ms: 100, subrequests: 1 }, 1],
+  // Enough runs of one loaded Worker, well after the deployment, to notice reports that go missing.
+  ...Array.from({ length: 5 }, () => ['steady', { source: 'export default () => 1;', cpu_ms: 100, subrequests: 0 }, 10])
 ]);
 
-/** Stands in for the account: answers the executor's two CPU operations and keeps every raw trace. */
+/**
+ * Stands in for the account: answers the executor's two CPU operations and keeps every raw trace.
+ * Its log names the object instance that served each call, so a time lost to a restart shows.
+ */
 export class ProbeAccount extends DurableObject {
   cpuTimes = new CpuTimes();
+  instance = crypto.randomUUID().slice(0, 8);
+  calls = 0;
 
   async fetch(request) {
     const { op, id, cpu_ms } = await request.json();
     if (op === 'record-cpu') this.cpuTimes.record(id, cpu_ms);
-    return Response.json(op === 'run-cpu' ? { cpu_ms: this.cpuTimes.read(id) } : {});
+    const reply = op === 'run-cpu' ? { cpu_ms: this.cpuTimes.read(id) } : {};
+    const at = Date.now();
+    await this.ctx.storage.put(`log:${at}:${this.instance}:${this.calls++}`, { at, instance: this.instance, op, id, cpu_ms, ...reply });
+    return Response.json(reply);
+  }
+
+  async log() {
+    return [...(await this.ctx.storage.list({ prefix: 'log:' })).values()];
   }
 
   async add(traces) {
@@ -83,7 +97,7 @@ async function tracedRun(name, { input = {}, ...action }, env, ctx) {
   try {
     result = await executeJavaScript(execution, context, env, { exports: probeExports(ctx) }, { token: 'probe-private-marker' });
   } catch (error) {
-    result = { status: error.message, cpu_ms: error.cpu_ms };
+    result = { status: `${error.name}: ${error.message}`, cpu_ms: error.cpu_ms };
   }
   const { status, cpu_ms, return_value } = result;
   return { name, id, status, cpu_ms, return_value, limit_ms: action.cpu_ms, elapsed_ms: Date.now() - started };
@@ -101,9 +115,14 @@ export async function measureCpu(env, ctx) {
   for (const [name, action, count] of CPU_STEPS) {
     runs.push(...(await Promise.all(Array.from({ length: count }, () => tracedRun(name, action, env, ctx)))));
   }
-  const traces = await env.ACCOUNTS.getByName('sandbox-probe').list();
-  return runs.map(({ id, ...run }) => ({
+  const account = env.ACCOUNTS.getByName('sandbox-probe');
+  const traces = await account.list();
+  const result = runs.map(({ id, ...run }) => ({
     ...run,
     traces: traces.filter(trace => trace.id === id).map(({ id: _id, received_at: _at, ...trace }) => trace)
   }));
+  // The other cases use their own names as run ids. Keep everything the account saw of them.
+  const named = ({ id }) => !runs.some(run => run.id === id);
+  const instances = [...new Set((await account.log()).map(({ instance }) => instance))];
+  return { result, earlier: { instances, log: (await account.log()).filter(named), traces: traces.filter(named) } };
 }
