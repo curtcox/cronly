@@ -74,7 +74,6 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 - [/] JavaScript actions: sandbox, outbound gateway, CPU/subrequest limits and pricing, editor ^L10 needs:ops who:curt #external
   Worker Loader sandbox, counted gateway, daily activation billing and editor implemented; runtime limits verified live 2026-11-16 ([evidence](docs/ops/evidence/sandbox-runtime-2026-11-16.json)).
   Remaining: deployed billing/Queue/gateway acceptance (`npm run test:sandbox:live`), then set `CRONLY_JS_LIVE_ACCEPTED`. §2.2, §3.4.
-  ^js-cpu-overrun comes first: a run can use 2,000 ms more CPU than its limit, which the price does not cover.
   ^js-cpu-overrun is done. Before setting `CRONLY_JS_LIVE_ACCEPTED`, rerun `npm run test:sandbox:runtime` (paid): `subrequest-control` failed once in three probes on 2026-12-25 and the cause is not known.
 - [/] Abuse and cost safety: limits, destination rules, rate limits, daily cost reconciliation and brake, invite-only sign-up ^L12 needs:ops who:curt #external
   Caps, destination rules, native ingress limiter, daily analytics reconciliation with a fail-closed brake and CI-managed emergency stop implemented; Clerk is invite-only.
