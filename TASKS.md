@@ -292,7 +292,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 - [x] Check src/ for null and undefined mistakes (strictNullChecks, noImplicitReturns) ^debt-null-checks needs:js who:claude done:2026-12-24
   tsc runs non-strict; turning these on finds 63 first-party errors (2026-12-24).
   strictNullChecks, noImplicitReturns and noUnusedParameters are on in tsconfig.json; assert() narrows types; no first-party errors. No live bug was among them.
-- [ ] Type-check scripts/ and frontend/js as src/ is ^debt-types-scope needs:js who:claude
+- [/] Type-check scripts/ and frontend/js as src/ is ^debt-types-scope needs:js who:claude
   check:types covers only src/. The rest has about 25 first-party errors (2026-12-24).
 - [ ] Refresh the vendored DBA verifier ^dba-verify-refresh needs:js,tests who:claude
   Ours is 5a63cad; upstream has named lists, polygon areas, server net rules and grantors, which this copy does not know. Check what new constraints may fetch, since verification cost is priced.
