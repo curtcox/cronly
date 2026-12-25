@@ -113,7 +113,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Worst-case HTTP run is 35 row writes (two for the tally lease) and 27 DO requests; run price 84 µ$.
   Further reductions remain.
   [Cost model](docs/business/pricing.md#cost-assumptions).
-  2026-12-24: the audited worst run is now 34 writes (schedule/retry-budget with a standalone hold, a period rollover and eviction), one under the 35 allowed; normal runs take 24. Lowering the bound needs a check that the lease's settlement alarm is counted.
+  2026-12-24: the allowance is exact, so a lower price needs a real write removed first. The audit measures 34 for the worst run (schedule/retry-budget with a standalone hold, a period rollover and eviction), but none of its cases writes the lease's settlement alarm (an earlier alarm is always set); with it the worst is 35. Normal runs take 24.
 - [/] devicebasedauth.org integration: device-bound API keys, device sessions, online decisions, account linking over OIDC ^S5 needs:ops who:curt
   Code done, tested against a fake issuer and deployed (migrations `v3`/`v4`, `DBA_RTT_SECRET` set; DBA's audience record names namespace `cronly` and the callback).
   Operator funded; all six namespaces configured in the live cost monitor and production deployment variable; revocation webhook registered and signed test delivered HTTP 204 (2026-11-27).
