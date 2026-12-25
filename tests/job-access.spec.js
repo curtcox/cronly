@@ -78,3 +78,24 @@ test('retries an interrupted paid setup with the same operation identity and rev
   await expect(panel.getByRole('link', { name: 'Open devicebasedauth.org approval' })).toBeVisible();
   expect(paid).toHaveLength(2); expect(paid[1]).toEqual(paid[0]);
 });
+
+test('gives a job access to another registered site', async ({ page }) => {
+  await login(page);
+  await page.route('**/api/config', route => route.fulfill({ json: { config: { actions: { ping: { type: 'http' } }, jobs: { saved: { action: 'ping', enabled: true, timezone: 'UTC', budget: {} } }, variables: {}, secrets: {} } } }));
+  await page.route('**/api/jobs/saved/triggers', route => route.fulfill({ json: { items: [] } }));
+  let sent = null;
+  await page.route('**/api/jobs/saved/dba**', async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { status: 'off' } });
+    sent = route.request().postDataJSON();
+    return route.fulfill({ json: { quote_microdollars: 100 } });
+  });
+  await page.getByRole('link', { name: 'Jobs', exact: true }).click(); await page.locator('[data-edit="saved"]').click();
+  const panel = page.locator('#job-access');
+  await panel.getByLabel('Another site', { exact: true }).check();
+  await panel.getByLabel('Site registered at devicebasedauth.org').fill('tasks.example.com');
+  await panel.getByLabel('Actions for the other site').fill('todospace:system:run');
+  await panel.getByLabel('Resources for the other site (optional)').fill('org:org_1');
+  await panel.getByRole('button', { name: 'Review job access', exact: true }).click();
+  await expect(page.locator('#review-price')).toContainText('100 µ$');
+  expect(sent.access).toMatchObject({ aud: ['tasks.example.com'], grants: [{ actions: ['todospace:system:run'], resources: ['org:org_1'], limits: { spend_usd_per_month: 1 } }] });
+});

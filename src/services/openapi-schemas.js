@@ -216,14 +216,17 @@ export const schemas = {
           aud: {
             type: 'array',
             minItems: 1,
-            maxItems: 3,
+            maxItems: 4,
             uniqueItems: true,
-            items: { enum: ['hashbin.org', 'subetha.us', 'devicebasedauth.org'] }
+            items: { type: 'string', maxLength: 253 },
+            description:
+              'Sites registered at devicebasedauth.org, such as hashbin.org or tasks.example.com. Each needs a different ' +
+              'action namespace. cronly.org and tally.devicebasedauth.org are refused.'
           },
           grants: {
             type: 'array',
             minItems: 1,
-            maxItems: 3,
+            maxItems: 4,
             items: {
               type: 'object',
               description:

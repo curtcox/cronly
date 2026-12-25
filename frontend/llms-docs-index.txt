@@ -308,6 +308,7 @@
 - cronly:error/trigger_limit: trigger_limit https://cronly.org/docs/api/errors-2.html#trigger_limit
 - cronly:error/unavailable: unavailable https://cronly.org/docs/api/errors-2.html#unavailable
 - cronly:error/unknown_action: unknown_action https://cronly.org/docs/api/errors-2.html#unknown_action
+- cronly:error/unknown_audience: unknown_audience https://cronly.org/docs/api/errors-2.html#unknown_audience
 - cronly:error/unknown_binding: unknown_binding https://cronly.org/docs/api/errors-2.html#unknown_binding
 - cronly:error/unknown_hold: unknown_hold https://cronly.org/docs/api/errors-2.html#unknown_hold
 - cronly:error/unknown_operation: unknown_operation https://cronly.org/docs/api/errors-2.html#unknown_operation

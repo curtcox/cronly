@@ -183,9 +183,10 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Add a task per request.
 - [/] One-shot, cancellable future runs for P2PMFA ^B5
   Merged to main and deployed to production 2026-12-06 (31c2cd7): bounded UTC scheduling, prepaid cancellation, reviewed definitions/price ceilings, deterministic dispatch and recovery; [contract](docs/one-shot-runs.md), [plan](todo/one_shot_runs.md). 1,330 unit/integration and 51 browser tests pass, including real Worker/Queue/alarm and cancellation; P2PMFA's four-Worker joined check passes against merged main ([acceptance](docs/acceptance/2026-12-06.md)).
-  Remaining: signed completion/failure events (not built; P2PMFA uses status readback), P2PMFA pin bump.
-  - [/] Signed completion and failure events ^B5-events who:claude
+  Remaining: P2PMFA pin bump. Signed run events are built (^B5-events) and wait on ^B3-events-live; P2PMFA uses status readback.
+  - [x] Signed completion and failure events ^B5-events who:claude done:2026-12-24
     Issue: https://github.com/curtcox/cronly/issues/4. run.finished/run.failed are built (B3 J7); missing: a run id in the event data, and an event for runs that expire. Turning them on is ^B3-events-live.
+    Event data has run_id, and a run that expires sends run.failed (outcome expired). A run refused before it starts sends nothing. Tests: src/site-event-producer.test.js. Not live until ^B3-events-live.
   - [ ] Bump the cronly pin in P2PMFA ^B5-pin
     The work is in ../P2PMFA.
 - [x] Work down the file size ratchet ^B2
@@ -204,6 +205,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Progress log moved from STATUS.md: todo/joined_accounts_progress.md
   - [ ] Turn on cronly's site events in production (joined accounts J7) ^B3-events-live who:curt needs:secrets,ops #external
     node scripts/generate-site-event-keys.mjs | gh secret set SITE_EVENT_KEYS --env production --repo curtcox/cronly; set DBA_EVENTS_KEY (DBA key, scope events:issue, cronly.org audience); redeploy; check https://cronly.org/.well-known/jwks.json has a key, then one consented run.finished reaches subetha. docs/ops/site-events.md
+    2026-12-24: SITE_EVENT_KEYS is set and the live JWKS has its key. Left: DBA_EVENTS_KEY (not among the production environment's GitHub secrets), then the consented run.finished check. Issue 4 waits on this.
 - [x] Update vendored tally client to client-v0.1.1 ^tally-client-0-1-1 needs:js who:claude done:2026-12-13
   Synced the five exact client-v0.1.1 files and pinned their hashes in a test. 1297 unit tests, 41 browser checks, 24 portable vectors, lint and size checks pass. Deployment tracked by tally client-0-1-1-rollout.
 - [x] Publish a dba-docs/1 docs manifest and search index for DBA's federated docs (DBA B18 DX6, todo in ../device-based-auth/todo/interactive_docs.md) ^docs-manifest who:claude done:2026-12-14
@@ -272,8 +274,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Added an optional signed loopback handoff and Node terminal helper for the existing OIDC sign-in and link flows. Verified 1,392 tests, lint, architecture, and generated API docs.
 - [ ] Decide the privacy policy paragraph on problem reports ^problem-reports-privacy who:curt
   Policy changes need the owner’s approval (docs/ops/launch.md), so only docs/pages/problem-reports.md discloses reports today. Proposed before turning them on: "If you choose to send a problem report, it goes to us through SubEtha, encrypted so that only we can read it. You see its contents first. It holds the steps, errors and request IDs the workspace recorded and what you write, never your secrets, variables or run data unless you type them, and is deleted after the number of days shown."
-- [/] Job credentials for any registered DBA audience, not only the listed services ^job-audiences needs:js,docs,tests who:claude
+- [x] Job credentials for any registered DBA audience, not only the listed services ^job-audiences needs:js,docs,tests who:claude done:2026-12-24
   Issue: https://github.com/curtcox/cronly/issues/5
+  Any audience registered at DBA except cronly.org, tally and hosts cronly never calls; its namespace is read from DBA before charging. Tests: src/services/job-identity.test.js, src/executor/job-http.test.js, tests/job-access.spec.js. Not tried against a real third-party site: no todospace instance is deployed.
 
 ## Ecosystem principles
 

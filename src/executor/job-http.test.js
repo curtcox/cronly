@@ -66,6 +66,40 @@ it('pays for six proofs up front, binds nonce/redirect proofs, and redacts upstr
   expect(JSON.stringify(result)).not.toContain('original-secret'); expect(context.secret).toEqual({ credential: 'original-secret' });
   expect((await call('account')).balance_microdollars).toBe(balance);
 });
+it('looks up another site at DBA before charging, then signs only for that exact site', async () => {
+  const records = { 'tasks.example.com': { name: 'tasks.example.com', namespace: 'todospace' }, 'evil.example': { name: 'evil.example', namespace: 'hashbin' } };
+  const issuerFetch = env.JOB_DBA_FETCH; let down = false;
+  env.JOB_DBA_FETCH = async (url, init) => {
+    const name = String(url).split('/api/v1/audiences/')[1];
+    if (!name) return issuerFetch(url, init);
+    if (down) return new Response('down', { status: 500 });
+    return records[name] ? Response.json(records[name]) : Response.json({ code: 'unknown_audience' }, { status: 404 });
+  };
+  const url = 'https://tasks.example.com/v1/organizations/org_1/system/run';
+  await call('mutate', { account: 'alice', id: 'more', operations: [
+    { kind: 'actions', name: 'digest', value: action({ url, headers: { Authorization: '{{dba.tasks.example.com}}', 'Idempotency-Key': '{{run.id}}' } }) },
+    { kind: 'jobs', name: 'digest', value: { action: 'digest', cron: null } }] });
+  const access = (aud, namespace = 'todospace') => ({ aud: [aud], grants: [{ actions: [`${namespace}:system:run`], limits: { spend_usd_per_month: 1 } }] });
+  const funds = (await call('account')).balance_microdollars;
+  const begin = (id, value) => beginJobAccess(env, 'alice', 'digest', { id, access: value });
+  await expect(begin('a', access('unknown.example'))).rejects.toMatchObject({ code: 'unknown_audience', status: 400 });
+  await expect(begin('b', access('evil.example', 'hashbin'))).rejects.toMatchObject({ code: 'invalid_job_access' });
+  await expect(begin('c', access('app.workers.dev'))).rejects.toMatchObject({ status: 400 });
+  down = true; await expect(begin('d', access('tasks.example.com'))).rejects.toMatchObject({ code: 'job_issuer_unavailable', status: 503 }); down = false;
+  expect((await call('account')).balance_microdollars).toBe(funds);
+  await begin('e', access('tasks.example.com'));
+  expect((await finishJobAccess(env, 'alice', 'digest', { id: 'f' })).status).toBe('active');
+  context.job.name = 'digest'; context.run.id = 'alice:digest:1';
+  await call('prepare-run', { account: 'alice', name: 'digest', id: 'alice:digest:1', trigger: 'manual', input: {} });
+  execution = await call('claim-run', { id: 'alice:digest:1' });
+  env.OUTBOUND_FETCH.mockImplementation(async request => {
+    expect(request.url).toBe(url); expect(request.headers.get('Idempotency-Key')).toBe('alice:digest:1');
+    await verifyProof(request.headers.get('DPoP'), { method: 'POST', url, credential: issued.credential, jkt: issued.payload.cnf.jkt });
+    return new Response('ok');
+  });
+  expect((await executeHttp(execution, context, env, {})).status).toBe('success');
+  await expect(call('job-dba-proof', { name: 'digest', id: 'alice:digest:1', url: 'https://hashbin.org/x', method: 'POST' })).rejects.toMatchObject({ code: 'invalid_job_destination' });
+});
 it('refuses cross-origin redirects before sending another credential or proof', async () => {
   await claim(); env.OUTBOUND_FETCH.mockResolvedValue(new Response('', { status: 307, headers: { Location: 'https://subetha.us/api/publish' } }));
   await expect(executeHttp(execution, context, env, {})).rejects.toMatchObject({ code: 'invalid_job_destination' });
@@ -115,6 +149,11 @@ it('accepts only whole Authorization templates and refuses keys in bodies, URLs 
     action({ body: '{{dba.hashbin.org}}' }),
     action({ url: 'https://hashbin.org/{{dba.hashbin.org}}' }),
     action({ headers: { Authorization: 'DBA {{dba.hashbin.org}}' } }),
+    action({ headers: { Authorization: '{{dba.github.com}}' } }),
+    action({ headers: { Authorization: '{{dba.cronly.org}}' } }),
+    action({ headers: { Authorization: '{{dba.10.0.0.1}}' } }),
+    action({ headers: { Authorization: '{{dba.Tasks.example.com}}' } }),
+    action({ body: '{{dba.tasks.example.com}}' }),
     action({ headers: { Authorization: '{{dba.hashbin.org}}', DPoP: 'custom-proof' } }),
     action({ headers: { Authorization: '{{dba.cronly.org}}' } }),
     action({ headers: { Authorization: '{{dba.hashbin.org}}', authorization: '{{dba.subetha.us}}' } })

@@ -4,10 +4,15 @@ import { assert, ApiError } from '../utils/errors.js';
 import { createVerifier } from '../vendor/devicebasedauth/verifier.js';
 import { decodeJws } from '../vendor/devicebasedauth/jose.js';
 import { isNarrowing } from '../vendor/devicebasedauth/grants.js';
+import { assertUnlistedNamespace } from '../services/job-identity.js';
 
 const verifiers = new Map();
 const CLIENTS = new WeakMap();
 const JSON_LIMIT = 32768;
+// A public audience record holds up to 200 described actions.
+const AUDIENCE_LIMIT = 262144;
+// Any site can be an audience, so the isolate keeps only the newest verifiers.
+const MAX_VERIFIERS = 100;
 
 function issuer(env) {
   const value = dbaIssuer(env);
@@ -80,6 +85,19 @@ async function json(env, url, init) {
     response.status === 401 ? 401 : 502
   );
   return data;
+}
+
+async function audienceNamespace(env, audience) {
+  const response = await boundedFetch(env, `${issuer(env)}/api/v1/audiences/${audience}`, {}, AUDIENCE_LIMIT);
+  assert(response.status !== 404, 'unknown_audience', `${audience} is not registered at devicebasedauth.org`);
+  const record = response.ok ? await response.json().catch(() => null) : null;
+  assert(record?.name === audience, 'job_issuer_unavailable', 'The credential issuer could not describe the requested site', 503);
+  return assertUnlistedNamespace(audience, record.namespace);
+}
+
+/** Each audience's action namespace, from its public registration at the issuer (a free read there). */
+export async function audienceNamespaces(env, audiences) {
+  return Object.fromEntries(await Promise.all(audiences.map(async name => [name, await audienceNamespace(env, name)])));
 }
 
 function validApprovalUrl(url, issuerOrigin) {
@@ -198,6 +216,7 @@ function verifier(env, audience) {
     cache = CLIENTS.get(env.JOB_DBA_FETCH);
   }
   const key = `${issuer(env)} ${audience}`;
+  if (!cache.has(key) && cache.size >= MAX_VERIFIERS) cache.delete(cache.keys().next().value);
   if (!cache.has(key)) cache.set(key, createVerifier({ issuer: issuer(env), audience, fetch: (url, init) => boundedFetch(env, url, init, 131072) }));
   return cache.get(key);
 }

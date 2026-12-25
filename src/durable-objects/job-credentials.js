@@ -181,7 +181,7 @@ export const JOB_CREDENTIAL_OPERATIONS = Object.freeze({
   }, { needsId: true }),
   'job-dba-begin': withJob(async (tx, args, env, state) => {
     let { name, key, row, profile, job } = state;
-    const access = normalizeJobAccess(args.access);
+    const access = normalizeJobAccess(args.access, args.namespaces);
     assert(typeof args.id === 'string' && args.id.length > 0 && args.id.length <= 128, 'invalid_idempotency_key', 'Expected an idempotency key');
     const hash = await digest(JSON.stringify({ name, access }));
     const prior = known(row, 'start', args.id, hash);
@@ -200,7 +200,7 @@ export const JOB_CREDENTIAL_OPERATIONS = Object.freeze({
     const account = await linked(tx, env);
     if (args.dry_run) return meterQuote('dba_job', { dba: args.dba });
     const billing = await bill(tx, args, name, 'start', hash, job.budget);
-    const record = await newJobIdentity(env, profile.id, name, account, access);
+    const record = await newJobIdentity(env, profile.id, name, account, access, args.namespaces);
     row = {
       ...(row?.retention_deadline ? { retention_deadline: row.retention_deadline } : {}),
       phase: 'starting',

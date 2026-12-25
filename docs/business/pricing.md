@@ -262,7 +262,8 @@ their encrypted key until safe expiry. HTTP waits run outside Durable Objects. R
 its own normal issuance/renewal prices from the linked DBA balance; sibling calls charge
 their normal prices separately.
 
-An HTTP run using a whole Authorization template such as `{{dba.hashbin.org}}` reserves an
+An HTTP run using a whole Authorization template such as `{{dba.hashbin.org}}` (any registered
+site) reserves an
 additional 22 µ$ before signing. The bound covers six fresh proofs (including redirects/nonce
 retries), six hold-counter writes, eighteen private calls, bounded crypto/DO time and reads.
 Its rounded cost is 12 µ$; 22 µ$ is the smallest integer price meeting the floor with the tally term. A customer

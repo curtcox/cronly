@@ -10,6 +10,8 @@ const sites = [
   { aud: 'subetha.us', action: 'subetha:publish' },
   { aud: 'devicebasedauth.org', action: 'dba:models:invoke', resources: 'claude/claude-haiku-*' }
 ];
+// Any other site registered at devicebasedauth.org; the owner names it.
+const OTHER = sites.length;
 const ATTENTION_STATUSES = ['starting', 'denied', 'expired', 'needs_reapproval', 'retiring', 'needs_attention'];
 const APPROVAL_FALLBACK = 'Approval address refused. Reload the job status before continuing.';
 const base = name => `/api/jobs/${encodeURIComponent(name)}/dba`;
@@ -24,10 +26,24 @@ function siteFieldset({ aud, action, resources }, index) {
   </fieldset>`;
 }
 
+function otherFieldset() {
+  return `<fieldset>
+    <legend><label class="check"><input type="checkbox" name="site" value="${OTHER}">Another site</label></legend>
+    <label>Site registered at devicebasedauth.org<input name="aud_${OTHER}" placeholder="tasks.example.com" maxlength="253"
+      autocapitalize="none" spellcheck="false"></label>
+    <label>Actions for the other site<input name="actions_${OTHER}" placeholder="Comma-separated explicit actions"></label>
+    <label>Resources for the other site (optional)<input name="resources_${OTHER}"
+      placeholder="Comma-separated resources; blank allows any for these actions"></label>
+    <label>Monthly budget for the other site / µ$<input name="budget_${OTHER}" type="number" min="0" step="1"
+      max="9007199254740991" value="1000000" required></label>
+  </fieldset>`;
+}
+
 function form() {
   return `<form id="job-access-form">
     <p>Give this job access to selected sites. Approve its device key on devicebasedauth.org after reviewing these limits.</p>
     ${sites.map(siteFieldset).join('')}
+    ${otherFieldset()}
     <label>Credential lifetime / hours<input name="hours" type="number" min="1" max="720" step="1" value="720" required></label>
     <button>Review job access</button>
   </form>`;
@@ -71,7 +87,7 @@ function show(name, target, value) {
     ${off ? form() : activeControls(name, value)}
     <p class="note">
       In an HTTP action, use a whole Authorization header value such as <code>{{dba.hashbin.org}}</code>
-      or <code>{{dba.subetha.us}}</code>. Keep its URL on that site's HTTPS origin.
+      or <code>{{dba.subetha.us}}</code>, naming a site this job has access to. Keep its URL on that site's HTTPS origin.
       Credentials cannot be used in a URL, body or JavaScript.
       A model call (ai) action uses devicebasedauth.org access (<code>dba:models:invoke</code>, models as resources
       such as <code>claude/claude-haiku-*</code>), and a Claude agent session the same action with the agent as
@@ -124,6 +140,12 @@ export async function submitJobAccess(formElement) {
   const data = new FormData(formElement);
   const chosen = data.getAll('site').map(Number);
   if (!chosen.length) throw new Error('Choose at least one site.');
+  const audienceOf = index => {
+    if (index !== OTHER) return sites[index].aud;
+    const name = String(data.get(`aud_${OTHER}`) || '').trim().toLowerCase();
+    if (!name) throw new Error('Name the other site, such as tasks.example.com.');
+    return name;
+  };
   const list = key =>
     String(data.get(key) || '')
       .split(',')
@@ -144,7 +166,7 @@ export async function submitJobAccess(formElement) {
   });
   await requestReview(state.editing, 'start', {
     access: {
-      aud: chosen.map(index => sites[index].aud),
+      aud: chosen.map(audienceOf),
       grants,
       lifetime_seconds: Number(data.get('hours')) * 3600
     }

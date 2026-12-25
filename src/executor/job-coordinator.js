@@ -5,8 +5,8 @@ import { doRpc } from '../rpc/rpc-client.js';
 import { assert } from '../utils/errors.js';
 import { validateName } from '../services/definitions.js';
 import { validateDestination } from '../services/destinations.js';
-import { normalizeJobAccess } from '../services/job-identity.js';
-import { startJobEnrollment, pollJobEnrollment, verifyJobCredential, revokeJobCredential, renewJobCredential } from './job-issuer.js';
+import { normalizeJobAccess, unlistedAudiences } from '../services/job-identity.js';
+import { audienceNamespaces, startJobEnrollment, pollJobEnrollment, verifyJobCredential, revokeJobCredential, renewJobCredential } from './job-issuer.js';
 
 // Deliberately select public fields: private RPC results include poll tokens and signed requests.
 function paidFailure(error, paid) {
@@ -41,11 +41,13 @@ function options(value, auth) {
 export async function beginJobAccess(env, account, name, value, auth = {}) {
   validateName(name);
   const args = options(value, auth);
-  const access = normalizeJobAccess(value.access);
+  // Looked up before anything is charged, so an unknown site costs nothing.
+  const namespaces = await audienceNamespaces(env, unlistedAudiences(value.access));
+  const access = normalizeJobAccess(value.access, namespaces);
   // Preserve Cronly's anti-loop guard: job credentials do not authorize calling Cronly itself.
   for (const audience of access.aud) validateDestination(`https://${audience}/`);
   await linked(env, account, name);
-  const started = await doRpc(env, 'ACCOUNTS', account, 'job-dba-begin', { ...args, access, name });
+  const started = await doRpc(env, 'ACCOUNTS', account, 'job-dba-begin', { ...args, access, namespaces, name });
   if (!started.request) return publicResult(started);
   try {
     const enrollment = await startJobEnrollment(env, started.request);

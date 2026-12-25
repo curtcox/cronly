@@ -8365,20 +8365,18 @@
               "aud": {
                 "type": "array",
                 "minItems": 1,
-                "maxItems": 3,
+                "maxItems": 4,
                 "uniqueItems": true,
                 "items": {
-                  "enum": [
-                    "hashbin.org",
-                    "subetha.us",
-                    "devicebasedauth.org"
-                  ]
-                }
+                  "type": "string",
+                  "maxLength": 253
+                },
+                "description": "Sites registered at devicebasedauth.org, such as hashbin.org or tasks.example.com. Each needs a different action namespace. cronly.org and tally.devicebasedauth.org are refused."
               },
               "grants": {
                 "type": "array",
                 "minItems": 1,
-                "maxItems": 3,
+                "maxItems": 4,
                 "items": {
                   "type": "object",
                   "description": "One grant per audience, explicit actions and finite limits.spend_usd_per_month; approval may only narrow it. On devicebasedauth.org only dba:models:invoke, with models as resources (claude/claude-haiku-*), for ai actions."

@@ -281,6 +281,33 @@ during a retry's pre-check no longer causes unpaid redelivery: the retry reserve
 check settles the outage as one paid failure without customer execution. Discovery therefore
 advertises `credential_spend_covers_recurring: true` (DBA B11 J5).
 
+## Job credentials for other sites
+
+A job can hold a credential for any site registered as an audience at devicebasedauth.org, not only
+the ones cronly knows. The action sends it as its whole Authorization header, to that site's exact
+HTTPS origin:
+
+```
+POST /api/jobs/<name>/dba
+{ "access": { "aud": ["tasks.example.com"],
+  "grants": [{ "actions": ["todospace:system:run"], "resources": ["org:org_…"],
+               "limits": { "spend_usd_per_month": 1 } }] } }
+
+{ "type": "http", "method": "POST", "url": "https://tasks.example.com/…",
+  "headers": { "Authorization": "{{dba.tasks.example.com}}" } }
+```
+
+- cronly reads the site's action namespace from its public registration
+  (`GET /api/v1/audiences/<name>` at DBA) before charging anything, and seals it with the job's key.
+  `400 unknown_audience` means the site is not registered; `503 job_issuer_unavailable` means DBA
+  did not answer.
+- Grants name a namespace, not a site, so one job cannot hold two sites that share one (two
+  todospace instances, say). Use a job for each.
+- Refused: a site registered under a namespace cronly already knows, cronly.org itself, hosts
+  cronly never calls (such as `*.workers.dev`), and tally, which moves the owner's money outside
+  any budget a job has here. Vendor audiences (`github.com` and the like) are used only by
+  provider actions, never in a header.
+
 ## HashBin living documents
 
 A HashBin living document (its `docs/living.md`; DBA B17 VX12) is a page a model rewrites from

@@ -2,9 +2,12 @@
 import { encryptSecret, decryptSecret } from './secrets.js';
 import { validateName } from './definitions.js';
 import { assert } from '../utils/errors.js';
+import { isAudienceName } from '../utils/job-templates.js';
 import { validateGrants } from '../vendor/devicebasedauth/grants.js';
 import { generateKeyPair, exportPublicJwk, importJwk, publicJwk, jwkThumbprint, signJws } from '../vendor/devicebasedauth/jose.js';
 
+// The sites cronly knows. Any other audience's namespace comes from its registration at DBA
+// (executor/job-issuer.js, audienceNamespaces) and is sealed with the job's identity.
 // Vendor audiences (DBA B17 VX11) are reached only through DBA's grant-enforcing proxy.
 const NAMESPACES = {
   'hashbin.org': 'hashbin',
@@ -15,6 +18,8 @@ const NAMESPACES = {
   'graph.microsoft.com': 'ms',
   'googleapis.com': 'google'
 };
+// tally moves the owner's money, beyond any budget a job has here, so no job signs in to it.
+const RESERVED_NAMESPACES = new Set([...Object.values(NAMESPACES), 'tally']);
 // On devicebasedauth.org a job may only call models through the owner's links (the `ai` action):
 // never manage credentials, keys or the account.
 const DBA_JOB_ACTIONS = ['dba:models:invoke'];
@@ -51,8 +56,39 @@ function assertValidJobGrant(grant, wanted) {
   );
 }
 
-/** Bound the broker's request to explicit sibling actions and finite per-site monthly budgets. */
-export function normalizeJobAccess(value) {
+/** The requested audiences whose namespace must be looked up at DBA; normalizeJobAccess refuses malformed ones. */
+export function unlistedAudiences(value) {
+  const aud = Array.isArray(value?.aud) ? value.aud.slice(0, 4) : [];
+  return [...new Set(aud.filter(name => isAudienceName(name) && !Object.hasOwn(NAMESPACES, name)))];
+}
+
+/** A namespace DBA reports for a site cronly does not know; it can never stand in for a known one. */
+export function assertUnlistedNamespace(audience, namespace) {
+  assert(
+    typeof namespace === 'string' && /^[a-z0-9-]{1,32}$/.test(namespace) && !RESERVED_NAMESPACES.has(namespace),
+    'invalid_job_access',
+    `A job cannot be given access to ${audience}`
+  );
+  return namespace;
+}
+
+function namespaceOf(audience, namespaces) {
+  if (Object.hasOwn(NAMESPACES, audience)) return NAMESPACES[audience];
+  assert(
+    isAudienceName(audience) && Object.hasOwn(namespaces, audience),
+    'invalid_job_access',
+    'Choose up to four distinct sites registered at devicebasedauth.org'
+  );
+  return assertUnlistedNamespace(audience, namespaces[audience]);
+}
+
+/**
+ * Bound the broker's request to explicit actions and finite per-site monthly budgets.
+ * @param {any} value the caller's `access`
+ * @param {Record<string, string>} [namespaces] DBA's namespace for each audience cronly does not
+ *   know, from the coordinator's lookup or the sealed identity; never from the caller
+ */
+export function normalizeJobAccess(value, namespaces = {}) {
   assert(
     value &&
       typeof value === 'object' &&
@@ -66,13 +102,14 @@ export function normalizeJobAccess(value) {
     Array.isArray(aud) &&
       aud.length > 0 &&
       aud.length <= 4 &&
-      new Set(aud).size === aud.length &&
-      aud.every(name => Object.hasOwn(NAMESPACES, name)),
+      new Set(aud).size === aud.length,
     'invalid_job_access',
-    'Choose up to four distinct first-party or vendor audiences'
+    'Choose up to four distinct sites registered at devicebasedauth.org'
   );
+  const wanted = new Set(aud.map(name => namespaceOf(name, namespaces)));
+  // Grants name a namespace, not a site: with two sites in one, each grant would apply at both.
+  assert(wanted.size === aud.length, 'invalid_job_access', 'Sites that share an action namespace need separate jobs');
   assert(validateGrants(grants).length === 0 && grants.length === aud.length, 'invalid_job_access', 'Use one valid grant per audience');
-  const wanted = new Set(aud.map(name => NAMESPACES[name]));
   for (const grant of grants) assertValidJobGrant(grant, wanted);
   const lifetime = value.lifetime_seconds ?? 30 * 86400;
   assert(Number.isInteger(lifetime) && lifetime >= 3600 && lifetime <= 30 * 86400, 'invalid_job_access', 'Job credential lifetime must be 1 hour to 30 days');
@@ -86,14 +123,16 @@ function accountPin(value) {
 }
 
 /** Create a fresh P-256 identity, returning only ciphertext and public metadata for storage. */
-export async function newJobIdentity(env, account, job, dbaAccount, access) {
+export async function newJobIdentity(env, account, job, dbaAccount, access, namespaces = {}) {
   const name = encryptionName(job);
-  const request = normalizeJobAccess(access);
+  const request = normalizeJobAccess(access, namespaces);
   const pin = accountPin(dbaAccount);
   const pair = await generateKeyPair(true);
   const publicKey = await exportPublicJwk(pair.publicKey);
   const privateJwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
-  const sealed = await encryptSecret(env, account, name, JSON.stringify({ private_jwk: privateJwk, request, requested_account: pin }));
+  const looked = Object.fromEntries(unlistedAudiences(request).map(audience => [audience, namespaces[audience]]));
+  const sealed = await encryptSecret(env, account, name, JSON.stringify({ private_jwk: privateJwk, request, requested_account: pin,
+    ...(Object.keys(looked).length ? { namespaces: looked } : {}) }));
   return { kind: KEY_KIND, jkt: await jwkThumbprint(publicKey), created_at: Date.now(), sealed };
 }
 
@@ -107,7 +146,7 @@ export async function openJobIdentity(env, account, job, record) {
     privateKey: await importJwk(clear.private_jwk, 'sign'),
     publicJwk: jwk,
     requested_account: accountPin(clear.requested_account),
-    access: normalizeJobAccess(clear.request)
+    access: normalizeJobAccess(clear.request, clear.namespaces)
   };
 }
 

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { newJobIdentity, openJobIdentity, jobEnrollmentRequest, rotateJobIdentity, jobIdentityMetadata, normalizeJobAccess } from './job-identity.js';
+import { newJobIdentity, openJobIdentity, jobEnrollmentRequest, rotateJobIdentity, jobIdentityMetadata, normalizeJobAccess, unlistedAudiences } from './job-identity.js';
 import { decodeJws, importJwk, verifyJws } from '../vendor/devicebasedauth/jose.js';
 import { decryptSecret } from './secrets.js';
 
@@ -60,4 +60,27 @@ it('refuses broad, unbounded, mismatched or oversized grants before key generati
     { aud: ['hashbin.org'], grants: [{ actions: ['hashbin:content:write'], resources: Array.from({ length: 64 }, (_, i) => `item-${i}-${'x'.repeat(100)}`), limits: { spend_usd_per_month: 1 } }] }
   ];
   for (const value of cases) expect(() => normalizeJobAccess(value)).toThrow();
+});
+
+const task = (aud = ['tasks.example.com'], namespace = 'todospace') => ({
+  aud, grants: [{ actions: [`${namespace}:system:run`], resources: ['org:org_1'], limits: { spend_usd_per_month: 1 } }]
+});
+it('takes any other audience with the namespace DBA registered for it, and seals that with the identity', async () => {
+  expect(unlistedAudiences({ aud: ['hashbin.org', 'tasks.example.com', 'localhost', 'Bad.example', '10.0.0.1', 7] })).toEqual(['tasks.example.com']);
+  expect(unlistedAudiences(null)).toEqual([]);
+  const namespaces = { 'tasks.example.com': 'todospace' };
+  expect(normalizeJobAccess(task(), namespaces).aud).toEqual(['tasks.example.com']);
+  expect(() => normalizeJobAccess(task())).toThrow('registered at devicebasedauth.org');
+  expect(() => normalizeJobAccess(task(['tasks.example.com'], 'other'), namespaces)).toThrow('explicit actions');
+  const record = await newJobIdentity(env, 'alice', 'digest', 'acct_alice', task(), namespaces);
+  const rotated = await rotateJobIdentity(env, 'alice', 'digest', record);
+  expect((await openJobIdentity(env, 'alice', 'digest', rotated)).access.aud).toEqual(['tasks.example.com']);
+  const { payload } = decodeJws(await jobEnrollmentRequest(env, 'alice', 'digest', record));
+  expect(payload.aud).toEqual(['tasks.example.com']); expect(payload).not.toHaveProperty('namespaces');
+});
+it('never lets another site stand in for a known one, move money in tally, or share a namespace within a job', () => {
+  for (const namespace of ['hashbin', 'dba', 'cronly', 'github', 'tally', 'Bad', '', undefined])
+    expect(() => normalizeJobAccess(task(['evil.example'], namespace), { 'evil.example': namespace })).toThrow();
+  const two = { aud: ['a.example', 'b.example'], grants: [...task().grants, ...task().grants] };
+  expect(() => normalizeJobAccess(two, { 'a.example': 'todospace', 'b.example': 'todospace' })).toThrow('separate jobs');
 });
