@@ -78,39 +78,6 @@
     "scripts/verify-sandbox-live.mjs": {
       "max-len": 2,
       "max-statements-per-line": 7
-    },
-    "src/auth/github-hooks.js": {
-      "complexity": 1
-    },
-    "src/durable-objects/dba-revocations-do.js": {
-      "complexity": 1
-    },
-    "src/durable-objects/job-do.js": {
-      "complexity": 1
-    },
-    "src/durable-objects/job-operations.js": {
-      "complexity": 1
-    },
-    "src/durable-objects/job-retirement.js": {
-      "complexity": 1
-    },
-    "src/durable-objects/job-scheduling.js": {
-      "complexity": 1
-    },
-    "src/durable-objects/ledger.js": {
-      "complexity": 1
-    },
-    "src/durable-objects/one-shots.js": {
-      "complexity": 1
-    },
-    "src/executor/provider.js": {
-      "complexity": 1
-    },
-    "src/services/agent-session-action.js": {
-      "complexity": 1
-    },
-    "src/services/ai-action.js": {
-      "complexity": 2
     }
   }
 }

@@ -65,6 +65,30 @@ async function handleJobRetire(tx, env, { name, key, row, profile, save }) {
   return { row, private: work ? { work: { ...work, issuer: row.issuer }, attempt: row.retirement_attempts } : {} };
 }
 
+/** The owner approved while access was being removed: keep the credential, so it can revoke itself. */
+async function keepLateApproval(args, env, { name, row, profile }) {
+  const payload = args.verified_payload;
+  const opened = await openJobIdentity(env, profile.id, name, row.identity);
+  assert(
+    payload?.cnf?.jkt === row.identity.jkt &&
+      payload.acct === opened.requested_account &&
+      typeof args.credential === 'string' &&
+      args.credential.length <= 16384,
+    'invalid_job_credential',
+    'Cleanup approval does not match the retained key',
+    502
+  );
+  row.meta = {
+    cid: payload.cid,
+    sub: payload.sub,
+    aud: payload.aud,
+    iat: payload.iat,
+    exp: payload.exp,
+    status: payload.status.status_list
+  };
+  row.sealed = await encryptSecret(env, profile.id, sealedName(name), JSON.stringify({ credential: args.credential }));
+}
+
 async function handleJobRetired(tx, args, env, { name, key, row, profile, save }) {
   assert(
     args.op === 'job-dba-retired' && args.attempt === row.retirement_attempts,
@@ -79,26 +103,7 @@ async function handleJobRetired(tx, args, env, { name, key, row, profile, save }
     502
   );
   if (args.status === 'approved') {
-    const payload = args.verified_payload;
-    const opened = await openJobIdentity(env, profile.id, name, row.identity);
-    assert(
-      payload?.cnf?.jkt === row.identity.jkt &&
-        payload.acct === opened.requested_account &&
-        typeof args.credential === 'string' &&
-        args.credential.length <= 16384,
-      'invalid_job_credential',
-      'Cleanup approval does not match the retained key',
-      502
-    );
-    row.meta = {
-      cid: payload.cid,
-      sub: payload.sub,
-      aud: payload.aud,
-      iat: payload.iat,
-      exp: payload.exp,
-      status: payload.status.status_list
-    };
-    row.sealed = await encryptSecret(env, profile.id, sealedName(name), JSON.stringify({ credential: args.credential }));
+    await keepLateApproval(args, env, { name, row, profile });
   } else if (args.status === 'revoked') {
     assert(row.meta?.cid === args.cid, 'invalid_job_retirement', 'Cleanup revoked another credential', 502);
     confirmed(row);

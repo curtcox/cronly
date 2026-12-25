@@ -32,6 +32,21 @@ export async function funds(tx) {
 async function budgetSpent(tx, metric, kind, id, period) {
   return ownValue(metric?.budget_spent?.[kind], id) ?? (await tx.get(`spent:${kind}:${id}:${period}`)) ?? 0;
 }
+/** Daily and monthly caps of the job and of the authorizing key, counting every outstanding hold. */
+async function assertBudgets(tx, args, holds, { day, month }) {
+  for (const [kind, id, budget] of [['job', args.job, args.budget], ['key', args.key_id, args.key_budget]]) {
+    if (!id || !budget) continue;
+    for (const [window, period] of [['day', day], ['month', month]]) {
+      const limit = budget[window];
+      if (limit === undefined || limit === null) continue;
+      money(limit);
+      const metric = await accountMetric(tx, period);
+      const spent = await budgetSpent(tx, metric, kind, id, period);
+      const pending = holds.filter(h => h[kind === 'job' ? 'job' : 'key_id'] === id && h[window] === period).reduce((sum, h) => sum + h.amount, 0);
+      assert(spent + pending + args.amount <= limit, `${kind === 'key' ? 'key_' : ''}budget_${window}`, `${kind} ${window} budget exceeded`, 402);
+    }
+  }
+}
 // Both durable reservations and immediate charges enforce the same funds and caps.
 async function reservation(tx, args, now, immediate = false) {
   money(args.amount);
@@ -48,18 +63,7 @@ async function reservation(tx, args, now, immediate = false) {
   }
   const day = new Date(now).toISOString().slice(0, 10);
   const month = day.slice(0, 7);
-  for (const [kind, id, budget] of [['job', args.job, args.budget], ['key', args.key_id, args.key_budget]]) {
-    if (!id || !budget) continue;
-    for (const [window, period] of [['day', day], ['month', month]]) {
-      const limit = budget[window];
-      if (limit === undefined || limit === null) continue;
-      money(limit);
-      const metric = await accountMetric(tx, period);
-      const spent = await budgetSpent(tx, metric, kind, id, period);
-      const pending = holds.filter(h => h[kind === 'job' ? 'job' : 'key_id'] === id && h[window] === period).reduce((sum, h) => sum + h.amount, 0);
-      assert(spent + pending + args.amount <= limit, `${kind === 'key' ? 'key_' : ''}budget_${window}`, `${kind} ${window} budget exceeded`, 402);
-    }
-  }
+  await assertBudgets(tx, args, holds, { day, month });
   // An immediate charge settles with a single authorize write; a reservation holds its maximum.
   if (!immediate) assert((await local.reserve(account, args.amount, { id: args.id })).ok, 'ledger_invariant', 'Invalid ledger state', 500);
   return { ...args, tally_account: account, day, month, created_at: now, expires_at: now + (args.ttl_ms || 120000), settled: false };

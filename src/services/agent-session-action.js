@@ -139,25 +139,27 @@ export function sessionRequestBody(action, prompt, rubric, input = {}, { job, ru
   };
 }
 
+function messageText(event) {
+  return (Array.isArray(event.content) ? event.content : [])
+    .filter(b => b?.type === 'text' && typeof b.text === 'string')
+    .map(b => b.text)
+    .join('');
+}
+
 /**
  * What a page of session events says about the outcome: the last agent message's text, the
  * latest session-level stop reason and any error after the last start of work.
  */
 export function sessionOutcome(page) {
-  const events = Array.isArray(page?.data) ? page.data : [];
+  const events = (Array.isArray(page?.data) ? page.data : []).filter(Boolean);
   let message = null;
   let stopReason = null;
   let error = null;
   for (const event of events) {
-    if (event?.type === 'session.status_running') error = null;
-    if (event?.type === 'agent.message') {
-      message = (Array.isArray(event.content) ? event.content : [])
-        .filter(b => b?.type === 'text' && typeof b.text === 'string')
-        .map(b => b.text)
-        .join('');
-    }
-    if (event?.type === 'session.status_idle' || event?.type === 'session.status_terminated') stopReason = event.stop_reason?.type ?? stopReason;
-    if (event?.type === 'session.error') error = String(event.error?.message ?? event.message ?? 'Session error').slice(0, 200);
+    if (event.type === 'session.status_running') error = null;
+    if (event.type === 'agent.message') message = messageText(event);
+    if (['session.status_idle', 'session.status_terminated'].includes(event.type)) stopReason = event.stop_reason?.type ?? stopReason;
+    if (event.type === 'session.error') error = String(event.error?.message ?? event.message ?? 'Session error').slice(0, 200);
   }
   return { message, stopReason, error, complete: !page?.next_page };
 }

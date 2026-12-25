@@ -73,26 +73,7 @@ export const ONE_SHOT_OPERATIONS = Object.freeze({
     assert(new TextEncoder().encode(JSON.stringify(input)).length <= ONE_SHOT_LIMITS.inputBytes, 'invalid_input', 'One-shot input must fit in 8 KiB');
     const intentHash = await digest(canonicalJson({ at: args.at, input, key_id: args.key_id || null }));
     if (prior) {
-      assert(
-        prior.intent_hash === intentHash &&
-          (args.approved_definition === undefined || args.approved_definition === prior.definition_hash) &&
-          (args.execution_limit === undefined || args.execution_limit === prior.execution_limit_microdollars),
-        'idempotency_conflict',
-        'One-shot id reused with different settings',
-        409
-      );
-      if (!args.dry_run) await object.arm(); // Repairs an alarm write lost after a successful create.
-      return {
-        once: publicRow(prior),
-        cost_microdollars: 0,
-        ...(args.dry_run
-          ? {
-              quote_microdollars: 0,
-              execution_quote_microdollars: prior.execution_limit_microdollars,
-              definition_hash: prior.definition_hash
-            }
-          : {})
-      };
+      return replayCreate(object, args, prior, intentHash);
     }
     const now = Date.now();
     assert(
@@ -156,6 +137,30 @@ export const ONE_SHOT_OPERATIONS = Object.freeze({
     return { once: publicRow(row), execution_quote_microdollars: quote.quote_microdollars, ...receipt };
   }
 });
+
+/** The same id again returns its row, unless anything the caller chose differs. */
+async function replayCreate(object, args, prior, intentHash) {
+  assert(
+    prior.intent_hash === intentHash &&
+      (args.approved_definition === undefined || args.approved_definition === prior.definition_hash) &&
+      (args.execution_limit === undefined || args.execution_limit === prior.execution_limit_microdollars),
+    'idempotency_conflict',
+    'One-shot id reused with different settings',
+    409
+  );
+  if (!args.dry_run) await object.arm(); // Repairs an alarm write lost after a successful create.
+  return {
+    once: publicRow(prior),
+    cost_microdollars: 0,
+    ...(args.dry_run
+      ? {
+          quote_microdollars: 0,
+          execution_quote_microdollars: prior.execution_limit_microdollars,
+          definition_hash: prior.definition_hash
+        }
+      : {})
+  };
+}
 
 async function storeAndArm(object, row) {
   await object.storage.transaction(async tx => {

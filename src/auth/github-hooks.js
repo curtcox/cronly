@@ -36,35 +36,43 @@ export async function githubSignatureValid(secret, body, header) {
 
 const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : typeof v === 'number' ? String(v) : undefined);
 
+/** The pull request, issue, release or run an event is about. */
+function itemFields(item) {
+  return [
+    ['number', item.number],
+    ['id', item.id],
+    ['title', item.title ?? item.name, 200],
+    ['state', item.state ?? item.status, 40],
+    ['conclusion', item.conclusion, 40],
+    ['html_url', item.html_url, 300],
+    ['head_sha', item.head?.sha ?? item.head_sha, 40]
+  ];
+}
+
 /**
  * The summary a job sees (as `input.github_<field>`): ids first (names are display only), a few fields per event, and
  * nothing user-written beyond titles.
  */
 export function githubSummary(event, delivery, payload) {
-  const repo = payload?.repository;
+  const about = payload ?? {};
+  const { repository: repo, sender } = about;
   const out = { event: str(event, 60), delivery: str(delivery, 80) };
-  const put = (k, v, n) => {
-    const s = str(v, n);
-    if (s !== undefined) out[k] = s;
-  };
-  put('action', payload?.action, 60);
-  put('repository_id', repo?.id);
-  put('repository', repo?.full_name);
-  put('repository_owner_id', repo?.owner?.id);
-  put('sender_id', payload?.sender?.id);
-  put('sender', payload?.sender?.login, 100);
-  put('ref', payload?.ref);
-  put('before', payload?.before, 40);
-  put('after', payload?.after, 40);
-  const item = payload?.pull_request ?? payload?.issue ?? payload?.release ?? payload?.workflow_run ?? payload?.check_run;
-  if (item) {
-    put('number', item.number);
-    put('id', item.id);
-    put('title', item.title ?? item.name, 200);
-    put('state', item.state ?? item.status, 40);
-    put('conclusion', item.conclusion, 40);
-    put('html_url', item.html_url, 300);
-    put('head_sha', item.head?.sha ?? item.head_sha, 40);
+  const item = about.pull_request ?? about.issue ?? about.release ?? about.workflow_run ?? about.check_run;
+  const fields = [
+    ['action', about.action, 60],
+    ['repository_id', repo?.id],
+    ['repository', repo?.full_name],
+    ['repository_owner_id', repo?.owner?.id],
+    ['sender_id', sender?.id],
+    ['sender', sender?.login, 100],
+    ['ref', about.ref],
+    ['before', about.before, 40],
+    ['after', about.after, 40],
+    ...(item ? itemFields(item) : [])
+  ];
+  for (const [name, value, max] of fields) {
+    const text = str(value, max);
+    if (text !== undefined) out[name] = text;
   }
   return out;
 }

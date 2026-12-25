@@ -28,6 +28,14 @@ function nextTriggerRecord(prior, args) {
   };
 }
 
+/** The next fire of a saved job: an unchanged schedule keeps the occurrence it already waits for. */
+function nextFire(job, prior) {
+  if (!job?.enabled || !job.cron) return null;
+  const unchanged = prior?.job?.cron === job.cron && prior.job.timezone === job.timezone;
+  if (unchanged && prior.next_fire > Date.now()) return prior.next_fire;
+  return Date.parse(nextFires(job.cron, job.timezone, 1)[0]);
+}
+
 /** Job RPCs execute under JobDO's orchestration lock. */
 export const jobOperations = lazyOperationMap(() => ({
   ...ONE_SHOT_OPERATIONS,
@@ -42,14 +50,7 @@ export const jobOperations = lazyOperationMap(() => ({
       ...(prior?.last_outcome ? { last_outcome: prior.last_outcome } : {})
     };
     if (args.job && !args.job.test_action && !hasJobAuthority(args.job)) settings.paused = 'job_creator_unknown';
-    settings.next_fire =
-      args.job?.enabled && args.job.cron
-        ? prior?.job?.cron === args.job.cron &&
-          prior?.job?.timezone === args.job.timezone &&
-          prior.next_fire > Date.now()
-          ? prior.next_fire
-          : Date.parse(nextFires(args.job.cron, args.job.timezone, 1)[0])
-        : null;
+    settings.next_fire = nextFire(args.job, prior);
     if (!sameRecord(prior, settings)) await object.storage.put('settings', settings);
     await object.publish(settings);
     await object.arm();

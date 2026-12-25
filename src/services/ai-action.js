@@ -122,25 +122,32 @@ export function aiRequestBody(action, prompt, system, input = {}) {
 
 const GOOGLE_REFUSED = ['SAFETY', 'PROHIBITED_CONTENT', 'BLOCKLIST', 'SPII', 'RECITATION', 'IMAGE_SAFETY'];
 
+const list = value => (Array.isArray(value) ? value : []);
+const joinText = parts => parts.map(part => part.text).join('');
+
+const OUTPUT_READERS = {
+  anthropic(answer) {
+    const text = joinText(list(answer.content).filter(b => b?.type === 'text' && typeof b.text === 'string'));
+    return { text, refused: answer.stop_reason === 'refusal', cut: answer.stop_reason === 'max_tokens' };
+  },
+  openai(answer) {
+    const parts = list(answer.output).flatMap(item => list(item?.content));
+    const text = joinText(parts.filter(p => p?.type === 'output_text' && typeof p.text === 'string'));
+    return { text, refused: parts.some(p => p?.type === 'refusal'), cut: answer.status === 'incomplete' };
+  },
+  google(answer) {
+    const candidate = list(answer.candidates)[0];
+    return {
+      text: joinText(list(candidate?.content?.parts).filter(p => typeof p?.text === 'string' && !p.thought)),
+      refused: Boolean(answer.promptFeedback?.blockReason) || GOOGLE_REFUSED.includes(candidate?.finishReason),
+      cut: candidate?.finishReason === 'MAX_TOKENS'
+    };
+  }
+};
+
 /** The model's text from a vendor answer, and whether it was refused or cut off. */
 export function aiOutput(provider, answer) {
-  const list = value => Array.isArray(value) ? value : [];
-  if (provider === 'anthropic') {
-    const text = list(answer?.content).filter(b => b?.type === 'text' && typeof b.text === 'string').map(b => b.text).join('');
-    return { text, refused: answer?.stop_reason === 'refusal', cut: answer?.stop_reason === 'max_tokens' };
-  }
-  if (provider === 'openai') {
-    const parts = list(answer?.output).flatMap(item => list(item?.content));
-    const text = parts.filter(p => p?.type === 'output_text' && typeof p.text === 'string').map(p => p.text).join('');
-    return { text, refused: parts.some(p => p?.type === 'refusal'), cut: answer?.status === 'incomplete' };
-  }
-  const candidate = list(answer?.candidates)[0];
-  const text = list(candidate?.content?.parts).filter(p => typeof p?.text === 'string' && !p.thought).map(p => p.text).join('');
-  return {
-    text,
-    refused: Boolean(answer?.promptFeedback?.blockReason) || GOOGLE_REFUSED.includes(candidate?.finishReason),
-    cut: candidate?.finishReason === 'MAX_TOKENS'
-  };
+  return OUTPUT_READERS[provider](answer ?? {});
 }
 
 function jsonKind(value) {
@@ -148,6 +155,20 @@ function jsonKind(value) {
   if (Array.isArray(value)) return 'array';
   if (Number.isInteger(value)) return 'integer';
   return typeof value;
+}
+
+function checkTypeAndValue(schema, kind, value, path) {
+  const types = Array.isArray(schema.type) ? schema.type : schema.type ? [schema.type] : null;
+  if (types && !types.some(t => t === kind || (t === 'number' && kind === 'integer'))) {
+    return `${path} should be ${types.join(' or ')}`;
+  }
+  if (schema.enum && !schema.enum.some(v => JSON.stringify(v) === JSON.stringify(value))) {
+    return `${path} is not one of the allowed values`;
+  }
+  if (Object.hasOwn(schema, 'const') && JSON.stringify(schema.const) !== JSON.stringify(value)) {
+    return `${path} is not the required value`;
+  }
+  return null;
 }
 
 function checkScalarBounds(schema, kind, value, path) {
@@ -195,19 +216,9 @@ function checkObjectSchema(schema, value, path, depth) {
  */
 export function schemaProblem(schema, value, path = '$', depth = 0) {
   if (!schema || typeof schema !== 'object' || depth > 32) return null;
-  const types = Array.isArray(schema.type) ? schema.type : schema.type ? [schema.type] : null;
   const kind = jsonKind(value);
-  if (types && !types.some(t => t === kind || (t === 'number' && kind === 'integer'))) {
-    return `${path} should be ${types.join(' or ')}`;
-  }
-  if (schema.enum && !schema.enum.some(v => JSON.stringify(v) === JSON.stringify(value))) {
-    return `${path} is not one of the allowed values`;
-  }
-  if (Object.hasOwn(schema, 'const') && JSON.stringify(schema.const) !== JSON.stringify(value)) {
-    return `${path} is not the required value`;
-  }
-  const scalar = checkScalarBounds(schema, kind, value, path);
-  if (scalar) return scalar;
+  const problem = checkTypeAndValue(schema, kind, value, path) || checkScalarBounds(schema, kind, value, path);
+  if (problem) return problem;
   if (kind === 'array') return checkArraySchema(schema, value, path, depth);
   if (kind === 'object') return checkObjectSchema(schema, value, path, depth);
   return null;

@@ -7,6 +7,19 @@ import { PROVIDER_ACTIONS, providerRequest, providerState } from '../services/pr
 
 const RESULT_MAX = 8192;
 
+/** Why DBA or the vendor refused, as a shared state when the refusal has one. */
+function refusal(action, status, body) {
+  let code = null;
+  try {
+    code = JSON.parse(body)?.code ?? null;
+  } catch {
+    /* vendor or proxy text */
+  }
+  const state = providerState(code);
+  if (state) return { error: `${state}: ${code}`, state };
+  return { error: `${action.type} answered ${status}${code ? ` (${code})` : ''}` };
+}
+
 /**
  * Run a `github`, `microsoft` or `google` action (services/provider-action.js): build the
  * operation's request, send it through devicebasedauth.org's proxy for that vendor with the job's
@@ -56,15 +69,5 @@ export async function executeProvider(execution, context, env, secrets) {
     response_truncated: !answer.complete || text.length > RESULT_MAX
   };
   if (response.ok) return { status: 'success', ...meta, ...excerpt };
-  let code = null;
-  try {
-    code = JSON.parse(answer.text)?.code ?? null;
-  } catch {
-    /* vendor or proxy text */
-  }
-  const state = providerState(code);
-  const error = state
-    ? `${state}: ${code}`
-    : `${action.type} answered ${response.status}${code ? ` (${code})` : ''}`;
-  return { status: 'failure', error, ...(state ? { state } : {}), ...meta, ...excerpt };
+  return { status: 'failure', ...refusal(action, response.status, answer.text), ...meta, ...excerpt };
 }

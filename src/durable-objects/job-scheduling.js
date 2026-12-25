@@ -80,29 +80,32 @@ async function resumeDuePause(job, settings) {
   return resumed;
 }
 
+/** Start the run due at `due`; null when a refusal the schedule can outlive stopped it. */
+async function startScheduled(job, settings, due) {
+  try {
+    // Keep the due instant in the run ID until dispatch can advance the schedule.
+    return await job.start(
+      {
+        id: `${settings.account}:${settings.name}:${due}`,
+        trigger: 'schedule',
+        scheduled_at: new Date(due).toISOString(),
+        input: {}
+      },
+      false
+    );
+  } catch (error) {
+    if (![402, 409, 429, 503].includes(error.status) && error.code !== 'missing_input') throw error;
+    return null;
+  }
+}
+
 async function dispatchDueSchedule(job, settings) {
   const due = settings.next_fire;
   const ready = !settings.paused && settings.job?.enabled && due && due <= Date.now();
   if (!ready) return;
 
   const late = Date.now() - due > 60000;
-  let started = null;
-  if (!late || settings.job.missed === 'run_once') {
-    try {
-      // Keep the due instant in the run ID until dispatch can advance the schedule.
-      started = await job.start(
-        {
-          id: `${settings.account}:${settings.name}:${due}`,
-          trigger: 'schedule',
-          scheduled_at: new Date(due).toISOString(),
-          input: {}
-        },
-        false
-      );
-    } catch (error) {
-      if (![402, 409, 429, 503].includes(error.status) && error.code !== 'missing_input') throw error;
-    }
-  }
+  const started = !late || settings.job.missed === 'run_once' ? await startScheduled(job, settings, due) : null;
 
   const latest = await job.storage.get('settings');
   if (latest.paused) return; // Reservation refusal already published and persisted the pause.

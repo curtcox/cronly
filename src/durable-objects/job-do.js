@@ -17,6 +17,22 @@ import { operationHandler } from '../utils/do-operation.js';
 
 const DAY = 86400000;
 export const BALANCE_RECHECK_MS = 3600000;
+const isFinished = run => ['success', 'failure', 'expired'].includes(run?.status);
+
+/** What a finished run keeps: never its input or the key that authorized it. */
+function finishedRun({ input: _input, key_id: _key, ...run }, outcome, receipt) {
+  const { input: _outcomeInput, key_id: _outcomeKey, ...reported } = outcome;
+  return {
+    ...run,
+    ...reported,
+    id: run.id,
+    job: run.job,
+    cost_microdollars: receipt.charged,
+    subrequests: receipt.gateway_count ?? reported.subrequests ?? 0,
+    finished_at: Date.now()
+  };
+}
+
 /** Per-job alarm and run log. Never waits for customer HTTP inside the DO. */
 export class JobDO {
   constructor(ctx, env) {
@@ -240,7 +256,7 @@ export class JobDO {
     const latest = await this.storage.get('settings');
     const child = await this.storage.get(`history:${id}:retry`);
     const update =
-      !['success', 'failure', 'expired'].includes(child?.status) && latest.last_outcome !== result.status;
+      !isFinished(child) && latest.last_outcome !== result.status;
     if (update) latest.last_outcome = result.status;
     await this.history(result, true, update ? latest : null);
   }
@@ -248,11 +264,11 @@ export class JobDO {
     const summary = await this.storage.get(`history:${args.id}`);
     // The compact completion is authoritative. Redelivery must not load the
     // retained body (up to 16 KB) merely to acknowledge an already finished run.
-    if (['success', 'failure', 'expired'].includes(summary?.status)) return this.completed(args.id, summary);
+    if (isFinished(summary)) return this.completed(args.id, summary);
     const run = summary ? await this.record(summary) : await this.storage.get(`run:${args.id}`);
     if (recover && !run) return {};
     assert(run, 'not_found', 'Run not found', 404);
-    if (['success', 'failure', 'expired'].includes(run.status)) return this.completed(args.id, summary);
+    if (isFinished(run)) return this.completed(args.id, summary);
     const staged = await this.storage.get(`run:${args.id}`);
     if (recover && !staged?.completion) return {};
     const outcome = staged?.completion || args.result;
@@ -267,17 +283,7 @@ export class JobDO {
       actual: outcome.charge_microdollars ?? run.reserved_microdollars,
       runtime: this.runtime({ ...settings, last_outcome: outcome.status })
     });
-    const result = {
-      ...run,
-      ...outcome,
-      id: run.id,
-      job: run.job,
-      cost_microdollars: receipt.charged,
-      subrequests: receipt.gateway_count ?? outcome.subrequests ?? 0,
-      finished_at: Date.now()
-    };
-    delete result.input;
-    delete result.key_id;
+    const result = finishedRun(run, outcome, receipt);
     const changed = settings.last_outcome !== result.status;
     settings.last_outcome = result.status;
     await this.finalizeCompletedRun(args.id, result, settings, changed, retry);
