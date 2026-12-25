@@ -102,6 +102,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 
 - [ ] Charge measured JS CPU instead of the configured limit ^S2
   §3.4; needs per-invocation CPU data.
+  2026-12-24: a loaded Worker's `tails` receive a TraceItem whose type has cpuTime, delivered after the response; Cloudflare's docs do not mention cpuTime. Next: confirm it with the live sandbox probe, then settle late from it.
 - [ ] Recalibrate prices from a month of real Cloudflare and Anthropic bills ^S3
   `docs/business/pricing.md`.
   - [ ] Collect a month of real Cloudflare and Anthropic bills ^S3-bills needs:ops who:curt #external
@@ -112,6 +113,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Worst-case HTTP run is 35 row writes (two for the tally lease) and 27 DO requests; run price 84 µ$.
   Further reductions remain.
   [Cost model](docs/business/pricing.md#cost-assumptions).
+  2026-12-24: the audited worst run is now 34 writes (schedule/retry-budget with a standalone hold, a period rollover and eviction), one under the 35 allowed; normal runs take 24. Lowering the bound needs a check that the lease's settlement alarm is counted.
 - [/] devicebasedauth.org integration: device-bound API keys, device sessions, online decisions, account linking over OIDC ^S5 needs:ops who:curt
   Code done, tested against a fake issuer and deployed (migrations `v3`/`v4`, `DBA_RTT_SECRET` set; DBA's audience record names namespace `cronly` and the callback).
   Operator funded; all six namespaces configured in the live cost monitor and production deployment variable; revocation webhook registered and signed test delivered HTTP 204 (2026-11-27).
