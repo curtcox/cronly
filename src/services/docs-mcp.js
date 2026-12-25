@@ -8,7 +8,9 @@
 import { createDocsMcp, DocsMcpError, docsSearchTool } from '../../frontend/docs-kit/docs-mcp.js';
 import { ApiError } from '../utils/errors.js';
 
+/** @type {any} */
 let latestEnv = null; // the env of the request being answered; load() reads through its assets
+/** @type {ReturnType<typeof createDocsMcp> | null} */
 let docs = null;
 
 /** The kit's docs answers over this deploy's assets binding (one instance per isolate). */

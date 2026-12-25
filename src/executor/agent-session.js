@@ -45,6 +45,7 @@ function makeSessionClient({ env, accountId, signal, broker, started, summary, r
     );
     cost += Number(dba['dba-cost-microdollars'] || 0);
     const answer = await readCapped(response);
+    /** @type {any} */
     let json = null;
     try {
       json = answer.complete ? JSON.parse(answer.text) : null;

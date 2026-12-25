@@ -96,7 +96,7 @@ export async function proseCredential(env, account) {
 }
 
 /** One DPoP-signed POST with the prose credential, answering a single nonce challenge. */
-async function signedPost(env, access, url, body, fetcher) {
+async function signedPost(access, url, body, fetcher) {
   let nonce;
   for (let attempt = 0; attempt < 2; attempt++) {
     const proof = await createProof({ ...access.identity, method: 'POST', url, credential: access.credential, nonce });
@@ -123,7 +123,7 @@ async function signedPost(env, access, url, body, fetcher) {
 export function proseBroker(env, account, access) {
   const url = `${dbaIssuer(env)}/api/v1/claude/messages`;
   return async body => {
-    const response = await signedPost(env, access, url, body, env.LLM_FETCH || fetch);
+    const response = await signedPost(access, url, body, env.LLM_FETCH || fetch);
     const dbaCost = Number(response.headers.get('DBA-Cost-Microdollars') || 0) || 0;
     if (response.ok) return { data: await response.json(), dba_cost_microdollars: dbaCost };
     let code = '';

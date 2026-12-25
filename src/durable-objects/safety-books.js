@@ -25,8 +25,8 @@ export async function addBooksRevenue(tx, { amount }, now = Date.now()) {
  * @param {any} tx
  * @param {{ day?: string, observed_microdollars?: number }} [report]
  */
-export async function addBooksDay(tx, { day, observed_microdollars: cost } = {}) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day ?? '') || !Number.isSafeInteger(cost) || cost < 0) return;
+export async function addBooksDay(tx, { day = '', observed_microdollars: cost = NaN } = {}) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isSafeInteger(cost) || cost < 0) return;
   await updateMonth(tx, day.slice(0, 7), row => {
     row.cost_days[day.slice(8)] = cost;
   });

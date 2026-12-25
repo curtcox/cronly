@@ -11,7 +11,16 @@ export class ApiError extends Error {
     this.details = details;
   }
 }
-/** Reject an invalid request without leaking internal details. */
+/**
+ * Reject an invalid request without leaking internal details. The type checker narrows from it, so
+ * a value checked here is known to be present afterwards.
+ * @param {unknown} condition
+ * @param {string} code
+ * @param {string} message
+ * @param {number} [status]
+ * @param {Record<string, any>} [details]
+ * @returns {asserts condition}
+ */
 export function assert(condition, code, message, status = 400, details) {
   if (!condition) throw new ApiError(status, code, message, details);
 }

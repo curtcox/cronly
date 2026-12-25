@@ -23,7 +23,15 @@ export async function readRunRecord(job, summary) {
   }
   return body;
 }
-/** Index a run; `parent` is a completed run finalized in the same transaction (a refused retry's). */
+/**
+ * Index a run; `parent` is a completed run finalized in the same transaction (a refused retry's).
+ * @param {any} job
+ * @param {any} run
+ * @param {boolean} [finalized]
+ * @param {any} [settings]
+ * @param {any} [retry]
+ * @param {any} [parent]
+ */
 export async function indexRun(job, run, finalized = false, settings = null, retry, parent) {
   const summary = summarize(run, finalized, retry);
   const wake = summary.pending && !summary.pending.enqueued;

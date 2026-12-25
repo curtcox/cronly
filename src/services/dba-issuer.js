@@ -74,6 +74,7 @@ export function dbaStatusKey(status) {
   return status && typeof status.uri === 'string' && Number.isSafeInteger(status.idx) ? `${status.uri}#${status.idx}` : null;
 }
 const PUSHED_TTL_MS = 30000;
+/** @type {{ binding: any, keys: Map<string, { revoked: boolean, until: number }> } | null} */
 let pushed = null;
 /** One bounded status lookup; never load another account's fleet into a request's cache. */
 export async function pushedDbaRevoked(env, status) {

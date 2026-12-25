@@ -30,7 +30,7 @@ describe('JSDoc TypeScript checking', () => {
     expect(result.ok).toBe(true);
   });
 
-  it('rejects invalid operation names and cross-binding DO RPC names', () => {
+  it('rejects invalid operation names, cross-binding DO RPC names and unchecked missing values', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cronly-tsc-probe-'));
     try {
       const toSrc = target => relative(dir, join(process.cwd(), target)).replaceAll('\\', '/');
@@ -46,31 +46,25 @@ describe('JSDoc TypeScript checking', () => {
           "meterQuote('not_a_real_op');",
           "metered(null, 'not_a_real_op', {});",
           "doRpc({}, 'JOBS', 'id', 'config');",
-          "doRpc({}, 'ACCOUNTS', 'id', 'bogus-rpc');"
+          "doRpc({}, 'ACCOUNTS', 'id', 'bogus-rpc');",
+          "/** @param {Map<string, string>} m */ export const size = m => m.get('a').length;"
         ].join('\n')
       );
       writeFileSync(
         cfgFile,
         JSON.stringify({
-          compilerOptions: {
-            noEmit: true,
-            allowJs: true,
-            checkJs: true,
-            target: 'ES2022',
-            module: 'ESNext',
-            moduleResolution: 'bundler',
-            skipLibCheck: true,
-            strict: false,
-            noImplicitAny: false,
-            lib: ['ES2023', 'WebWorker']
-          },
+          // The repository's own options, so weakening them fails here.
+          extends: join(process.cwd(), 'tsconfig.json'),
+          include: [],
+          exclude: [],
           files: [probeFile, join(process.cwd(), 'types/runtime.d.ts')]
         })
       );
       const result = checkTypes({ project: cfgFile });
       const probeErrors = result.errors.filter(e => e.file.endsWith('probe.js'));
-      expect(probeErrors.map(e => e.line)).toEqual([4, 5, 6, 7, 8]);
-      expect(probeErrors.every(e => e.code === 'TS2345')).toBe(true);
+      expect(probeErrors.map(e => e.line)).toEqual([4, 5, 6, 7, 8, 9]);
+      expect(probeErrors.slice(0, 5).every(e => e.code === 'TS2345')).toBe(true);
+      expect(probeErrors[5].code).toBe('TS2532');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

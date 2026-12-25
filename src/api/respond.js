@@ -47,6 +47,7 @@ async function admitRequest(request, env, path) {
       }
     });
   }
+  return null;
 }
 
 function fetchAsset(request, assets, path) {
@@ -177,6 +178,7 @@ async function readQuoteResponse(env, auth, route, quotedRead) {
 /** Authorize and meter API requests before dispatching their declared handlers. */
 export async function respond(request, env, path, fetch) {
   const context = { cost: 0, fetch };
+  /** @type {any} */
   let auth = null;
   try {
     const early = await admitRequest(request, env, path);

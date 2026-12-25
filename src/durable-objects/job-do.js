@@ -170,6 +170,9 @@ export class JobDO {
    * `finalize` ({ summary, last_outcome }) is a completed parent whose retry this is: a budget or
    * balance refusal commits the parent's final row and outcome with the pause, and marks the
    * thrown error `finalized`.
+   * @param {any} args
+   * @param {boolean} [rearm]
+   * @param {{ summary: any, last_outcome: string } | null} [finalize]
    */
   async start(args, rearm = true, finalize = null) {
     await this.enforceCostBrake();
@@ -317,6 +320,10 @@ export class JobDO {
    * Revoked/expired keys, newly required input and budget/balance refusals cannot authorize
    * this retry later either, so they end it rather than wake an unpaid loop. Infrastructure
    * failures throw, keeping the parent recoverable for funded redelivery.
+   * @param {string} id
+   * @param {any} retry
+   * @param {{ summary: any, last_outcome: string } | null} [finalize] the parent run to complete with it
+   * @param {boolean} [rearm]
    */
   async startRetry(id, retry, finalize = null, rearm = false) {
     try {

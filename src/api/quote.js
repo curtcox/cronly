@@ -10,7 +10,7 @@ import { doRpc } from '../rpc/rpc-client.js';
 /** Quote an operation, applying the caller's job visibility when pricing saved work. */
 export async function quote(_route, request, env) {
   const params = new URL(request.url).searchParams;
-  const op = params.get('op');
+  const op = params.get('op') ?? '';
   const rule = operationRule(op);
   assert(rule?.quote, 'invalid_operation', 'Unknown operation');
   let action = {};

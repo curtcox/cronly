@@ -249,7 +249,13 @@ function credentialMatchesApproval(payload, expected) {
   );
 }
 
-/** Verify the issuer signature/status, then enforce the exact saved key, owner and approval. */
+/**
+ * Verify the issuer signature/status, then enforce the exact saved key, owner and approval.
+ * @param {any} env
+ * @param {any} expected
+ * @param {string} credential
+ * @param {{ cid: string, sub: string, iat: number, exp: number } | null} [previous] the credential being renewed
+ */
 export async function verifyJobCredential(env, expected, credential, previous = null) {
   let audience;
   try {

@@ -9,6 +9,9 @@
     "skipLibCheck": true,
     "strict": false,
     "noImplicitAny": false,
+    "strictNullChecks": true,
+    "noImplicitReturns": true,
+    "noUnusedParameters": true,
     "lib": ["ES2023", "WebWorker"]
   },
   "include": ["src/**/*.js", "types/**/*.d.ts"],

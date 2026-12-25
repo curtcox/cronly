@@ -177,7 +177,7 @@ export const accountTransactionOperations = lazyOperationMap(() => ({
   async 'finish-secret-rotation'(object, tx, args) {
     return finishSecretRotation(tx, args, object.env);
   },
-  async 'bill-change'(object, tx, args) {
+  async 'bill-change'(_object, tx, args) {
     assert(
       args.operation === undefined || args.operation === 'one_shot',
       'invalid_operation',
@@ -253,6 +253,7 @@ export const accountTransactionOperations = lazyOperationMap(() => ({
     // Completion visibility shares billing's commit, so JobDO can finalize
     // without a second request or a publication outbox write. Publish first
     // so a failed runtime row does not replay all the ledger/rollover writes.
+    /** @type {any} */
     let live = null;
     if (args.runtime) {
       live = await getHold(tx, args.id);

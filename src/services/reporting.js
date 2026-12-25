@@ -10,8 +10,8 @@ function zoneOffset(zone, time) {
   if (offsetCache.has(key)) return offsetCache.get(key);
   const label = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' })
     .formatToParts(new Date(time))
-    .find(p => p.type === 'timeZoneName').value;
-  const match = label.match(/GMT([+-])(\d{2}):(\d{2})/);
+    .find(p => p.type === 'timeZoneName')?.value;
+  const match = label?.match(/GMT([+-])(\d{2}):(\d{2})/);
   const value = match ? (Number(match[2]) * 60 + Number(match[3])) * (match[1] === '-' ? -1 : 1) * 60000 : 0;
   if (offsetCache.size > 4096) offsetCache.clear();
   offsetCache.set(key, value);
@@ -87,8 +87,8 @@ export function upcoming(config, from, to, limit = 100) {
   const windowTotal = cursors.reduce((sum, c) => sum + countFires(c.job.cron, c.job.timezone, from, to) * price('run', config.actions[c.job.action]), 0);
   const items = [];
   while (items.length < limit) {
-    const next = cursors.filter(c => c.next && +c.next < to).sort((a, b) => +a.next - +b.next || a.name.localeCompare(b.name))[0];
-    if (!next) break;
+    const next = cursors.filter(c => c.next && +c.next < to).sort((a, b) => Number(a.next) - Number(b.next) || a.name.localeCompare(b.name))[0];
+    if (!next?.next) break;
     items.push({
       job: next.name,
       action: next.job.action,

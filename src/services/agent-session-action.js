@@ -152,8 +152,10 @@ function messageText(event) {
  */
 export function sessionOutcome(page) {
   const events = (Array.isArray(page?.data) ? page.data : []).filter(Boolean);
+  /** @type {string | null} */
   let message = null;
   let stopReason = null;
+  /** @type {string | null} */
   let error = null;
   for (const event of events) {
     if (event.type === 'session.status_running') error = null;

@@ -69,7 +69,16 @@ function buildRedirectRequest(current, url, response, replayBody, broker) {
   return new Request(destination, { method, headers, body: ['GET', 'HEAD'].includes(method) ? undefined : replayBody });
 }
 
-/** Every redirect is checked and counted; credentials do not follow cross-origin redirects. */
+/**
+ * Every redirect is checked and counted; credentials do not follow cross-origin redirects.
+ * @param {Request} request
+ * @param {any} env
+ * @param {string} account
+ * @param {AbortSignal} signal
+ * @param {number} [redirects]
+ * @param {number} [maxRequests]
+ * @param {ReturnType<typeof jobHttpSigner> | null} [broker] signs the job's devicebasedauth.org requests
+ */
 export async function guardedFetch(request, env, account, signal, redirects = 0, maxRequests = 6, broker = null) {
   let current = request;
   for (let index = 0; ; index++) {
@@ -82,7 +91,7 @@ export async function guardedFetch(request, env, account, signal, redirects = 0,
     const outgoing = broker ? await broker.sign(current.clone()) : current;
     const response = await (env.OUTBOUND_FETCH || fetch)(outgoing, { redirect: 'manual', signal });
     const nonce = dpopNonceChallenge(broker, response, index, maxRequests);
-    if (nonce) {
+    if (broker && nonce) {
       broker.nonce(nonce);
       await response.body?.cancel();
       current = new Request(current.url, { method: current.method, headers: current.headers, body: replayBody });

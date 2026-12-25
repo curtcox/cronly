@@ -105,6 +105,12 @@ async function runDetailReport(env, auth, id) {
   return { run, result: runResult(run) };
 }
 
+/** An ISO time parameter in milliseconds, or `fallback` when absent; upcoming() refuses an invalid one. */
+function timeParam(params, name, fallback) {
+  const value = params.get(name);
+  return value ? Date.parse(value) : fallback;
+}
+
 /** Reporting endpoints share filters, integer units and bounded windows. */
 export async function reports(route, request, env, auth) {
   const params = new URL(request.url).searchParams;
@@ -113,8 +119,8 @@ export async function reports(route, request, env, auth) {
     case 'config-read':
       return { config };
     case 'upcoming': {
-      const from = params.get('from') ? Date.parse(params.get('from')) : Date.now();
-      const to = params.get('to') ? Date.parse(params.get('to')) : Date.now() + 86400000;
+      const from = timeParam(params, 'from', Date.now());
+      const to = timeParam(params, 'to', Date.now() + 86400000);
       const limit = Math.min(1000, Math.max(1, Number(params.get('limit')) || 100));
       return upcoming(config, from, to, limit);
     }
