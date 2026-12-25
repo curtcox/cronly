@@ -20,4 +20,6 @@ const names = [
 const secrets = Object.fromEntries(names.filter(name => process.env[name]).map(name => [name, process.env[name]]));
 const child = spawn('npx', ['wrangler', 'secret', 'bulk'], { stdio: ['pipe', 'inherit', 'inherit'], env: process.env });
 child.stdin.end(JSON.stringify(secrets));
-child.on('exit', code => { process.exitCode = code ?? 1; });
+child.on('exit', code => {
+  process.exitCode = code ?? 1;
+});

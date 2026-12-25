@@ -17,5 +17,6 @@ describe('architecture trend reporter', () => {
     expect(markdown).toContain('Duplication (`jscpd`)');
     expect(markdown).toContain('Import layers');
     expect(markdown).toContain('TypeScript (`checkJs`)');
-  }, 30000);
+    // Runs every architecture check: about 4 s of CPU, but far longer on a busy machine. Only a hang takes this long.
+  }, 120_000);
 });

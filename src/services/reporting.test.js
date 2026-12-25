@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { upcoming, projection, countFires, costGroups } from './reporting.js';
+import { upcoming, projection, countFires } from './reporting.js';
 import { explainCron, nextFires, cron } from './cron.js';
 import { price, PRICES } from '../utils/pricing.js';
 const config = { actions: { ping: { type: 'http' } }, jobs: { hourly: { action: 'ping', cron: '0 * * * *', timezone: 'UTC', enabled: true, budget: {} } } };
@@ -43,11 +43,6 @@ it('projects constructor-named jobs with missing spend and webhook activity as z
   named.jobs.constructor.cron = null;
   expect(projection(named, balance, {}, now).monthly_microdollars).toBe(0);
   expect(projection(named, balance, { constructor: 7 }, now).monthly_microdollars).toBe(2000);
-});
-
-it('groups constructor-named job and action charges as integer costs', () => {
-  const rows = [30, 60].map((amount, index) => ({ job: 'constructor', action: 'constructor', amount_microdollars: -amount, created_at: index + 1 }));
-  for (const group of ['job', 'action']) expect(costGroups(rows, new URLSearchParams({ group }))).toEqual({ group, items: [{ name: 'constructor', cost_microdollars: 90 }], total_microdollars: 90 });
 });
 
 for (const action of [{ type: 'http' }, { type: 'javascript', cpu_ms: 100, subrequests: 2 }]) {

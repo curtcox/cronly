@@ -12,8 +12,19 @@ function localClient(user) {
     const wait = nextRequestAt - Date.now();
     if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
     nextRequestAt = Date.now() + 300;
-    const response = await fetch(`${origin}${path}`, { method, signal: AbortSignal.timeout(15000), headers: { Authorization: `LocalDev ${user}`, 'Content-Type': 'application/json', ...(idempotency ? { 'Idempotency-Key': idempotency } : {}) }, body: body && JSON.stringify(body) });
-    const data = await response.json(); assert.equal(response.status, expectedStatus, `${path}: ${JSON.stringify(data)}`); return data;
+    const response = await fetch(`${origin}${path}`, {
+      method,
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        Authorization: `LocalDev ${user}`,
+        'Content-Type': 'application/json',
+        ...(idempotency ? { 'Idempotency-Key': idempotency } : {})
+      },
+      body: body && JSON.stringify(body)
+    });
+    const data = await response.json();
+    assert.equal(response.status, expectedStatus, `${path}: ${JSON.stringify(data)}`);
+    return data;
   };
 }
 const api = localClient(`acceptance-${crypto.randomUUID()}`);
@@ -29,7 +40,11 @@ const inputAt = (await inputApi('/api/account')).job_runtime['needs-input'].next
 // against definitions edited after the original request committed.
 const importApi = localClient(`imports-${crypto.randomUUID()}`);
 await importApi('/api/dev/deposit', 'POST', { amount_microdollars: 5000 }, 'fund');
-const document = { variables: { greeting: 'hello' }, actions: { ping: { url: 'https://example.com' } }, jobs: { j: { action: 'ping', cron: null } } };
+const document = {
+  variables: { greeting: 'hello' },
+  actions: { ping: { url: 'https://example.com' } },
+  jobs: { j: { action: 'ping', cron: null } }
+};
 const imported = await importApi('/api/config', 'PUT', document, 'import');
 assert.equal(imported.cost_microdollars, 3 * PRICES.change);
 await importApi('/api/variables/greeting', 'PUT', { value: 'edited' }, 'edit');
@@ -48,7 +63,8 @@ await importApi('/api/jobs/j', 'PUT', { action: 'ping', cron: null, enabled: tru
 assert.deepEqual(await importApi('/api/jobs/j/pause', 'POST', {}, 'pause'), paused);
 assert.equal((await importApi('/api/jobs/j')).value.enabled, true);
 const preview = await importApi('/api/jobs/j/resume?dry_run=1', 'POST', {}, 'pause');
-assert.equal(preview.cost_microdollars, 0); assert.equal(preview.quote_microdollars, PRICES.change);
+assert.equal(preview.cost_microdollars, 0);
+assert.equal(preview.quote_microdollars, PRICES.change);
 assert.equal((await importApi('/api/jobs/j/resume', 'POST', {}, 'pause', 409)).code, 'idempotency_conflict');
 // Credential receipts must preserve their original paid response in real SQLite,
 // including after revocation and subsequent balance changes.
@@ -58,27 +74,58 @@ await credentialsApi('/api/actions/ping', 'PUT', { url: 'https://example.com' })
 await credentialsApi('/api/jobs/j', 'PUT', { action: 'ping', cron: null });
 const key = await credentialsApi('/api/keys', 'POST', { scopes: ['read'] }, 'key');
 assert.equal(key.cost_microdollars, PRICES.change);
-assert(!Object.hasOwn(key, 'hash')); assert(!Object.hasOwn(key, 'request_hash'));
+assert(!Object.hasOwn(key, 'hash'));
+assert(!Object.hasOwn(key, 'request_hash'));
 const revokedKey = await credentialsApi(`/api/keys/${key.id}`, 'DELETE', undefined, 'revoke');
 assert.equal(revokedKey.cost_microdollars, PRICES.change);
 assert.deepEqual(await credentialsApi('/api/keys', 'POST', { scopes: ['read'] }, 'key'), key);
 const keyPreview = await credentialsApi('/api/keys?dry_run=1', 'POST', { scopes: ['run'] }, 'key');
-assert.equal(keyPreview.quote_microdollars, PRICES.change); assert.equal(keyPreview.cost_microdollars, 0); assert(!Object.hasOwn(keyPreview, 'token'));
+assert.equal(keyPreview.quote_microdollars, PRICES.change);
+assert.equal(keyPreview.cost_microdollars, 0);
+assert(!Object.hasOwn(keyPreview, 'token'));
 assert.equal((await credentialsApi('/api/keys', 'POST', { scopes: ['run'] }, 'key', 409)).code, 'idempotency_conflict');
 const otherKey = await credentialsApi('/api/keys', 'POST', { scopes: ['run'] }, 'other-key');
 assert.deepEqual(await credentialsApi(`/api/keys/${key.id}`, 'DELETE', undefined, 'revoke'), revokedKey);
-assert.equal((await credentialsApi(`/api/keys/${otherKey.id}`, 'DELETE', undefined, 'revoke', 409)).code, 'idempotency_conflict');
-assert((await credentialsApi('/api/keys')).items.every(key => !Object.hasOwn(key, 'creation_response') && !Object.hasOwn(key, 'hash') && !Object.hasOwn(key, 'request_hash')));
+assert.equal(
+  (await credentialsApi(`/api/keys/${otherKey.id}`, 'DELETE', undefined, 'revoke', 409)).code,
+  'idempotency_conflict'
+);
+assert(
+  (await credentialsApi('/api/keys')).items.every(
+    key =>
+      !Object.hasOwn(key, 'creation_response') && !Object.hasOwn(key, 'hash') && !Object.hasOwn(key, 'request_hash')
+  )
+);
 const trigger = await credentialsApi('/api/jobs/j/triggers', 'POST', { rate_per_minute: 23 }, 'trigger');
 assert.equal(trigger.cost_microdollars, PRICES.change);
-const revokedTrigger = await credentialsApi(`/api/jobs/j/triggers/${trigger.id}`, 'DELETE', undefined, 'revoke-trigger');
+const revokedTrigger = await credentialsApi(
+  `/api/jobs/j/triggers/${trigger.id}`,
+  'DELETE',
+  undefined,
+  'revoke-trigger'
+);
 assert.equal(revokedTrigger.cost_microdollars, PRICES.change);
 assert.deepEqual(await credentialsApi('/api/jobs/j/triggers', 'POST', { rate_per_minute: 23 }, 'trigger'), trigger);
-assert.deepEqual(await credentialsApi(`/api/jobs/j/triggers/${trigger.id}`, 'DELETE', undefined, 'revoke-trigger'), revokedTrigger);
-assert.equal((await credentialsApi('/api/jobs/j/triggers', 'POST', { rate_per_minute: 24 }, 'trigger', 409)).code, 'idempotency_conflict');
-const triggerPreview = await credentialsApi('/api/jobs/j/triggers?dry_run=1', 'POST', { rate_per_minute: 24 }, 'trigger');
-assert.equal(triggerPreview.quote_microdollars, PRICES.change); assert.equal(triggerPreview.cost_microdollars, 0); assert(!Object.hasOwn(triggerPreview, 'token'));
-assert.deepEqual((await credentialsApi('/api/jobs/j/triggers')).items, [{ id: trigger.id, rate_per_minute: 23, revoked: true }]);
+assert.deepEqual(
+  await credentialsApi(`/api/jobs/j/triggers/${trigger.id}`, 'DELETE', undefined, 'revoke-trigger'),
+  revokedTrigger
+);
+assert.equal(
+  (await credentialsApi('/api/jobs/j/triggers', 'POST', { rate_per_minute: 24 }, 'trigger', 409)).code,
+  'idempotency_conflict'
+);
+const triggerPreview = await credentialsApi(
+  '/api/jobs/j/triggers?dry_run=1',
+  'POST',
+  { rate_per_minute: 24 },
+  'trigger'
+);
+assert.equal(triggerPreview.quote_microdollars, PRICES.change);
+assert.equal(triggerPreview.cost_microdollars, 0);
+assert(!Object.hasOwn(triggerPreview, 'token'));
+assert.deepEqual((await credentialsApi('/api/jobs/j/triggers')).items, [
+  { id: trigger.id, rate_per_minute: 23, revoked: true }
+]);
 assert.equal((await credentialsApi(`/hook/${trigger.token}`, 'POST', {}, undefined, 401)).code, 'invalid_trigger');
 assert.equal((await credentialsApi('/api/account')).balance_microdollars, 3000 - 7 * PRICES.change);
 // A one-attempt token must still recover its own queued/completed operation.
@@ -108,11 +155,13 @@ while (Date.now() < testDeadline) {
   if (testedRuns.some(run => run.status === 'success')) break;
   await new Promise(resolve => setTimeout(resolve, 500));
 }
-assert.equal(testedRuns.length, 1); assert.equal(testedRuns[0].status, 'success');
+assert.equal(testedRuns.length, 1);
+assert.equal(testedRuns[0].status, 'success');
 assert.equal(testedRuns[0].cost_microdollars, PRICES.run);
 assert.equal((await testApi('/api/actions/ping/test', 'POST', {}, 'same-test')).duplicate, true);
 const testAccount = await testApi('/api/account');
-assert.equal(testAccount.held_microdollars, 0); assert.equal(testAccount.balance_microdollars, 1000 - PRICES.change - PRICES.run);
+assert.equal(testAccount.held_microdollars, 0);
+assert.equal(testAccount.balance_microdollars, 1000 - PRICES.change - PRICES.run);
 await api('/api/dev/deposit', 'POST', { amount_microdollars: 5000000 }, 'fund');
 const before = await api('/api/account');
 await api('/api/variables/token?dry_run=1', 'PUT', { value: 'test' });
@@ -123,13 +172,50 @@ for (const [name, action] of Object.entries({
   constructor: { url: 'https://example.com' },
   // A UTF-8 snapshot above the compact-hold limit exercises standalone SQLite
   // reservations alongside the small HTTP, gateway and retry snapshots below.
-  js: { type: 'javascript', source: 'export default async ctx => { console.log("x".repeat(5980) + ctx.secrets.token); return "y".repeat(5980) + ctx.secrets.token; }\n/*' + '😀'.repeat(2200) + '*/', cpu_ms: 100, subrequests: 0 },
-  blocked: { type: 'javascript', source: 'export default async () => { await fetch("https://example.com"); }', cpu_ms: 100, subrequests: 0 },
-  gateway: { type: 'javascript', source: 'export default async ctx => { console.log({ token: ctx.secrets.token }); const result = await ctx.fetch("https://example.com"); return { status: result.status }; }', cpu_ms: 100, subrequests: 1 },
-  retry: { type: 'javascript', source: 'export default async ctx => { if (!ctx.run.id.endsWith(":retry")) throw new Error("retry"); return { event: ctx.input.event }; }', cpu_ms: 100, subrequests: 0 }
+  js: {
+    type: 'javascript',
+    source:
+      'export default async ctx => { console.log("x".repeat(5980) + ctx.secrets.token); return "y".repeat(5980) + ctx.secrets.token; }\n/*' +
+      '😀'.repeat(2200) +
+      '*/',
+    cpu_ms: 100,
+    subrequests: 0
+  },
+  blocked: {
+    type: 'javascript',
+    source: 'export default async () => { await fetch("https://example.com"); }',
+    cpu_ms: 100,
+    subrequests: 0
+  },
+  gateway: {
+    type: 'javascript',
+    source:
+      'export default async ctx => { console.log({ token: ctx.secrets.token }); const result = await ctx.fetch("https://example.com"); return { status: result.status }; }',
+    cpu_ms: 100,
+    subrequests: 1
+  },
+  retry: {
+    type: 'javascript',
+    source:
+      'export default async ctx => { if (!ctx.run.id.endsWith(":retry")) throw new Error("retry"); return { event: ctx.input.event }; }',
+    cpu_ms: 100,
+    subrequests: 0
+  }
 })) {
-  await api(`/api/actions/${name}`, 'PUT', action); await api(`/api/jobs/${name}`, 'PUT', { action: name, cron: null, retries: name === 'retry' ? 1 : 0, ...(name === 'http' ? { overlap: 'allow' } : {}), ...(name === 'constructor' ? { budget: { day: PRICES.run, month: PRICES.run } } : {}) });
-  await api(`/api/jobs/${name}/run`, 'POST', name === 'retry' ? { input: { event: 'acceptance-event' } } : {}, `run-${name}`);
+  await api(`/api/actions/${name}`, 'PUT', action);
+  await api(`/api/jobs/${name}`, 'PUT', {
+    action: name,
+    cron: null,
+    retries: name === 'retry' ? 1 : 0,
+    ...(name === 'http' ? { overlap: 'allow' } : {}),
+    ...(name === 'constructor' ? { budget: { day: PRICES.run, month: PRICES.run } } : {})
+  });
+  await api(
+    `/api/jobs/${name}/run`,
+    'POST',
+    name === 'retry' ? { input: { event: 'acceptance-event' } } : {},
+    `run-${name}`
+  );
 }
 // Independent jobs share an action version. Queue batches can claim both before
 // either settles; real SQLite must grant only one paid activation across them.
@@ -139,7 +225,8 @@ await Promise.all(['shared-left', 'shared-right'].map(name => api(`/api/jobs/${n
 // Replaying the original id stays free and cannot enqueue a second execution.
 assert.equal((await api('/api/jobs/http/run', 'POST', {}, 'cooldown-http', 429)).code, 'run_rate_limit');
 assert.equal((await api('/api/jobs/http/run', 'POST', {}, 'run-http')).duplicate, true);
-const deadline = Date.now() + 60000; let runs;
+const deadline = Date.now() + 60000;
+let runs;
 while (Date.now() < deadline) {
   runs = (await api('/api/runs')).items;
   if (runs.length === 9 && runs.every(r => ['success', 'failure'].includes(r.status))) break;
@@ -151,25 +238,34 @@ assert(!JSON.stringify(details).includes('acceptance-secret'));
 for (const { run } of details) {
   const summary = runs.find(item => item.id === run.id);
   for (const field of ['status', 'cost_microdollars', 'finished_at']) assert.equal(run[field], summary[field]);
-  for (const field of ['completion', 'settlement', 'pending', 'retry', 'key_id', 'input']) assert(!Object.hasOwn(run, field));
+  for (const field of ['completion', 'settlement', 'pending', 'retry', 'key_id', 'input'])
+    assert(!Object.hasOwn(run, field));
 }
 assert(details.find(result => result.run.job === 'js').run.console.includes('«secret:token»'));
 assert(details.find(result => result.run.job === 'js').run.return_value.includes('«secret:token»'));
 assert(details.find(result => result.run.job === 'gateway').run.console.includes('«secret:token»'));
 assert(details.find(result => result.run.job === 'gateway').run.return_value.includes('200'));
 assert.equal(details.find(result => result.run.job === 'gateway').run.subrequests, 1);
-for (const name of ['http', 'constructor', 'js', 'gateway', 'shared-left', 'shared-right']) assert.equal(runs.find(r => r.job === name).status, 'success', `${name} did not succeed`);
+for (const name of ['http', 'constructor', 'js', 'gateway', 'shared-left', 'shared-right'])
+  assert.equal(runs.find(r => r.job === name).status, 'success', `${name} did not succeed`);
 const sharedRuns = runs.filter(run => ['js', 'shared-left', 'shared-right'].includes(run.job));
 const jsMaximum = price('run', { type: 'javascript', cpu_ms: 100, subrequests: 0 });
-assert.equal(sharedRuns.reduce((sum, run) => sum + run.cost_microdollars, 0), 3 * jsMaximum - 2 * PRICES.jsActivation);
+assert.equal(
+  sharedRuns.reduce((sum, run) => sum + run.cost_microdollars, 0),
+  3 * jsMaximum - 2 * PRICES.jsActivation
+);
 assert.equal(sharedRuns.filter(run => run.cost_microdollars === jsMaximum).length, 1);
-for (const name of ['blocked']) assert.equal(runs.find(r => r.job === name).status, 'failure', `${name} escaped sandbox limits`);
+for (const name of ['blocked'])
+  assert.equal(runs.find(r => r.job === name).status, 'failure', `${name} escaped sandbox limits`);
 const retryRuns = details.filter(result => result.run.job === 'retry').map(result => result.run);
 assert.equal(retryRuns.length, 2);
 assert.equal(retryRuns.find(run => !run.id.endsWith(':retry')).status, 'failure');
 assert.equal(retryRuns.find(run => run.id.endsWith(':retry')).status, 'success');
 assert(retryRuns.find(run => run.status === 'success').return_value.includes('acceptance-event'));
-assert.equal(retryRuns.reduce((sum, run) => sum + run.cost_microdollars, 0), 2 * price('run', { type: 'javascript', cpu_ms: 100, subrequests: 0 }) - PRICES.jsActivation);
+assert.equal(
+  retryRuns.reduce((sum, run) => sum + run.cost_microdollars, 0),
+  2 * price('run', { type: 'javascript', cpu_ms: 100, subrequests: 0 }) - PRICES.jsActivation
+);
 assert(retryRuns.every(run => !Object.hasOwn(run, 'retry') && !Object.hasOwn(run, 'completion')));
 const account = await api('/api/account');
 assert.equal(account.held_microdollars, 0);
@@ -183,7 +279,8 @@ const spent = 5000000 - account.balance_microdollars;
 assert.equal((await api('/api/costs')).total_microdollars, spent);
 assert.equal((await hookApi(hookPath, 'POST', {}, 'original')).duplicate, true);
 const hookRuns = (await hookApi('/api/runs?job=j')).items;
-assert.equal(hookRuns.length, 1); assert.equal(hookRuns[0].status, 'success');
+assert.equal(hookRuns.length, 1);
+assert.equal(hookRuns[0].status, 'success');
 assert.equal(hookRuns[0].cost_microdollars, price('hook'));
 const hookAccount = await hookApi('/api/account');
 assert.equal(hookAccount.held_microdollars, 0);
@@ -191,7 +288,10 @@ assert.equal(hookAccount.balance_microdollars, 1000 - 3 * PRICES.change - price(
 for (const group of ['job', 'action']) {
   const costs = await api(`/api/costs?group=${group}`);
   assert.equal(costs.total_microdollars, spent);
-  assert.equal(costs.items.find(row => row.name === 'retry').cost_microdollars, retryRuns.reduce((sum, run) => sum + run.cost_microdollars, 0));
+  assert.equal(
+    costs.items.find(row => row.name === 'retry').cost_microdollars,
+    retryRuns.reduce((sum, run) => sum + run.cost_microdollars, 0)
+  );
   assert.equal(costs.items.find(row => row.name === 'constructor').cost_microdollars, PRICES.run);
 }
 await api('/api/dev/deposit', 'POST', { amount_microdollars: 1000 }, 'top-up');
@@ -199,14 +299,18 @@ await api('/api/dev/deposit', 'POST', { amount_microdollars: 1000 }, 'top-up');
 assert.equal((await api('/api/account')).balance_microdollars, account.balance_microdollars + 1000);
 assert.equal((await api('/api/costs')).total_microdollars, spent);
 await api('/api/jobs/no-budget', 'PUT', { action: 'http', cron: null, budget: { day: 0 } });
-for (let index = 0; index < 3; index++) assert.equal((await api('/api/jobs/no-budget/run', 'POST', {}, `refused-${index}`, 402)).code, 'budget_day');
+for (let index = 0; index < 3; index++)
+  assert.equal((await api('/api/jobs/no-budget/run', 'POST', {}, `refused-${index}`, 402)).code, 'budget_day');
 const pauses = (await api('/api/runs?job=no-budget')).items;
-assert.equal(pauses.length, 1); assert.equal(pauses[0].status, 'paused'); assert.equal(pauses[0].cost_microdollars, 0);
+assert.equal(pauses.length, 1);
+assert.equal(pauses[0].status, 'paused');
+assert.equal(pauses[0].cost_microdollars, 0);
 assert.equal((await api('/api/account')).job_runtime['no-budget'].paused, 'budget_day');
 await api('/api/actions/http', 'PUT', { url: 'https://example.com/edited' });
 const synced = await api('/api/account');
 for (const name of ['http', 'js', 'gateway']) assert.equal(synced.job_runtime[name].last_outcome, 'success');
-assert.equal(synced.job_runtime.blocked.last_outcome, 'failure'); assert.equal(synced.held_microdollars, 0);
+assert.equal(synced.job_runtime.blocked.last_outcome, 'failure');
+assert.equal(synced.held_microdollars, 0);
 assert.equal(synced.job_runtime['no-budget'].paused, 'budget_day');
 assert.deepEqual((await api('/api/runs?job=no-budget')).items, pauses);
 // Observe the account alarm delivering a real wakeup once tally shows new money. A budget-paused
@@ -219,7 +323,10 @@ await recoveryApi('/api/jobs/budget', 'PUT', { action: 'ping', cron: null, budge
 await recoveryApi('/api/jobs/resume', 'PUT', { action: 'ping', cron: '0 0 1 1 *' });
 assert.equal((await recoveryApi('/api/jobs/budget/run', 'POST', {}, 'budget-pause', 402)).code, 'budget_day');
 await recoveryApi('/api/variables/drain', 'PUT', { value: 'spend remaining credit' });
-assert.equal((await recoveryApi('/api/jobs/resume/run', 'POST', {}, 'balance-pause', 402)).code, 'insufficient_balance');
+assert.equal(
+  (await recoveryApi('/api/jobs/resume/run', 'POST', {}, 'balance-pause', 402)).code,
+  'insufficient_balance'
+);
 const recoveryBefore = await recoveryApi('/api/account');
 assert.equal(recoveryBefore.balance_microdollars, 0);
 await recoveryApi('/api/dev/deposit', 'POST', { amount_microdollars: 1000 }, 'recover');
@@ -234,7 +341,8 @@ do {
 } while (Date.now() < recoveryDeadline);
 assert.equal(recovered.job_runtime.resume.paused, null);
 assert(recovered.job_runtime.resume.next_fire > Date.now());
-assert.equal(recovered.balance_microdollars, 1000); assert.equal(recovered.held_microdollars, 0);
+assert.equal(recovered.balance_microdollars, 1000);
+assert.equal(recovered.held_microdollars, 0);
 assert.equal((await recoveryApi('/api/runs?job=budget')).items.length, 1);
 assert.equal((await recoveryApi('/api/runs?job=resume')).items.length, 1);
 // Exercise a real JobDO alarm, not just manual queue dispatch. Its budget bounds
@@ -252,15 +360,22 @@ while (Date.now() < scheduledDeadline) {
   if (scheduled.some(run => run.status === 'success')) break;
   await new Promise(resolve => setTimeout(resolve, 1000));
 }
-assert.equal(scheduled.length, 1); assert.equal(scheduled[0].status, 'success');
-assert.equal(scheduled[0].trigger, 'schedule'); assert.equal(Date.parse(scheduled[0].scheduled_at), scheduledAt);
+assert.equal(scheduled.length, 1);
+assert.equal(scheduled[0].status, 'success');
+assert.equal(scheduled[0].trigger, 'schedule');
+assert.equal(Date.parse(scheduled[0].scheduled_at), scheduledAt);
 assert.equal(scheduled[0].cost_microdollars, PRICES.run);
 const scheduledAccount = await scheduledApi('/api/account');
 assert.equal(scheduledAccount.job_runtime.scheduled.next_fire, scheduledAt + 60000);
 assert.equal(scheduledAccount.job_runtime.scheduled.last_outcome, 'success');
 assert.equal(scheduledAccount.held_microdollars, 0);
 assert.equal(scheduledAccount.balance_microdollars, 10000 - 2 * PRICES.change - PRICES.run);
-await scheduledApi('/api/jobs/scheduled', 'PUT', { action: 'ping', cron: '* * * * *', enabled: false, budget: { day: PRICES.run } });
+await scheduledApi('/api/jobs/scheduled', 'PUT', {
+  action: 'ping',
+  cron: '* * * * *',
+  enabled: false,
+  budget: { day: PRICES.run }
+});
 assert.equal((await scheduledApi('/api/account')).job_runtime.scheduled.next_fire, null);
 let inputAccount;
 do {
@@ -269,10 +384,13 @@ do {
   await new Promise(resolve => setTimeout(resolve, 1000));
 } while (Date.now() < inputAt + 30000);
 assert.equal(inputAccount.job_runtime['needs-input'].paused, 'missing_input');
-assert.equal(inputAccount.balance_microdollars, 800); assert.equal(inputAccount.held_microdollars, 0);
+assert.equal(inputAccount.balance_microdollars, 800);
+assert.equal(inputAccount.held_microdollars, 0);
 const inputPauses = (await inputApi('/api/runs?job=needs-input')).items;
-assert.equal(inputPauses.length, 1); assert.equal(inputPauses[0].status, 'paused');
-assert.equal(inputPauses[0].reason, 'missing_input'); assert.equal(inputPauses[0].cost_microdollars, 0);
+assert.equal(inputPauses.length, 1);
+assert.equal(inputPauses[0].status, 'paused');
+assert.equal(inputPauses[0].reason, 'missing_input');
+assert.equal(inputPauses[0].cost_microdollars, 0);
 await inputApi('/api/dev/deposit', 'POST', { amount_microdollars: 100 }, 'top-up');
 await new Promise(resolve => setTimeout(resolve, 1500));
 assert.equal((await inputApi('/api/account')).job_runtime['needs-input'].paused, 'missing_input');

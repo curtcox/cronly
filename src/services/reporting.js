@@ -183,19 +183,3 @@ export function filterRuns(runs, params) {
     )
     .sort(compareRuns);
 }
-/** Group permanent run charges by job, action or UTC day. */
-export function costGroups(entries, params) {
-  const group = params.get('group') || 'day';
-  assert(['day', 'job', 'action'].includes(group), 'invalid_group', 'Group must be day, job or action');
-  const buckets = Object.create(null);
-  for (const entry of filterRuns(entries, params)) {
-    if (entry.amount_microdollars >= 0) continue;
-    const key = group === 'day' ? new Date(entry.created_at).toISOString().slice(0, 10) : entry[group] || entry.kind;
-    buckets[key] = (buckets[key] || 0) - entry.amount_microdollars;
-  }
-  return {
-    group,
-    items: Object.entries(buckets).map(([name, cost_microdollars]) => ({ name, cost_microdollars })),
-    total_microdollars: Object.values(buckets).reduce((sum, v) => sum + v, 0)
-  };
-}

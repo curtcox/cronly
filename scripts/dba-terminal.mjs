@@ -4,12 +4,14 @@ import { once } from 'node:events';
 import { parseArgs } from 'node:util';
 import { reportProblem, scriptRecorder, terminal } from './report-problem.mjs';
 
-const { values } = parseArgs({ options: {
-  link: { type: 'boolean' },
-  report: { type: 'boolean' },
-  origin: { type: 'string', default: 'https://cronly.org' },
-  wait: { type: 'string', default: '900' }
-} });
+const { values } = parseArgs({
+  options: {
+    link: { type: 'boolean' },
+    report: { type: 'boolean' },
+    origin: { type: 'string', default: 'https://cronly.org' },
+    wait: { type: 'string', default: '900' }
+  }
+});
 const origin = new URL(values.origin);
 if (origin.protocol !== 'https:' && !(origin.protocol === 'http:' && origin.hostname === '127.0.0.1')) {
   throw new Error('Use an HTTPS origin or a local HTTP 127.0.0.1 origin');
@@ -21,7 +23,7 @@ const recorder = scriptRecorder('cronly terminal', () => secrets);
 if (values.report) {
   const io = terminal();
   if (!io) throw new Error('--report shows you the report and asks before sending: run it in a terminal');
-  process.exit(await reportProblem({ recorder, origin, io }) ? 0 : 1);
+  process.exit((await reportProblem({ recorder, origin, io })) ? 0 : 1);
 }
 const wait = Number(values.wait);
 if (!Number.isInteger(wait) || wait < 1 || wait > (values.link ? 345600 : 900)) {
@@ -37,39 +39,59 @@ async function post(operation, body) {
   let result;
   try {
     response = await fetch(new URL(`${path}/${operation}`, origin), {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000),
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(30000),
       headers: { 'Content-Type': 'application/json', ...(session ? { Authorization: `Bearer ${session}` } : {}) },
       body: JSON.stringify(body)
     });
     result = await response.json();
   } finally {
     recorder.request({
-      method: 'POST', url: `${path}/${operation}`, status: response?.status, code: result?.code, requestId: response?.headers.get('cf-ray')
+      method: 'POST',
+      url: `${path}/${operation}`,
+      status: response?.status,
+      code: result?.code,
+      requestId: response?.headers.get('cf-ray')
     });
   }
   if (!response.ok) {
-    throw Object.assign(new Error(`${response.status} ${result.code ?? 'request_failed'}: ${result.error ?? 'Try again'}`), {
-      status: response.status, code: result.code
-    });
+    throw Object.assign(
+      new Error(`${response.status} ${result.code ?? 'request_failed'}: ${result.error ?? 'Try again'}`),
+      {
+        status: response.status,
+        code: result.code
+      }
+    );
   }
   return result;
 }
 
 let expectedState;
 let settle;
-const callback = new Promise(resolve => { settle = resolve; });
+const callback = new Promise(resolve => {
+  settle = resolve;
+});
 const server = createServer((request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1');
   const state = url.searchParams.get('state');
   const code = url.searchParams.get('code');
   const error = url.searchParams.get('error');
-  const valid = request.method === 'GET' && url.pathname === '/dba/callback' &&
-    typeof expectedState === 'string' && state === expectedState && Boolean(code || error);
+  const valid =
+    request.method === 'GET' &&
+    url.pathname === '/dba/callback' &&
+    typeof expectedState === 'string' &&
+    state === expectedState &&
+    Boolean(code || error);
   response.writeHead(valid ? 200 : 404, {
-    'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer',
+    'Content-Type': 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'"
   });
-  response.end(valid ? 'Return to your terminal to see the result. You can close this tab.\n' : 'No matching authorization.\n');
+  response.end(
+    valid ? 'Return to your terminal to see the result. You can close this tab.\n' : 'No matching authorization.\n'
+  );
   if (valid) settle({ state, code, error });
 });
 
@@ -81,7 +103,8 @@ try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const start = await post('start', {
-    terminal_port: server.address().port, ...(values.link ? { approval_timeout_seconds: wait } : {})
+    terminal_port: server.address().port,
+    ...(values.link ? { approval_timeout_seconds: wait } : {})
   });
   expectedState = start.terminal_state;
   for (const value of [start.terminal_state, start.ticket, start.url]) secrets.add(value);
@@ -101,7 +124,8 @@ try {
   if (values.link) {
     console.log(JSON.stringify(result));
   } else {
-    if (typeof result.token !== 'string' || !result.token.startsWith('crs_')) throw new Error('Sign-in response has no session');
+    if (typeof result.token !== 'string' || !result.token.startsWith('crs_'))
+      throw new Error('Sign-in response has no session');
     console.log(result.token);
   }
 } catch (error) {

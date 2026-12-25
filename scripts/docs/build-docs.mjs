@@ -2,12 +2,12 @@
  * cronly's docs manifest, search index and generated reference (devicebasedauth.org
  * todo/interactive_docs.md DX6; task ^docs-manifest). Sources: frontend/openapi.json (from
  * API_ROUTES), PRICES in src/utils/pricing.js, the MCP catalog frontend/mcp/tools.json, error codes
- * collected from src/, docs/concepts/*.md, the runnable examples in docs/examples/ and the Markdown pages in docs/pages/ (rendered to
- * frontend/docs/<name>.html). Links to the other sites' ids resolve through the copies of their
+ * collected from src/, docs/concepts/*.md, the runnable examples in docs/examples/ and the Markdown
+ * pages in docs/pages/ (rendered to frontend/docs/<name>.html). Links to the other sites' ids resolve through the copies of their
  * manifests in docs/site-manifests/ (refresh with
  * `node ../device-based-auth/scripts/sync-docs-manifests.mjs --site cronly --out docs/site-manifests --root ..`).
- * It also writes frontend/llms-docs.txt and frontend/llms-docs-index.txt for agents. Run `node scripts/docs/build-docs.mjs` after changing any of them; `--check`
- * only reports drift (scripts/docs/build-docs.test.js fails on it).
+ * It also writes frontend/llms-docs.txt and frontend/llms-docs-index.txt for agents. Run
+ * `node scripts/docs/build-docs.mjs` after changing any of them; `--check` only reports drift (scripts/docs/build-docs.test.js fails on it).
  */
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, existsSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -61,11 +61,7 @@ const PRICE_TEXT = {
     'step',
     "Setting up, checking or renewing a job's or prose's devicebasedauth.org access."
   ],
-  dbaJobProof: [
-    'Job proof',
-    'run',
-    'Added to a run of a job that acts with its own devicebasedauth.org credential.'
-  ],
+  dbaJobProof: ['Job proof', 'run', 'Added to a run of a job that acts with its own devicebasedauth.org credential.'],
   dbaDecision: [
     'Online decision',
     'decision',

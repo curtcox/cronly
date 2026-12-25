@@ -170,9 +170,3 @@ export async function rotateJobIdentity(env, account, job, record) {
   const clear = await decryptSecret(env, account, encryptionName(job), record.sealed);
   return { ...record, sealed: await encryptSecret(env, account, encryptionName(job), clear) };
 }
-
-/** Metadata safe for a future public job API: ciphertext and private JWK never enter it. */
-export function jobIdentityMetadata(record) {
-  assert(record?.kind === KEY_KIND, 'invalid_job_identity', 'Unsupported job identity', 503);
-  return { jkt: record.jkt, created_at: record.created_at, key_version: record.sealed.key_version };
-}

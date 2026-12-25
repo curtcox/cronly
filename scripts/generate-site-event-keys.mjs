@@ -31,20 +31,30 @@ async function main(argv) {
   const at = argv.indexOf('--kid');
   const kid = at >= 0 ? argv[at + 1] : undefined;
   if (process.stdout.isTTY) {
-    console.error('Refusing to print a private key to the terminal. Pipe it, e.g.:\n  node scripts/generate-site-event-keys.mjs | gh secret set SITE_EVENT_KEYS --env production --repo curtcox/cronly');
+    console.error(
+      'Refusing to print a private key to the terminal. Pipe it, e.g.:\n' +
+        '  node scripts/generate-site-event-keys.mjs | gh secret set SITE_EVENT_KEYS --env production --repo curtcox/cronly'
+    );
     return 2;
   }
   const keyring = await generateKeyring(kid);
   process.stdout.write(JSON.stringify(keyring));
-  console.error(`Generated site event key ${keyring[0].kid}. After the next deploy it appears in /.well-known/jwks.json.`);
+  console.error(
+    `Generated site event key ${keyring[0].kid}. After the next deploy it appears in /.well-known/jwks.json.`
+  );
   return 0;
 }
 
 // Run as a command only; importing it (tests, including the Workers test pool) has no side effects
 const entry = globalThis.process?.argv?.[1];
 if (entry && decodeURIComponent(new URL(import.meta.url).pathname) === entry) {
-  main(process.argv.slice(2)).then(code => { process.exitCode = code; }, error => {
-    console.error(error.message);
-    process.exitCode = 1;
-  });
+  main(process.argv.slice(2)).then(
+    code => {
+      process.exitCode = code;
+    },
+    error => {
+      console.error(error.message);
+      process.exitCode = 1;
+    }
+  );
 }

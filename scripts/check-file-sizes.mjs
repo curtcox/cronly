@@ -39,13 +39,21 @@ export const RULES = [
   // (src/vendor/devicebasedauth.test.js). It is one built bundle, so splitting it would fork it.
   { label: 'vendored devicebasedauth.org browser SDK', limit: 64 * KIB, paths: ['frontend/vendor/devicebasedauth.js'] },
   { label: 'lockfile', limit: 1 * MIB, names: ['package-lock.json', 'pubspec.lock', 'yarn.lock', 'pnpm-lock.yaml'] },
-  { label: 'source code', limit: 32 * KIB, extensions: ['.js', '.mjs', '.cjs', '.ts', '.py', '.sh', '.dart', '.swift', '.kt', '.kts', '.h'] },
+  {
+    label: 'source code',
+    limit: 32 * KIB,
+    extensions: ['.js', '.mjs', '.cjs', '.ts', '.py', '.sh', '.dart', '.swift', '.kt', '.kts', '.h']
+  },
   { label: 'markup and styles', limit: 64 * KIB, extensions: ['.html', '.css'] },
   { label: 'prose', limit: 48 * KIB, extensions: ['.md', '.org', '.txt'] },
-  { label: 'data and config', limit: 64 * KIB, extensions: ['.json', '.yml', '.yaml', '.toml', '.xml', '.plist', '.pbxproj'] },
+  {
+    label: 'data and config',
+    limit: 64 * KIB,
+    extensions: ['.json', '.yml', '.yaml', '.toml', '.xml', '.plist', '.pbxproj']
+  },
   { label: 'vector image', limit: 64 * KIB, extensions: ['.svg'] },
   { label: 'raster image', limit: 256 * KIB, extensions: ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico'] },
-  { label: 'font', limit: 256 * KIB, extensions: ['.woff', '.woff2', '.ttf', '.otf'] },
+  { label: 'font', limit: 256 * KIB, extensions: ['.woff', '.woff2', '.ttf', '.otf'] }
 ];
 export const DEFAULT_RULE = { label: 'other', limit: 128 * KIB };
 
@@ -55,10 +63,13 @@ export const DEFAULT_RULE = { label: 'other', limit: 128 * KIB };
  * @returns {{label: string, limit: number} | null}
  */
 export function ruleFor(path) {
-  if (EXCLUDED.some((pattern) => pattern.test(path))) return null;
+  if (EXCLUDED.some(pattern => pattern.test(path))) return null;
   const name = basename(path);
   const ext = extname(name).toLowerCase();
-  return RULES.find((rule) => rule.paths?.includes(path) || rule.names?.includes(name) || rule.extensions?.includes(ext)) || DEFAULT_RULE;
+  return (
+    RULES.find(rule => rule.paths?.includes(path) || rule.names?.includes(name) || rule.extensions?.includes(ext)) ||
+    DEFAULT_RULE
+  );
 }
 
 /**
@@ -140,7 +151,7 @@ export function checkBlobs(blobs, baselines) {
   for (const { path, size } of blobs) {
     const rule = ruleFor(path);
     if (!rule || size <= rule.limit) continue;
-    const allowances = baselines.map((baseline) => baseline[path]).filter((value) => value !== undefined);
+    const allowances = baselines.map(baseline => baseline[path]).filter(value => value !== undefined);
     const allowed = allowances.length ? Math.max(...allowances) : undefined;
     if (allowed !== undefined && size <= allowed) continue;
     if (!worst.has(path) || worst.get(path).size < size) worst.set(path, { path, size, limit: rule.limit, allowed });
@@ -189,8 +200,10 @@ function readBaselineAt(sha) {
 
 function writeBaseline(files) {
   const document = {
-    comment: `Files over their size limit when the check arrived. They may not grow; after shrinking one, run: ${UPDATE_HINT}. See scripts/check-file-sizes.mjs.`,
-    files,
+    comment:
+      'Files over their size limit when the check arrived. They may not grow; ' +
+      `after shrinking one, run: ${UPDATE_HINT}. See scripts/check-file-sizes.mjs.`,
+    files
   };
   writeFileSync(BASELINE_PATH, `${JSON.stringify(document, null, 2)}\n`);
 }
@@ -212,13 +225,22 @@ function trackedSizes() {
 
 function reportTree({ tooBig, grew, stale }) {
   for (const item of tooBig) {
-    console.error(`✗ ${item.path} is ${formatBytes(item.size)}; the ${item.label} limit is ${formatBytes(item.limit)}.`);
+    console.error(
+      `✗ ${item.path} is ${formatBytes(item.size)}; the ${item.label} limit is ${formatBytes(item.limit)}.`
+    );
   }
   for (const item of grew) {
-    console.error(`✗ ${item.path} grew to ${item.size} bytes; the ratchet allows ${item.allowed}. Shrink it to that or less (limit ${formatBytes(item.limit)}).`);
+    console.error(
+      `✗ ${item.path} grew to ${item.size} bytes; the ratchet allows ${item.allowed}. Shrink it to that or less (limit ${formatBytes(item.limit)}).`
+    );
   }
   for (const item of stale) {
-    const now = item.reason === 'gone' ? 'is gone' : item.reason === 'fixed' ? 'is now within its limit' : `shrank to ${item.size} bytes`;
+    const now =
+      item.reason === 'gone'
+        ? 'is gone'
+        : item.reason === 'fixed'
+          ? 'is now within its limit'
+          : `shrank to ${item.size} bytes`;
     console.error(`✗ ${item.path} ${now} (baseline ${item.allowed}). Lock in the improvement: ${UPDATE_HINT}`);
   }
 }
@@ -229,17 +251,22 @@ function runTreeCheck() {
   const problems = result.tooBig.length + result.grew.length + result.stale.length;
   if (problems) {
     reportTree(result);
-    if (result.tooBig.length) console.error('\nSplit or compress oversized files. Limits are in scripts/check-file-sizes.mjs.');
+    if (result.tooBig.length)
+      console.error('\nSplit or compress oversized files. Limits are in scripts/check-file-sizes.mjs.');
     return 1;
   }
   const ratcheted = Object.keys(readBaselineFile()).length;
-  console.log(`✓ ${sizes.size} tracked files within size limits${ratcheted ? ` (${ratcheted} ratcheted in ${BASELINE_PATH})` : ''}.`);
+  console.log(
+    `✓ ${sizes.size} tracked files within size limits${ratcheted ? ` (${ratcheted} ratcheted in ${BASELINE_PATH})` : ''}.`
+  );
   return 0;
 }
 
 function remoteDefaultSha(remote) {
   try {
-    return git(['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}/HEAD`], { stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return git(['rev-parse', '--verify', '--quiet', `refs/remotes/${remote}/HEAD`], {
+      stdio: ['ignore', 'pipe', 'ignore']
+    }).trim();
   } catch {
     return '';
   }
@@ -267,36 +294,45 @@ function exists(sha) {
   }
 }
 
-function runPrePush(remote, input) {
-  let failed = false;
-  for (const line of input.split('\n')) {
-    const [localRef, localSha, , remoteSha] = line.trim().split(/\s+/);
-    if (!localSha || ZERO_SHA.test(localSha)) continue; // Deleting a remote ref.
-    const base = remoteSha && !ZERO_SHA.test(remoteSha) && exists(remoteSha) ? remoteSha : '';
-    // A new branch is compared with the remote's default branch, where it will be merged.
-    const baselineBase = base || remoteDefaultSha(remote);
-    const tipBaseline = readBaselineAt(localSha) || {};
-    // Without a baseline at the base, this push adopts the check; there is nothing to loosen.
-    const baseBaseline = (baselineBase && readBaselineAt(baselineBase)) || tipBaseline;
+const isSha = sha => Boolean(sha) && !ZERO_SHA.test(sha);
 
-    const blobs = checkBlobs(blobsInRange(localSha, base), [tipBaseline, baseBaseline]);
-    for (const item of blobs) {
-      const allowance = item.allowed === undefined ? `limit ${formatBytes(item.limit)}` : `ratchet allows ${item.allowed} bytes`;
-      console.error(`✗ ${localRef}: ${item.path} is ${formatBytes(item.size)} in a pushed commit (${allowance}).`);
-    }
-    const loosened = findLoosening(baseBaseline, tipBaseline);
-    for (const item of loosened) {
-      const change = item.before === undefined ? `adds ${item.path}` : `raises ${item.path} from ${item.before} to ${item.after}`;
-      console.error(`✗ ${localRef}: ${BASELINE_PATH} ${change}. The ratchet only moves down.`);
-    }
-    if (blobs.length || loosened.length) failed = true;
+/** Report what one pushed ref would add; true when it must be refused. */
+function refusePushedRef(remote, [localRef, localSha, , remoteSha]) {
+  const base = isSha(remoteSha) && exists(remoteSha) ? remoteSha : '';
+  // A new branch is compared with the remote's default branch, where it will be merged.
+  const baselineBase = base || remoteDefaultSha(remote);
+  const tipBaseline = readBaselineAt(localSha) || {};
+  // Without a baseline at the base, this push adopts the check; there is nothing to loosen.
+  const baseBaseline = (baselineBase && readBaselineAt(baselineBase)) || tipBaseline;
+
+  const blobs = checkBlobs(blobsInRange(localSha, base), [tipBaseline, baseBaseline]);
+  for (const item of blobs) {
+    const allowance =
+      item.allowed === undefined ? `limit ${formatBytes(item.limit)}` : `ratchet allows ${item.allowed} bytes`;
+    console.error(`✗ ${localRef}: ${item.path} is ${formatBytes(item.size)} in a pushed commit (${allowance}).`);
   }
-  if (failed) {
-    console.error('\nPush rejected by the file size check. Shrink the files (rewrite history if a big file was');
-    console.error('committed and later removed). To override deliberately, push with --no-verify; CI still checks the tree.');
-    return 1;
+  const loosened = findLoosening(baseBaseline, tipBaseline);
+  for (const item of loosened) {
+    const change =
+      item.before === undefined ? `adds ${item.path}` : `raises ${item.path} from ${item.before} to ${item.after}`;
+    console.error(`✗ ${localRef}: ${BASELINE_PATH} ${change}. The ratchet only moves down.`);
   }
-  return 0;
+  return blobs.length > 0 || loosened.length > 0;
+}
+
+function runPrePush(remote, input) {
+  const refs = input
+    .split('\n')
+    .map(line => line.trim().split(/\s+/))
+    .filter(([, localSha]) => isSha(localSha)); // A zero sha deletes the remote ref.
+  // Every ref reports its problems before the push is refused.
+  const refused = refs.filter(ref => refusePushedRef(remote, ref));
+  if (!refused.length) return 0;
+  console.error('\nPush rejected by the file size check. Shrink the files (rewrite history if a big file was');
+  console.error(
+    'committed and later removed). To override deliberately, push with --no-verify; CI still checks the tree.'
+  );
+  return 1;
 }
 
 function main(argv) {

@@ -74,6 +74,8 @@ export async function collectArchTrend() {
 export function formatArchTrendMarkdown(snapshot) {
   const status = ok => (ok ? 'pass' : 'FAIL');
   const { duplication: d, layers: l, lint_ratchet: r, types: t, file_sizes: s } = snapshot;
+  const clones = `${d.clones} clones, ${d.duplicated_lines} lines (${d.percentage}%)`;
+  const dense = r.totals['max-statements-per-line'];
   return [
     '## Architecture & Tech-Debt Trend Report',
     '',
@@ -82,10 +84,10 @@ export function formatArchTrendMarkdown(snapshot) {
     '| Check | Status | Current | Baseline |',
     '|---|---|---|---|',
     `| File sizes | pass | tracked within limits | ${s.baseline_entries} grandfathered files |`,
-    `| Duplication (\`jscpd\`) | ${status(d.ok)} | ${d.clones} clones, ${d.duplicated_lines} lines (${d.percentage}%) | ${d.baseline_pairs} pairs / ${d.baseline_lines} lines |`,
+    `| Duplication (\`jscpd\`) | ${status(d.ok)} | ${clones} | ${d.baseline_pairs} pairs / ${d.baseline_lines} lines |`,
     `| Import layers | ${status(l.ok)} | ${l.modules} modules, ${l.imports} imports, ${l.violations} violations, ${l.cycles} cycles | 0 allowed |`,
     `| Lint ratchet (\`max-len:160\`) | ${status(r.ok)} | ${r.totals['max-len']} hits | ${r.grandfathered_files} grandfathered files |`,
-    `| Lint ratchet (\`max-statements-per-line:1\`) | ${status(r.ok)} | ${r.totals['max-statements-per-line']} hits | ${r.grandfathered_files} grandfathered files |`,
+    `| Lint ratchet (\`max-statements-per-line:1\`) | ${status(r.ok)} | ${dense} hits | ${r.grandfathered_files} grandfathered files |`,
     `| Lint ratchet (\`complexity:15\`) | ${status(r.ok)} | ${r.totals.complexity} hits | ${r.grandfathered_files} grandfathered files |`,
     `| TypeScript (\`checkJs\`) | ${status(t.ok)} | ${t.first_party_errors} first-party errors (${t.ignored_vendor} vendored ignored) | 0 allowed |`
   ].join('\n');

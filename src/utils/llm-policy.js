@@ -14,12 +14,3 @@ export const LLM_POLICY = Object.freeze({
   maxInputBytes: 65536,
   maxTurns: 3
 });
-/** Calculate actual token cost in integer micro-dollars, including cache activity. */
-export function tokenCost(usage) {
-  return Math.ceil(
-    (usage.input_tokens || 0) * LLM_POLICY.input +
-      (usage.output_tokens || 0) * LLM_POLICY.output +
-      (usage.cache_read_input_tokens || 0) * LLM_POLICY.cacheRead +
-      (usage.cache_creation_input_tokens || 0) * LLM_POLICY.cacheWrite
-  );
-}

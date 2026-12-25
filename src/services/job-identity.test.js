@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { newJobIdentity, openJobIdentity, jobEnrollmentRequest, rotateJobIdentity, jobIdentityMetadata, normalizeJobAccess, unlistedAudiences } from './job-identity.js';
+import { newJobIdentity, openJobIdentity, jobEnrollmentRequest, rotateJobIdentity, normalizeJobAccess, unlistedAudiences } from './job-identity.js';
 import { decodeJws, importJwk, verifyJws } from '../vendor/devicebasedauth/jose.js';
 import { decryptSecret } from './secrets.js';
 
@@ -18,7 +18,6 @@ it('stores only encrypted job key material, with distinct identities per job', a
   expect(opened.privateKey.extractable).toBe(false);
   await expect(crypto.subtle.exportKey('jwk', opened.privateKey)).rejects.toThrow();
   expect(opened.access.grants).toEqual(access().grants);
-  expect(Object.keys(jobIdentityMetadata(one)).sort()).toEqual(['created_at', 'jkt', 'key_version']);
 });
 it('binds ciphertext to both job and account, separate from ordinary customer secrets', async () => {
   const record = await newJobIdentity(env, 'alice', 'nightly', 'acct_alice', access());

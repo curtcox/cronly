@@ -14,13 +14,23 @@ const tally = fakeTally();
 
 createServer(async (req, res) => {
   try {
-    const chunks = []; for await (const chunk of req) chunks.push(chunk);
-    if (req.url === '/health') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end('{"ok":true,"fake":true}'); return; }
-    const request = new Request(`http://localhost:${port}${req.url}`, { method: req.method, headers: req.headers, body: chunks.length ? Buffer.concat(chunks) : undefined });
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    if (req.url === '/health') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('{"ok":true,"fake":true}');
+      return;
+    }
+    const request = new Request(`http://localhost:${port}${req.url}`, {
+      method: req.method,
+      headers: req.headers,
+      body: chunks.length ? Buffer.concat(chunks) : undefined
+    });
     const response = await tally.fetch(request);
     res.writeHead(response.status, { 'Content-Type': 'application/json' });
     res.end(await response.text());
   } catch {
-    res.writeHead(400, { 'Content-Type': 'application/json' }); res.end('{"error":"Bad request","code":"bad_request"}');
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end('{"error":"Bad request","code":"bad_request"}');
   }
 }).listen(port, '127.0.0.1', () => console.log(`fake tally on http://localhost:${port}`));

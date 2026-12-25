@@ -145,46 +145,289 @@ function loadSiblingManifests(dir) {
 const bodyIds = body =>
   [...body.matchAll(/\]\(((?:dba|hashbin|cronly|subetha|x):[a-z]+\/[^)\s]+)\)/g)].map(match => match[1]);
 
+const fact = (term, html) => `<dt>${term}</dt><dd>${html}</dd>`;
+
+function operationPrice(entry, link) {
+  if (entry.billable) return link(entry.billable);
+  return entry._render?.billable ? 'Billable (priced by what it does)' : 'Free';
+}
+
+/** The facts each kind of entry lists under its summary. */
+const FACTS = {
+  operation: (kit, entry, link) => [
+    fact('Access', kit.escapeHtml(entry.access === 'public' ? 'Public: no sign-in.' : `${entry.access}`)),
+    fact('Price', operationPrice(entry, link)),
+    fact('ID', `<code>${kit.escapeHtml(kit.slugOf(entry.id))}</code>`)
+  ],
+  error: (kit, entry) => [fact('HTTP', kit.escapeHtml(entry.http_status))],
+  price: (kit, entry) => [
+    fact('Price', `${kit.escapeHtml(entry.microdollars)} µ$ per ${kit.escapeHtml(entry._render?.unit || 'use')}`)
+  ],
+  tool(_kit, entry) {
+    const hints = entry._render?.annotations;
+    if (!hints) return [];
+    const effect = hints.readOnlyHint ? 'Read-only' : 'Changes state';
+    return [fact('Effect', `${effect}${hints.destructiveHint ? ', destructive' : ''}`)];
+  }
+};
+
+/** Ids an entry links to, and ids that link to it. */
+const linkedIds = entry => ({
+  related: [...(entry.links?.uses || []), ...(entry.links?.see_also || [])],
+  used: entry.links?.used_by || []
+});
+
 /** One entry's section on a generated reference page. */
 function section(kit, entry, link) {
   const { escapeHtml: esc } = kit;
-  const anchor = entry.url.split('#')[1];
-  const facts = [];
-  if (entry.kind === 'operation') {
-    facts.push(
-      `<dt>Access</dt><dd>${esc(entry.access === 'public' ? 'Public: no sign-in.' : `${entry.access}`)}</dd>`
-    );
-    facts.push(
-      `<dt>Price</dt><dd>${entry.billable ? link(entry.billable) : entry._render?.billable ? 'Billable (priced by what it does)' : 'Free'}</dd>`
-    );
-    facts.push(`<dt>ID</dt><dd><code>${esc(kit.slugOf(entry.id))}</code></dd>`);
-  }
-  if (entry.kind === 'error') facts.push(`<dt>HTTP</dt><dd>${esc(entry.http_status)}</dd>`);
-  if (entry.kind === 'price')
-    facts.push(`<dt>Price</dt><dd>${esc(entry.microdollars)} µ$ per ${esc(entry._render?.unit || 'use')}</dd>`);
-  if (entry.kind === 'tool' && entry._render?.annotations)
-    facts.push(
-      `<dt>Effect</dt><dd>${entry._render.annotations.readOnlyHint ? 'Read-only' : 'Changes state'}${entry._render.annotations.destructiveHint ? ', destructive' : ''}</dd>`
-    );
-  const heading =
-    entry.kind === 'operation'
-      ? `<code>${esc(entry.method)} ${esc(entry.path)}</code>`
-      : `<code>${esc(kit.slugOf(entry.id))}</code>`;
-  const related = [...(entry.links?.uses || []), ...(entry.links?.see_also || [])];
-  const used = entry.links?.used_by || [];
-  const detail = entry._render?.detail ? `<p>${esc(entry._render.detail)}</p>` : '';
-  const relatedHtml = related.length ? `<p>Related: ${related.map(link).join(', ')}</p>` : '';
-  const usedHtml = used.length ? `<p>Used by: ${used.map(link).join(', ')}</p>` : '';
+  const facts = FACTS[entry.kind]?.(kit, entry, link) || [];
+  const name = entry.kind === 'operation' ? `${esc(entry.method)} ${esc(entry.path)}` : esc(kit.slugOf(entry.id));
+  const { related, used } = linkedIds(entry);
   return [
-    `<section id="${esc(anchor)}" data-ref="${esc(entry.id)}">`,
-    `<h2>${heading}</h2>`,
+    `<section id="${esc(entry.url.split('#')[1])}" data-ref="${esc(entry.id)}">`,
+    `<h2><code>${name}</code></h2>`,
     `<p>${esc(entry.summary)}</p>`,
-    detail,
+    entry._render?.detail ? `<p>${esc(entry._render.detail)}</p>` : '',
     `<dl class="docs-facts">${facts.join('')}</dl>`,
-    relatedHtml,
-    usedHtml,
+    related.length ? `<p>Related: ${related.map(link).join(', ')}</p>` : '',
+    used.length ? `<p>Used by: ${used.map(link).join(', ')}</p>` : '',
     '</section>'
   ].join('');
+}
+
+/** Split one kind's entries into numbered pages under the size limit, and point each entry's url at its page. */
+function packEntries(site, list, name) {
+  const { kit, link } = site;
+  const packs = [[]];
+  let bytes = 0;
+  for (const entry of list) {
+    const size = section(kit, entry, link).length + 200;
+    if (packs.at(-1).length && bytes + size > PACK_BYTES) {
+      packs.push([]);
+      bytes = 0;
+    }
+    packs.at(-1).push(entry);
+    bytes += size;
+  }
+  const pageName = n => (n === 0 ? name : `${name}-${n + 1}`);
+  packs.forEach((pack, n) => {
+    for (const entry of pack) entry.url = `/docs/api/${pageName(n)}.html#${entry._anchor || kit.slugOf(entry.id)}`;
+  });
+  return { packs, pageName };
+}
+
+function partLinks(packs, current, pageName) {
+  if (packs.length < 2) return '';
+  const parts = packs.map((_, i) =>
+    i === current ? `<strong>${i + 1}</strong>` : `<a href="${pageName(i)}.html">${i + 1}</a>`
+  );
+  return `<p>Parts: ${parts.join(' ')}</p>`;
+}
+
+/** A card on an index page. */
+const card = (href, title, note, summary) => `<li><a href="${href}">${title}</a>${note}<br>${summary}</li>`;
+const countNote = count => ` <span class="muted">(${count})</span>`;
+
+/** Reference pages, one group per kind, and their index. */
+function referencePages(site) {
+  const { kit, entries, concepts, page, link } = site;
+  const { escapeHtml: esc } = kit;
+  const index = [];
+  // Every url must be set before any page renders a link to it.
+  for (const [kind, [name, title, summary]] of Object.entries(LIST_PAGES)) {
+    const list = entries.filter(entry => entry.kind === kind).sort((a, b) => a.id.localeCompare(b.id));
+    if (list.length) index.push({ name, title, summary, count: list.length, ...packEntries(site, list, name) });
+  }
+  for (const { title, summary, packs, pageName } of index) {
+    packs.forEach((pack, n) => {
+      const partTitle = packs.length > 1 ? `${title} (${n + 1} of ${packs.length})` : title;
+      page(
+        `/docs/api/${pageName(n)}.html`,
+        `${partTitle} — API reference`,
+        summary,
+        `<h1>${esc(partTitle)}</h1>\n<p class="lead">${esc(summary)} Generated from the source; ` +
+          `see <a href="/docs/api/">the reference index</a>.</p>\n${partLinks(packs, n, pageName)}\n` +
+          pack.map(entry => section(kit, entry, link)).join('\n')
+      );
+    });
+  }
+  const cards = index.map(group => card(`${group.name}.html`, esc(group.title), countNote(group.count), esc(group.summary)));
+  if (concepts.length) {
+    cards.push(card('/docs/concepts/', 'Concepts', countNote(concepts.length), 'Each idea, explained once.'));
+  }
+  page(
+    '/docs/api/index.html',
+    'API reference',
+    'Every operation, error code, price and MCP tool, generated from the source.',
+    `<h1>API reference</h1>\n<p class="lead">Generated from the route table, the prices and the tool catalog, ` +
+      `so it cannot list something that does not exist. Search covers these and the docs of devicebasedauth.org ` +
+      `and its sibling sites.</p>\n<div id="docs-search" data-docs-search></div>\n<ul class="docs-cards">` +
+      `${cards.join('')}</ul>`
+  );
+}
+
+/** Concept pages and their index. Returns each concept's headings for the search records. */
+function conceptPages(site) {
+  const { kit, concepts, page, link, urlOf } = site;
+  const { escapeHtml: esc } = kit;
+  const headings = new Map();
+  const links = (title, ids) =>
+    ids.length ? `<h2>${title}</h2><ul>${ids.map(id => `<li>${link(id)}</li>`).join('')}</ul>` : '';
+  for (const entry of concepts) {
+    const rendered = kit.renderMarkdown(entry._render.body, { resolve: id => urlOf(id) || null, headingOffset: 1 });
+    headings.set(
+      entry.id,
+      rendered.headings.map(heading => heading.text)
+    );
+    const { related, used } = linkedIds(entry);
+    page(
+      entry.url,
+      entry.title,
+      entry.summary,
+      `<h1>${esc(entry.title)}</h1>\n<p class="lead">${esc(entry.summary)}</p>\n${rendered.html}\n` +
+        links('Related', related) +
+        links('Used by', used)
+    );
+  }
+  if (concepts.length) {
+    const cards = [...concepts]
+      .sort((a, b) => a.title.localeCompare(b.title))
+      .map(entry => card(esc(entry.url.split('/').pop()), esc(entry.title), '', esc(entry.summary)));
+    page(
+      '/docs/concepts/index.html',
+      'Concepts',
+      'Each idea, explained once.',
+      `<h1>Concepts</h1>\n<p class="lead">Each idea, explained once, with its rules and the operations that use it.</p>\n` +
+        `<ul class="docs-cards">${cards.join('')}</ul>`
+    );
+  }
+  return headings;
+}
+
+/** Markdown pages: rendered into the site's layout, then read back like a hand-written page so search gets one record per section. */
+function markdownSitePages(site) {
+  const { kit, config, files, out, markdownPages, urlOf } = site;
+  const { escapeHtml: esc } = kit;
+  for (const entry of markdownPages) {
+    const { body, lead, search } = entry._render;
+    const rendered = kit.renderMarkdown(body, { resolve: id => urlOf(id) || null });
+    const searchBox = search ? '<div data-docs-search></div>\n' : '';
+    const html = config.layout({
+      title: entry.title,
+      description: entry.summary,
+      path: entry.url,
+      body: `<h1>${esc(entry.title)}</h1>\n${searchBox}${lead ? `<p class="lead">${esc(lead)}</p>\n` : ''}${rendered.html}`
+    });
+    entry._render.page = kit.readHtmlPage(html, entry._render.file);
+    files.set(`${out}${entry.url.slice('/docs'.length)}`, html);
+  }
+}
+
+/**
+ * Example pages and the JSON bundles the runner loads. The runner is not enabled for this site,
+ * so the pages are static: the cells and what CI saw, without Run or Preview.
+ */
+function examplePages(site) {
+  const { kit, examplesKit, examples, config, files, out, page, resolve, urlOf } = site;
+  if (!examples.length) return;
+  const { escapeHtml: esc } = kit;
+  for (const entry of examples) {
+    const slug = kit.slugOf(entry.id);
+    files.set(
+      `${out}/examples/${slug}.html`,
+      config.layout({
+        title: entry.title,
+        description: entry.summary,
+        path: entry.url,
+        body: examplesKit.examplePage(entry, { resolve, url: urlOf })
+      })
+    );
+    files.set(`${out}/examples/${slug}.json`, `${JSON.stringify(examplesKit.exampleBundle(entry))}\n`);
+  }
+  const cards = examples.map(entry => {
+    const note = entry.status === 'not_live' ? ' <span class="muted">(not live)</span>' : '';
+    return card(esc(entry.url.split('/').pop()), esc(entry.title), note, esc(entry.summary));
+  });
+  page(
+    '/docs/examples/index.html',
+    'Examples',
+    'Examples, each run in CI before it is published.',
+    `<h1>Examples</h1>\n<p class="lead">Every example runs in CI on the local stack before it is published. ` +
+      `Each page shows its steps and what the recorded run saw; each billable call is priced before it ` +
+      `runs.</p>\n<ul class="docs-cards">${cards.join('')}</ul>`
+  );
+}
+
+/** What search reads of an entry beyond its title and summary. */
+function searchSource(entry, conceptHeadings) {
+  if (entry._render?.page) return { page: entry._render.page };
+  if (entry.kind !== 'concept') return {};
+  return {
+    headings: conceptHeadings.get(entry.id),
+    body: entry._render.body.replace(/[#`*_>|-]+/g, ' ').replace(/\s+/g, ' ')
+  };
+}
+
+/** The manifest and search index, from the kit. Returns the manifest's problems. */
+function indexFiles(site, conceptHeadings) {
+  const { kit, config, entries, files, out } = site;
+  const about = { site: config.site, origin: config.origin };
+  const manifest = kit.manifestFiles({ ...about, generatedBy: `docs-kit ${kit.version}` }, entries);
+  const records = entries.flatMap(entry => kit.entryRecords(entry, searchSource(entry, conceptHeadings)));
+  const search = kit.searchIndexFiles(
+    { ...about, siblings: config.siblings, synonyms: config.synonyms || {} },
+    records
+  );
+  for (const [name, content] of [...manifest.files, ...search]) files.set(`${out}/${name}`, content);
+  return manifest.problems;
+}
+
+/** The docs as one plain-text file for agents (DBA DX10); `index` moves the entry index out. */
+async function agentFiles({ config, entries, files }) {
+  if (!config.llmsDocs) return;
+  const { llmsDocs, llmsDocsIndex } = await import('../../frontend/docs-kit/node/llms.mjs');
+  const { path, name, intro, index } = config.llmsDocs;
+  files.set(path, llmsDocs({ name, origin: config.origin, entries, intro, indexUrl: index?.url }));
+  if (index) files.set(index.path, llmsDocsIndex({ name, origin: config.origin, entries }));
+}
+
+/**
+ * Every typed link, page reference and id link in a Markdown body must resolve, here or in a copy
+ * of another site's manifest (config.siblingManifestsDir).
+ */
+function linkProblems({ kit, config, entries, concepts, markdownPages, guidePages, resolve }) {
+  const links = [
+    ...entries.flatMap(entry =>
+      Object.entries(entry.links || {})
+        .filter(([type]) => type !== 'used_by')
+        .flatMap(([type, ids]) => ids.map(id => [id, `${entry.id} links.${type}`]))
+    ),
+    ...[...concepts, ...markdownPages].flatMap(entry => bodyIds(entry._render.body).map(id => [id, `${entry.id} body`])),
+    ...guidePages.flatMap(item => item.refs.map(id => [id, `${config.guidesDir}/${item.file}`]))
+  ];
+  return links.flatMap(([id, where]) => {
+    if (!kit.parseId(id)) return [`${where}: malformed id ${id}`];
+    return resolve(id) ? [] : [`${where}: link to ${id} does not resolve`];
+  });
+}
+
+/** Read every source of entries this site has; each directory is optional. */
+async function loadSources(kit, config) {
+  const from = (dir, load, none = []) => (dir ? load(join(config.root, dir)) : none);
+  const guides = from(config.guidesDir, dir => loadGuides(kit, dir, config.site, config.guideUrl), {
+    entries: [],
+    pages: []
+  });
+  const examplesKit = config.examplesDir ? await import('../../frontend/docs-kit/node/examples.mjs') : null;
+  return {
+    concepts: from(config.conceptsDir, dir => loadConcepts(kit, dir, config.site)),
+    guides: guides.entries,
+    guidePages: guides.pages,
+    markdownPages: from(config.pagesDir, dir => loadMarkdownPages(kit, dir, config.site)),
+    examplesKit,
+    examples: from(config.examplesDir, dir => examplesKit.exampleEntries(dir, config)),
+    siblings: kit.createResolver(from(config.siblingManifestsDir, loadSiblingManifests))
+  };
 }
 
 /**
@@ -213,22 +456,11 @@ export async function buildDocsSite(config) {
   const kit = loadKit();
   const out = config.outDir || 'frontend/docs';
   const files = new Map();
-  const problems = [];
-  const concepts = config.conceptsDir ? loadConcepts(kit, join(config.root, config.conceptsDir), config.site) : [];
-  const { entries: guides, pages } = config.guidesDir
-    ? loadGuides(kit, join(config.root, config.guidesDir), config.site, config.guideUrl)
-    : { entries: [], pages: [] };
-  const markdownPages = config.pagesDir
-    ? loadMarkdownPages(kit, join(config.root, config.pagesDir), config.site)
-    : [];
-  const examplesKit = config.examplesDir ? await import('../../frontend/docs-kit/node/examples.mjs') : null;
-  const examples = examplesKit ? examplesKit.exampleEntries(join(config.root, config.examplesDir), config) : [];
+  const sources = await loadSources(kit, config);
+  const { concepts, guides, markdownPages, examples, siblings } = sources;
   const entries = [...config.entries, ...concepts, ...guides, ...markdownPages, ...examples];
   kit.addReverseLinks(entries);
   const byId = new Map(entries.map(entry => [entry.id, entry]));
-  const siblings = kit.createResolver(
-    config.siblingManifestsDir ? loadSiblingManifests(join(config.root, config.siblingManifestsDir)) : []
-  );
   const resolve = id => byId.get(id) || siblings.get(id);
   const urlOf = id => byId.get(id)?.url || siblings.url(id, config.origin);
   const { escapeHtml: esc, safeHref } = kit;
@@ -236,186 +468,16 @@ export async function buildDocsSite(config) {
     `<a href="${esc(safeHref(urlOf(id) || '#'))}" data-ref="${esc(id)}">${esc(resolve(id)?.title || id)}</a>`;
   const page = (path, title, description, body) =>
     files.set(`${out}${path.slice('/docs'.length)}`, config.layout({ title, description, body, path }));
+  const site = { ...sources, kit, config, out, files, entries, resolve, urlOf, link, page };
 
-  // Reference pages: one per kind, split into numbered parts under the size limit; each entry's
-  // url points at the part it landed on.
-  const index = [];
-  for (const [kind, [name, title, summary]] of Object.entries(LIST_PAGES)) {
-    const list = entries.filter(entry => entry.kind === kind).sort((a, b) => a.id.localeCompare(b.id));
-    if (!list.length) continue;
-    const packs = [[]];
-    let bytes = 0;
-    for (const entry of list) {
-      const size = section(kit, entry, link).length + 200;
-      if (packs.at(-1).length && bytes + size > PACK_BYTES) {
-        packs.push([]);
-        bytes = 0;
-      }
-      packs.at(-1).push(entry);
-      bytes += size;
-    }
-    const pageName = n => (n === 0 ? name : `${name}-${n + 1}`);
-    packs.forEach((pack, n) => {
-      for (const entry of pack)
-        entry.url = `/docs/api/${pageName(n)}.html#${entry._anchor || kit.slugOf(entry.id)}`;
-    });
-    index.push({ name, title, summary, count: list.length, packs, pageName });
-  }
-  for (const { title, summary, packs, pageName } of index) {
-    packs.forEach((pack, n) => {
-      const partTitle = packs.length > 1 ? `${title} (${n + 1} of ${packs.length})` : title;
-      const parts =
-        packs.length > 1
-          ? `<p>Parts: ${packs.map((_, i) => (i === n ? `<strong>${i + 1}</strong>` : `<a href="${pageName(i)}.html">${i + 1}</a>`)).join(' ')}</p>`
-          : '';
-      page(
-        `/docs/api/${pageName(n)}.html`,
-        `${partTitle} — API reference`,
-        summary,
-        `<h1>${esc(partTitle)}</h1>\n<p class="lead">${esc(summary)} Generated from the source; see <a href="/docs/api/">the reference index</a>.</p>\n${parts}\n${pack.map(entry => section(kit, entry, link)).join('\n')}`
-      );
-    });
-  }
-  page(
-    '/docs/api/index.html',
-    'API reference',
-    'Every operation, error code, price and MCP tool, generated from the source.',
-    `<h1>API reference</h1>\n<p class="lead">Generated from the route table, the prices and the tool catalog, ` +
-      `so it cannot list something that does not exist. Search covers these and the docs of devicebasedauth.org ` +
-      `and its sibling sites.</p>\n<div id="docs-search" data-docs-search></div>\n<ul class="docs-cards">` +
-      `${index.map(group => `<li><a href="${group.name}.html">${esc(group.title)}</a> <span class="muted">(${group.count})</span><br>${esc(group.summary)}</li>`).join('')}` +
-      `${concepts.length ? `<li><a href="/docs/concepts/">Concepts</a> <span class="muted">(${concepts.length})</span><br>Each idea, explained once.</li>` : ''}` +
-      `</ul>`
-  );
-
-  // Concept pages.
-  const conceptHeadings = new Map();
-  for (const entry of concepts) {
-    const rendered = kit.renderMarkdown(entry._render.body, {
-      resolve: id => urlOf(id) || null,
-      headingOffset: 1
-    });
-    conceptHeadings.set(
-      entry.id,
-      rendered.headings.map(heading => heading.text)
-    );
-    const related = [...(entry.links.uses || []), ...(entry.links.see_also || [])];
-    const used = entry.links.used_by || [];
-    const relatedList = related.length
-      ? `<h2>Related</h2><ul>${related.map(id => `<li>${link(id)}</li>`).join('')}</ul>`
-      : '';
-    const usedList = used.length ? `<h2>Used by</h2><ul>${used.map(id => `<li>${link(id)}</li>`).join('')}</ul>` : '';
-    page(
-      entry.url,
-      entry.title,
-      entry.summary,
-      `<h1>${esc(entry.title)}</h1>\n<p class="lead">${esc(entry.summary)}</p>\n${rendered.html}\n${relatedList}${usedList}`
-    );
-  }
-  if (concepts.length)
-    page(
-      '/docs/concepts/index.html',
-      'Concepts',
-      'Each idea, explained once.',
-      `<h1>Concepts</h1>\n<p class="lead">Each idea, explained once, with its rules and the operations that use it.</p>\n<ul class="docs-cards">${[
-        ...concepts
-      ]
-        .sort((a, b) => a.title.localeCompare(b.title))
-        .map(
-          entry =>
-            `<li><a href="${esc(entry.url.split('/').pop())}">${esc(entry.title)}</a><br>${esc(entry.summary)}</li>`
-        )
-        .join('')}</ul>`
-    );
-
-  // Markdown pages: rendered into the site's layout, then read back like a hand-written page so
-  // search gets one record per section.
-  for (const entry of markdownPages) {
-    const { body, lead, search } = entry._render;
-    const rendered = kit.renderMarkdown(body, { resolve: id => urlOf(id) || null });
-    const html = config.layout({
-      title: entry.title,
-      description: entry.summary,
-      path: entry.url,
-      body: `<h1>${esc(entry.title)}</h1>\n${search ? '<div data-docs-search></div>\n' : ''}${lead ? `<p class="lead">${esc(lead)}</p>\n` : ''}${rendered.html}`
-    });
-    entry._render.page = kit.readHtmlPage(html, entry._render.file);
-    files.set(`${out}${entry.url.slice('/docs'.length)}`, html);
-  }
-
-  // Example pages and the JSON bundles the runner loads. The runner is not enabled for this site,
-  // so the pages are static: the cells and what CI saw, without Run or Preview.
-  for (const entry of examples) {
-    const slug = kit.slugOf(entry.id);
-    files.set(
-      `${out}/examples/${slug}.html`,
-      config.layout({
-        title: entry.title,
-        description: entry.summary,
-        path: entry.url,
-        body: examplesKit.examplePage(entry, { resolve, url: urlOf })
-      })
-    );
-    files.set(`${out}/examples/${slug}.json`, `${JSON.stringify(examplesKit.exampleBundle(entry))}\n`);
-  }
-  if (examples.length)
-    page(
-      '/docs/examples/index.html',
-      'Examples',
-      'Examples, each run in CI before it is published.',
-      `<h1>Examples</h1>\n<p class="lead">Every example runs in CI on the local stack before it is published. ` +
-        `Each page shows its steps and what the recorded run saw; each billable call is priced before it ` +
-        `runs.</p>\n<ul class="docs-cards">` +
-        `${examples.map(entry => `<li><a href="${esc(entry.url.split('/').pop())}">${esc(entry.title)}</a>${entry.status === 'not_live' ? ' <span class="muted">(not live)</span>' : ''}<br>${esc(entry.summary)}</li>`).join('')}` +
-        `</ul>`
-    );
-
-  // Manifest and search index, from the kit.
-  const manifest = kit.manifestFiles(
-    { site: config.site, origin: config.origin, generatedBy: `docs-kit ${kit.version}` },
-    entries
-  );
-  problems.push(...manifest.problems);
-  for (const [name, content] of manifest.files) files.set(`${out}/${name}`, content);
-  const records = entries.flatMap(entry =>
-    kit.entryRecords(
-      entry,
-      entry._render?.page
-        ? { page: entry._render.page }
-        : entry.kind === 'concept'
-          ? {
-              headings: conceptHeadings.get(entry.id),
-              body: entry._render.body.replace(/[#`*_>|-]+/g, ' ').replace(/\s+/g, ' ')
-            }
-          : {}
-    )
-  );
-  for (const [name, content] of kit.searchIndexFiles(
-    { site: config.site, origin: config.origin, siblings: config.siblings, synonyms: config.synonyms || {} },
-    records
-  ))
-    files.set(`${out}/${name}`, content);
-
-  // The docs as one plain-text file for agents (DBA DX10); `index` moves the entry index out.
-  if (config.llmsDocs) {
-    const { llmsDocs, llmsDocsIndex } = await import('../../frontend/docs-kit/node/llms.mjs');
-    const { path, name, intro, index } = config.llmsDocs;
-    files.set(path, llmsDocs({ name, origin: config.origin, entries, intro, indexUrl: index?.url }));
-    if (index) files.set(index.path, llmsDocsIndex({ name, origin: config.origin, entries }));
-  }
-
-  // Links: every typed link, page reference and id link in a Markdown body must resolve, here or
-  // in a copy of another site's manifest (config.siblingManifestsDir).
-  const check = (id, where) => {
-    if (!kit.parseId(id)) problems.push(`${where}: malformed id ${id}`);
-    else if (!resolve(id)) problems.push(`${where}: link to ${id} does not resolve`);
-  };
-  for (const entry of entries)
-    for (const [type, ids] of Object.entries(entry.links || {}))
-      if (type !== 'used_by') for (const id of ids) check(id, `${entry.id} links.${type}`);
-  for (const entry of [...concepts, ...markdownPages])
-    for (const id of bodyIds(entry._render.body)) check(id, `${entry.id} body`);
-  for (const item of pages) for (const id of item.refs) check(id, `${config.guidesDir}/${item.file}`);
+  // Reference pages come first: they decide the urls every later page links to.
+  referencePages(site);
+  const conceptHeadings = conceptPages(site);
+  markdownSitePages(site);
+  examplePages(site);
+  const problems = indexFiles(site, conceptHeadings);
+  await agentFiles(site);
+  problems.push(...linkProblems(site));
   return { files, entries, problems };
 }
 
@@ -471,16 +533,14 @@ const templateText = arg => (/^`([^`]*)`$/.exec(arg || '')?.[1] || '').replace(/
 export function collectErrorCodes(paths) {
   const codes = new Map();
   const add = (code, status, message) => {
-    if (!code || !/^[a-z][a-z0-9_]{2,63}$/.test(code) || !(status >= 400 && status < 600) || codes.has(code))
-      return;
+    if (!code || !/^[a-z][a-z0-9_]{2,63}$/.test(code) || !(status >= 400 && status < 600) || codes.has(code)) return;
     codes.set(code, { code, status, message: message && message !== code ? message : null });
   };
   for (const path of paths) {
     const text = readFileSync(path, 'utf8');
     for (const match of text.matchAll(/new ApiError\(|\bassert\(/g)) {
       const args = splitArgs(text.slice(match.index + match[0].length));
-      if (match[0].startsWith('new'))
-        add(literal(args[1]), Number(args[0]), literal(args[2]) || templateText(args[2]));
+      if (match[0].startsWith('new')) add(literal(args[1]), Number(args[0]), literal(args[2]) || templateText(args[2]));
       else add(literal(args[1]), args[3] ? Number(args[3]) : 400, literal(args[2]) || templateText(args[2]));
     }
     for (const line of text.split('\n')) {

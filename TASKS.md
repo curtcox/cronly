@@ -6,20 +6,16 @@ the only record of what is done, in progress and left. Agents: see "Work trackin
 and evidence goes in [`docs/acceptance/`](docs/acceptance/README.md).
 
 - **Last audited:** 2026-12-09 (money moved to tally, the shared ledger; L3)
-- **Production:** https://cronly.org is live, prelaunch. Last verified release: `cee0340`
-  (automatic deployment from a push to main, 2026-12-06). Public checks, Clerk sign-in
-  and itemized live Stripe Checkout pass; the real $5 deposit is credited and paid
-  manual and scheduled HTTP runs succeeded.
+- **Production:** https://cronly.org is live, prelaunch. Every push to main deploys and is
+  checked by `scripts/verify-production.mjs`; `/health` names the live release. Clerk sign-in,
+  paid manual and scheduled HTTP runs and a real $5 deposit were verified by 2026-12-06.
   Six SQLite Durable Object namespaces and the `cronly-runs` queue are deployed. Payments
-  (`CRONLY_LAUNCH_APPROVED`) are enabled with the owner's explicit approval. Automatic
-  deployments (`CRONLY_DEPLOY_ENABLED`) are enabled with owner approval and verified
-  end to end (2026-12-06); customer JavaScript (`CRONLY_JS_LIVE_ACCEPTED`) is off;
-  prose returns 503 because no Anthropic key is set.
-- **Money moved to tally (2026-12-09).** cronly no longer takes deposits or talks to Stripe.
+  (`CRONLY_LAUNCH_APPROVED`) and automatic deployments (`CRONLY_DEPLOY_ENABLED`) are on with
+  the owner's approval; customer JavaScript (`CRONLY_JS_LIVE_ACCEPTED`) is off. Prose runs
+  through devicebasedauth.org's broker and needs no model key here; its eval (L9) is still to do.
+- **Money is in tally (since 2026-12-09).** cronly takes no deposits and never talks to Stripe.
   Users' money and cronly allowances live in tally (`../tally`); cronly meters each charge
-  against a local lease and settles in batches (L3). Until tally is deployed and the `TALLY_KEY`
-  secret is set, every paid operation in production answers 503 `ledger_unavailable` (owner
-  accepted this outage; there were no real balances to move).
+  against a local lease and settles in batches. A live run settled once on 2026-12-13 (L3).
 - **Overall:** all launch code is implemented and tested on main. What remains is owner work:
   remaining live service acceptance, the prose eval and edge protection. The owner's
   Clerk sign-in, Stripe fulfillment and manual/scheduled HTTP execution were verified
@@ -156,7 +152,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [ ] Reconcile meters against the invoices monthly, treating any gap as underpricing ^invoice-reconcile needs:ops who:curt #external
     §4.1.7. Meters are reconciled daily against Cloudflare analytics only.
 - [/] Lower per-run row writes and pass the saving into the price ^S4
-  Worst-case HTTP run is now 33 row writes, 27 DO requests and five Worker invocations, checked by a 456-path audit; run price 79 µ$.
+  Worst-case HTTP run is 35 row writes (two for the tally lease) and 27 DO requests; run price 84 µ$.
   Further reductions remain.
   [Cost model](docs/business/pricing.md#cost-assumptions).
 - [/] devicebasedauth.org integration: device-bound API keys, device sessions, online decisions, account linking over OIDC ^S5 needs:ops who:curt
@@ -189,6 +185,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
     Event data has run_id, and a run that expires sends run.failed (outcome expired). A run refused before it starts sends nothing. Tests: src/site-event-producer.test.js. Not live until ^B3-events-live.
   - [ ] Bump the cronly pin in P2PMFA ^B5-pin
     The work is in ../P2PMFA.
+    Moving the pin needs a passing five-service run (docs/phase2-integration.md there) on clean checkouts of all five repos at the new pins. Not run 2026-12-24: the machine was overloaded.
 - [x] Work down the file size ratchet ^B2
   Per-type limits enforced by the pre-push hook, unit tests and CI (`scripts/check-file-sizes.mjs`); baseline is empty.
 - [/] Vendor integrations with DBA (devicebasedauth.org B12 GH4 §8.2, B17) ^B4
@@ -199,9 +196,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   J8 discovery explicitly advertises deployed service-token support; summary errors also avoid job scans.
   Automatic production deployment is enabled (`CRONLY_DEPLOY_ENABLED=true`, 2026-12-06).
   Shared plan: `../device-based-auth/todo/joined_accounts.md`; further composite phases remain.
-  J7 keys: independent optional `SITE_EVENT_KEYS` keyring, public `/.well-known/jwks.json` (empty when unset) and a fixed-issuer `run.*`/account event signer ([docs/ops/site-events.md](docs/ops/site-events.md)); no producer enabled yet.
-  J7 producer: signed `events.consent` from DBA, prepaid `site_event` (51 µ$) staged in the run settlement, queued delivery with a DBA publish token (one retry); needs `DBA_EVENTS_KEY`.
-  Account events `balance.deposited`, `balance.low` (below $1, re-armed at $1) and `account.link_removed` at `account_event` 69 µ$, each followed by a best-effort DBA event receipt (cache invalidation); no `account.frozen` (cronly never freezes).
+  J7 keys: independent optional `SITE_EVENT_KEYS` keyring, public `/.well-known/jwks.json` (empty when unset) and a fixed-issuer `run.*`/account event signer ([docs/ops/site-events.md](docs/ops/site-events.md)); the keyring is set and published; run events still need `DBA_EVENTS_KEY` (^B3-events-live).
+  J7 producer: signed `events.consent` from DBA, prepaid `site_event` (53 µ$) staged in the run settlement, queued delivery with a DBA publish token (one retry); needs `DBA_EVENTS_KEY`.
+  Account events `balance.deposited`, `balance.low` (below $1, re-armed at $1) and `account.link_removed` at `account_event` 71 µ$, each followed by a best-effort DBA event receipt (cache invalidation); no `account.frozen` (cronly never freezes).
   Progress log moved from STATUS.md: todo/joined_accounts_progress.md
   - [ ] Turn on cronly's site events in production (joined accounts J7) ^B3-events-live who:curt needs:secrets,ops #external
     node scripts/generate-site-event-keys.mjs | gh secret set SITE_EVENT_KEYS --env production --repo curtcox/cronly; set DBA_EVENTS_KEY (DBA key, scope events:issue, cronly.org audience); redeploy; check https://cronly.org/.well-known/jwks.json has a key, then one consented run.finished reaches subetha. docs/ops/site-events.md
@@ -277,11 +274,16 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 - [x] Job credentials for any registered DBA audience, not only the listed services ^job-audiences needs:js,docs,tests who:claude done:2026-12-24
   Issue: https://github.com/curtcox/cronly/issues/5
   Any audience registered at DBA except cronly.org, tally and hosts cronly never calls; its namespace is read from DBA before charging. Tests: src/services/job-identity.test.js, src/executor/job-http.test.js, tests/job-access.spec.js. Not tried against a real third-party site: no todospace instance is deployed.
-- [/] Bring dependencies up to date and clear the open security alerts ^debt-deps who:claude
+- [x] Bring dependencies up to date and clear the open security alerts ^debt-deps who:claude done:2026-12-24
   Done: wrangler, vitest, eslint 10 (flat config), cronstrue, all advisories. Left: @clerk/backend 3; croner 11 needs the owner's decision (it drops '5/15 * * * *' unless sloppyRanges is set, and moves fires on DST-change days); Playwright 1.66 is not urgent.
-- [ ] Remove exports that nothing uses ^debt-dead-code
-- [/] Work the lint baseline back down to zero ^debt-lint-eslint10 needs:js who:claude
+  All advisories cleared; wrangler, vitest, ESLint 10, cronstrue and Clerk 3 are in. croner is ^croner-11; Playwright 1.57 still works and was left.
+- [x] Remove exports that nothing uses ^debt-dead-code who:claude done:2026-12-24
+  Removed tokenCost, costGroups and jobIdentityMetadata; nothing but tests used them.
+- [x] Work the lint baseline back down to zero ^debt-lint-eslint10 needs:js who:claude done:2026-12-24
   ESLint 10 also counts ?. and default parameters as complexity, and .mjs scripts are checked for the first time; scripts/lint-baseline.json holds what that found (2026-12-24).
+  scripts/lint-baseline.json is empty again; the docs build is byte-identical.
+- [ ] Decide whether to move croner from 9 to 11 ^croner-11 who:curt needs:decide
+  croner decides when paid runs fire. Compared 2026-12-24 over 544 expressions: 11 fixes 5L (9 fires every Friday, not the last) and ?, but rejects 5/15 * * * * by default and moves fires on clock-change days. Before moving, check saved jobs for affected expressions.
 
 ## Ecosystem principles
 

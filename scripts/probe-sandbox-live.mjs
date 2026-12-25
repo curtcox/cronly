@@ -6,19 +6,30 @@ import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
+const LIMITS = {
+  'cpu-limit': /CPU|exceeded.*(?:time|resource).*limit/i,
+  'subrequest-limit': /subrequest|too many.*requests/i
+};
+
+function nativeDiagnostic({ runtime_error: error, result }) {
+  if (error?.message) return error.message;
+  return (result?.status === 'success' && JSON.parse(result.return_value)?.native_error) || '';
+}
+
+function verifyIsolation(value, result, index) {
+  const [marker, other] = index === 0 ? ['left', 'right'] : ['right', 'left'];
+  assert.equal(value, marker);
+  assert(result.console.includes(marker));
+  assert(!result.console.includes(other));
+  assert(result.console.includes('«secret:token»'));
+  assert(!JSON.stringify(result).includes('probe-private-marker'));
+}
+
 /** Reject generic action failures: only explicit native-limit diagnostics pass. */
 export function verifyProbe(name, data) {
   assert.equal(data.case, name);
-  if (name === 'cpu-limit' || name === 'subrequest-limit') {
-    const diagnostic =
-      data.runtime_error?.message ||
-      (data.result?.status === 'success' ? JSON.parse(data.result.return_value)?.native_error : '') ||
-      '';
-    assert.match(
-      diagnostic,
-      name === 'cpu-limit' ? /CPU|exceeded.*(?:time|resource).*limit/i : /subrequest|too many.*requests/i,
-      `${name}: native limit rejection missing`
-    );
+  if (Object.hasOwn(LIMITS, name)) {
+    assert.match(nativeDiagnostic(data), LIMITS[name], `${name}: native limit rejection missing`);
     return;
   }
   const results = name === 'isolation' ? data.result : [data.result];
@@ -30,15 +41,7 @@ export function verifyProbe(name, data) {
     if (name === 'cpu-control') assert(Number.isFinite(value) && value > 0);
     if (name.startsWith('native-')) assert.equal(value, true, `${name}: native networking escaped`);
     if (name === 'subrequest-control') assert.equal(value, 200);
-    if (name === 'isolation') {
-      const marker = index === 0 ? 'left' : 'right';
-      const other = index === 0 ? 'right' : 'left';
-      assert.equal(value, marker);
-      assert(result.console.includes(marker));
-      assert(!result.console.includes(other));
-      assert(result.console.includes('«secret:token»'));
-      assert(!JSON.stringify(result).includes('probe-private-marker'));
-    }
+    if (name === 'isolation') verifyIsolation(value, result, index);
   }
 }
 
