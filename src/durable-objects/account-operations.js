@@ -262,7 +262,7 @@ export const accountTransactionOperations = lazyOperationMap(() => ({
       assert(hold.kind === 'run' && hold.job, 'invalid_runtime', 'Runtime requires a job run');
       await object.dispatch(tx, { op: 'job-runtime', name: hold.job, runtime: args.runtime });
     }
-    const settled = await settle(tx, args.id, args.actual);
+    const settled = await settle(tx, args.id, args.actual, Date.now(), args.cpu_ms);
     // Site events (DBA B11 J7) ride the settlement's commit; a replay finds no live hold.
     if (live?.kind === 'run')
       await queueRunEvent(tx, object.env, { hold: live, outcome: args.runtime.last_outcome, alarmBy });
@@ -301,6 +301,13 @@ export const accountOperations = lazyOperationMap(() => ({
       });
     }
     return result;
+  },
+  async 'record-cpu'(object, args) {
+    object.cpuTimes.record(args.id, args.cpu_ms);
+    return {};
+  },
+  async 'run-cpu'(object, args) {
+    return { cpu_ms: object.cpuTimes.read(args.id) };
   },
   async 'sync-jobs'(object) {
     await object.syncJobs();

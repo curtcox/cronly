@@ -53,8 +53,8 @@ it('rejects mixed concurrent logs and unredacted synthetic secrets', () => {
 });
 
 it('accepts CPU times only when each run reports one and they follow the work done', () => {
-  const times = { idle: 2, 'idle-again': 1, waiting: 1, 'busy-20': 40, 'busy-60': 120, 'limit-50': 50, 'limit-200': 200 };
-  const runs = changed => ({ case: 'cpu-time', result: Object.entries({ ...times, ...changed }).map(([name, cpu_ms]) => ({ name, traces: cpu_ms === null ? [] : [{ cpu_ms }] })) });
+  const times = { idle: 2, 'idle-again': 1, waiting: 1, 'busy-20': 40, 'busy-60': 120, 'limit-50': 50, 'limit-200': 200, 'self-call': 1 };
+  const runs = changed => ({ case: 'cpu-time', result: Object.entries({ ...times, ...changed }).map(([name, cpu_ms]) => ({ name, cpu_ms, return_value: '"none"', traces: cpu_ms === null ? [] : [{ cpu_ms }] })) });
   expect(() => verifyProbe('cpu-time', runs())).not.toThrow();
   for (const changed of [{ idle: null }, { idle: undefined }, { waiting: 500 }, { 'busy-60': 30 }, { 'limit-200': 0 }]) expect(() => verifyProbe('cpu-time', runs(changed))).toThrow();
 });

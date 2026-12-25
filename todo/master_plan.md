@@ -210,9 +210,8 @@ outbound allowance. No Workers for Platforms dispatch namespace is used.
 
 Local execution, network denial and gateway counting are verified. Production CPU
 enforcement still requires the live L10 acceptance in [the launch handoff](../docs/ops/launch.md).
-Pricing (§6) charges the **configured** CPU limit per run until measured CPU is
-available per invocation (S2), then charges measured CPU with the configured limit
-as the hold.
+Pricing (§6) holds the CPU limit plus the 2,000 ms Cloudflare allows past it, then charges the
+CPU time a tail reports for the run (S2; details in [pricing](../docs/business/pricing.md)).
 
 Dynamic Worker activation is held on every run and charged once per account/action
 version and UTC execution-claim day. Record paid activation atomically with
@@ -378,7 +377,7 @@ Detailed derivation in [`docs/business/pricing.md`](../docs/business/pricing.md)
 |-----------|-------|----------------------|
 | HTTP run (scheduled, manual, or retry) | 84 µ$ | 50 µ$ + 1 µ$ tally term |
 | Webhook-triggered run | run price + 5 µ$ | run bound + 2 µ$ |
-| JS run | 84 µ$ + ceil(0.05 µ$ × CPU-ms limit) + 5 µ$ per allowed subrequest | HTTP bound + configured CPU + counted gateway |
+| JS run | 84 µ$ + ceil(0.05 µ$ × CPU-ms used, at least 5 µ$) + 5 µ$ per allowed subrequest | HTTP bound + CPU used + counted gateway |
 | JS daily activation | 3,300 µ$ per account/action version/UTC execution day | 2,000 µ$ |
 | Change (create/update/delete action, variable, secret, job, key, trigger) | 100 µ$ | 20 µ$ including billing and audit |
 | Prose request | ceil(1.64 × actual Anthropic token cost) + 500 µ$ | token cost + bookkeeping |

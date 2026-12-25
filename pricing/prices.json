@@ -140,6 +140,10 @@
       "price_microdollars": 0.05,
       "worst_case_cost_microdollars": 0.02
     },
+    "js_cpu_overrun": {
+      "price_microdollars": 100,
+      "worst_case_cost_microdollars": 42
+    },
     "js_subrequest": {
       "price_microdollars": 5,
       "worst_case_cost_microdollars": 2.3

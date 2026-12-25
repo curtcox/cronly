@@ -1,14 +1,17 @@
 import { assert, readJson } from '../utils/errors.js';
 import { signToken } from '../utils/crypto.js';
+import { measuredCpuTime, runUrl } from './cpu-time.js';
 import { redact } from '../services/secrets.js';
 import { javascriptVersion, REDACTION_MODULE, SANDBOX_WRAPPER } from '../services/javascript-package.js';
 
 /** Use a content-addressed isolate, enforced limits and zero native network access. */
 export async function executeJavaScript(execution, context, env, ctx, secrets) {
-  assert(env.LOADER && ctx?.exports?.OutboundGateway, 'sandbox_unavailable', 'Sandbox is not configured', 503);
+  assert(env.LOADER && ctx?.exports?.OutboundGateway && ctx.exports.CpuTail, 'sandbox_unavailable', 'Sandbox is not configured', 503);
   const action = execution.action;
   const version = await javascriptVersion(action);
-  const gateway = ctx.exports.OutboundGateway({ props: { account: context.account.id } });
+  const props = { account: context.account.id };
+  const gateway = ctx.exports.OutboundGateway({ props });
+  const tail = ctx.exports.CpuTail({ props });
   const sandbox = env.LOADER.get(`${context.account.id}:${version}`, async () => ({
     compatibilityDate: '2026-10-30',
     compatibilityFlags: ['no_nodejs_compat', 'no_nodejs_compat_v2', 'nodejs_als', 'disallow_importable_env'],
@@ -18,36 +21,41 @@ export async function executeJavaScript(execution, context, env, ctx, secrets) {
       'redaction.js': REDACTION_MODULE,
       'user.js': action.source
     },
-    env: { GATEWAY: gateway }, globalOutbound: null, limits: { cpuMs: action.cpu_ms, subRequests: action.subrequests + 1 }
+    env: { GATEWAY: gateway }, globalOutbound: null, limits: { cpuMs: action.cpu_ms, subRequests: action.subrequests + 1 }, tails: [tail]
   }));
   const capability = await signToken('eg_', { account: context.account.id, id: context.run.id }, env.TOKEN_SIGNING_KEY);
-  const response = await sandbox
-    .getEntrypoint(null, { limits: { cpuMs: action.cpu_ms, subRequests: action.subrequests + 1 } })
-    .fetch(
-      new Request('https://sandbox/run', {
-        method: 'POST',
-        body: JSON.stringify({
-          capability,
-          context: {
-            vars: execution.vars,
-            secrets,
-            run: context.run,
-            input: execution.input,
-            job: context.job,
-            account: context.account
-          }
-        }),
-        signal: AbortSignal.timeout(60000)
-      })
-    );
-  const output = await readJson(response, 131072);
-  assert(['success', 'failure'].includes(output.status), 'invalid_sandbox_result', 'Invalid sandbox result', 502);
+  const request = new Request(runUrl(context.run.id), {
+    method: 'POST',
+    body: JSON.stringify({
+      capability,
+      context: {
+        vars: execution.vars,
+        secrets,
+        run: context.run,
+        input: execution.input,
+        job: context.job,
+        account: context.account
+      }
+    }),
+    signal: AbortSignal.timeout(60000)
+  });
+  const entrypoint = sandbox.getEntrypoint(null, { limits: { cpuMs: action.cpu_ms, subRequests: action.subrequests + 1 } });
+  let output;
+  try {
+    output = await readJson(await entrypoint.fetch(request), 131072);
+    assert(['success', 'failure'].includes(output.status), 'invalid_sandbox_result', 'Invalid sandbox result', 502);
+  } catch (error) {
+    // A run Cloudflare stopped still used CPU time, which settlement charges.
+    throw Object.assign(error, { cpu_ms: await measuredCpuTime(env, context.account.id, context.run.id) });
+  }
+  const cpu_ms = await measuredCpuTime(env, context.account.id, context.run.id);
   return {
     status: output.status,
     error: output.error ? 'JavaScript action failed' : undefined,
     return_value: redact(String(output.value_text || ''), secrets).slice(0, 8000),
     console: redact(String(output.console || ''), secrets).slice(0, 8000),
     cpu_limit_ms: action.cpu_ms,
+    cpu_ms,
     subrequest_limit: action.subrequests
   };
 }

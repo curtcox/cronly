@@ -52,17 +52,19 @@ it('redacts logs preceding action failure and isolates concurrent secret sets', 
     expect(result).toMatchObject({ status: 'failure', error: 'JavaScript action failed', console: '{"token":"«secret:token»"}\n' });
   }
 });
-it('loads a content-addressed isolate with no network and only the gateway capability', async () => {
+it('loads a content-addressed isolate with no network, only the gateway capability and a CPU tail', async () => {
   let code; let limits;
-  const env = { TOKEN_SIGNING_KEY: 'test', LOADER: { get: vi.fn((id, callback) => ({ getEntrypoint(_name, options) { limits = options.limits; return { async fetch() { code = await callback(); return Response.json({ status: 'success', console: 'private-token', value_text: 'ok' }); } }; } })) } };
-  const gateway = {}; const ctx = { exports: { OutboundGateway: vi.fn(() => gateway) } };
+  const ACCOUNTS = { idFromName: id => id, get: () => ({ fetch: async () => Response.json({ cpu_ms: 12 }) }) };
+  const LOADER = { get: vi.fn((id, callback) => ({ getEntrypoint(_name, options) { limits = options.limits; return { async fetch() { code = await callback(); return Response.json({ status: 'success', console: 'private-token', value_text: 'ok' }); } }; } })) };
+  const env = { TOKEN_SIGNING_KEY: 'test', ACCOUNTS, LOADER };
+  const gateway = {}; const tail = {}; const ctx = { exports: { OutboundGateway: vi.fn(() => gateway), CpuTail: vi.fn(() => tail) } };
   const action = { type: 'javascript', source: 'export default async () => 1', cpu_ms: 100, subrequests: 5 };
   const context = { account: { id: 'a' }, job: { name: 'j' }, run: { id: 'r' } };
   const result = await executeJavaScript({ action, vars: {}, input: {} }, context, env, ctx, { token: 'private-token' });
-  expect(code.globalOutbound).toBe(null); expect(code.env).toEqual({ GATEWAY: gateway }); expect(code.modules['wrapper.js']).toBe(SANDBOX_WRAPPER);
+  expect(code.globalOutbound).toBe(null); expect(code.env).toEqual({ GATEWAY: gateway }); expect(code.tails).toEqual([tail]); expect(ctx.exports.CpuTail).toHaveBeenCalledWith({ props: { account: 'a' } }); expect(code.modules['wrapper.js']).toBe(SANDBOX_WRAPPER);
   expect(code.modules['redaction.js']).toBe(`export ${createRedactor.toString()}`);
   expect(env.LOADER.get.mock.calls[0][0]).toBe(`a:${await javascriptVersion(action)}`);
-  expect(limits).toEqual({ cpuMs: 100, subRequests: 6 }); expect(result.console).toBe('«secret:token»');
+  expect(limits).toEqual({ cpuMs: 100, subRequests: 6 }); expect(result).toMatchObject({ console: '«secret:token»', cpu_ms: 12 });
 });
 it('reserves daily activation before loading and releases it on later invocations', async () => {
   const env = { ENVIRONMENT: 'local' }; env.ACCOUNTS = namespace(AccountDO, env); const call = (op, args) => rpc(env.ACCOUNTS, 'a', op, args);

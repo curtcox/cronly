@@ -1,9 +1,9 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { executeJavaScript } from '../src/executor/javascript.js';
 import { verifyToken } from '../src/utils/crypto.js';
-import { measureCpu } from './sandbox-probe-cpu.js';
+import { measureCpu, probeExports } from './sandbox-probe-cpu.js';
 
-export { ProbeTail, ProbeTraces } from './sandbox-probe-cpu.js';
+export { ProbeAccount, ProbeTail } from './sandbox-probe-cpu.js';
 
 const burn = 'export default () => { let n=0; for(let i=0;i<100000000;i++) n+=Math.sqrt(i); return n; }';
 const isolation = 'export default async ctx => { console.log(ctx.input.marker, { token: ctx.secrets.token }); await ctx.fetch("https://fixture.example/"); return ctx.input.marker; }';
@@ -38,8 +38,7 @@ async function execute(name, env, ctx, marker = name) {
   const action = { type: 'javascript', ...PROBE_CASES[name] };
   const context = { account: { id: 'sandbox-probe' }, job: { name }, run: { id: marker, trigger: 'manual', scheduled_at: new Date().toISOString() } };
   // The only supplied secret is a synthetic marker used to check redaction.
-  return executeJavaScript({ action, vars: {}, input: { marker } }, context, env,
-    { exports: { OutboundGateway: options => ctx.exports.ProbeGateway(options) } }, { token: 'probe-private-marker' });
+  return executeJavaScript({ action, vars: {}, input: { marker } }, context, env, { exports: probeExports(ctx) }, { token: 'probe-private-marker' });
 }
 
 /** Fixed, authenticated, short-lived runtime checks; never accepts customer code. */

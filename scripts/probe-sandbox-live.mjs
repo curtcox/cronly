@@ -27,11 +27,13 @@ function verifyIsolation(value, result, index) {
 
 /** Every run must report its own CPU time once, and that time must follow the work done, not the time taken. */
 function verifyCpuTime(runs) {
-  for (const { name, traces } of runs) {
+  for (const { name, cpu_ms, traces } of runs) {
     assert.equal(traces.length, 1, `${name}: expected one trace`);
-    assert(Number.isFinite(traces[0].cpu_ms), `${name}: CPU time missing`);
+    assert(Number.isFinite(cpu_ms), `${name}: the executor got no CPU time`);
+    assert.equal(cpu_ms, Math.ceil(traces[0].cpu_ms), `${name}: the executor got another CPU time`);
   }
-  const cpu = name => runs.find(run => run.name === name).traces[0].cpu_ms;
+  const cpu = name => runs.find(run => run.name === name).cpu_ms;
+  assert.equal(JSON.parse(runs.find(run => run.name === 'self-call').return_value), 'none', 'Customer code can call its own Worker');
   assert(cpu('waiting') < 50, 'Waiting was counted as CPU time');
   assert(cpu('busy-60') > cpu('busy-20') && cpu('busy-20') > cpu('idle-again'), 'CPU time does not follow the work done');
   for (const limit of [50, 200]) assert(cpu(`limit-${limit}`) >= limit / 2, 'A stopped run did not report its CPU time');
@@ -125,14 +127,16 @@ export async function probeSandbox() {
       `"\n[limits]\ncpu_ms = 1000\n[[worker_loaders]]\nbinding = "LOADER"\n[[ratelimits]]\nname = "PROBE_LIMITER"\n` +
       `namespace_id = "${parseInt(crypto.randomUUID().slice(0, 8), 16)}` +
       `"\nsimple = { limit = 12, period = 60 }\n[observability]\nenabled = false\n` +
-      `[[durable_objects.bindings]]\nname = "TRACES"\nclass_name = "ProbeTraces"\n` +
-      `[[migrations]]\ntag = "v1"\nnew_sqlite_classes = ["ProbeTraces"]\n`
+      `[[durable_objects.bindings]]\nname = "ACCOUNTS"\nclass_name = "ProbeAccount"\n` +
+      `[[migrations]]\ntag = "v1"\nnew_sqlite_classes = ["ProbeAccount"]\n`
   );
   const token = crypto.randomUUID() + crypto.randomUUID();
   const sources = [
     'scripts/sandbox-probe-worker.js',
     'scripts/sandbox-probe-cpu.js',
     'src/executor/javascript.js',
+    'src/executor/cpu-time.js',
+    'src/durable-objects/cpu-times.js',
     'src/services/javascript-package.js',
     'src/services/redaction.js'
   ];

@@ -8,6 +8,9 @@ export const PRICES = Object.freeze({
   readJob: 2,
   jsActivation: 3300,
   jsCpuMs: 0.05,
+  // Held for the 2,000 ms Cloudflare lets a run use past its limit; settlement keeps the measured part.
+  jsCpuOverrun: 100,
+  jsCpuMinimum: 5,
   jsSubrequest: 5,
   proseBase: 500,
   dbaRequest: 7,

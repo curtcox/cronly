@@ -38,9 +38,17 @@ const PRICE_TEXT = {
   ],
   jsCpuMs: [
     'JavaScript CPU',
-    'CPU millisecond of the limit',
-    "Each millisecond of a JavaScript action's configured CPU limit, rounded up per run."
+    'CPU millisecond used',
+    'Each millisecond of CPU time Cloudflare reports for a JavaScript run, rounded up per run. ' +
+      'The whole limit is held first, and is charged if no time is reported.'
   ],
+  jsCpuOverrun: [
+    'JavaScript CPU overrun hold',
+    'run',
+    'Held on top of the CPU limit, because Cloudflare can let a run go about 2 seconds past it. ' +
+      'Only the time used is charged.'
+  ],
+  jsCpuMinimum: ['JavaScript CPU minimum', 'run', 'The least a JavaScript run pays for CPU time, which covers its first 100 ms.'],
   jsSubrequest: [
     'JavaScript subrequest',
     'allowed subrequest',

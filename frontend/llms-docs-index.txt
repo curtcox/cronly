@@ -330,7 +330,9 @@
 - cronly:price/dbaUnattendedCheck: Unattended creator check https://cronly.org/docs/api/prices.html#dbaUnattendedCheck
 - cronly:price/hook: Webhook surcharge https://cronly.org/docs/api/prices.html#hook
 - cronly:price/jsActivation: JavaScript daily activation https://cronly.org/docs/api/prices.html#jsActivation
+- cronly:price/jsCpuMinimum: JavaScript CPU minimum https://cronly.org/docs/api/prices.html#jsCpuMinimum
 - cronly:price/jsCpuMs: JavaScript CPU https://cronly.org/docs/api/prices.html#jsCpuMs
+- cronly:price/jsCpuOverrun: JavaScript CPU overrun hold https://cronly.org/docs/api/prices.html#jsCpuOverrun
 - cronly:price/jsSubrequest: JavaScript subrequest https://cronly.org/docs/api/prices.html#jsSubrequest
 - cronly:price/oneShot: One-shot schedule or cancellation https://cronly.org/docs/api/prices.html#oneShot
 - cronly:price/proseBase: Prose request https://cronly.org/docs/api/prices.html#proseBase

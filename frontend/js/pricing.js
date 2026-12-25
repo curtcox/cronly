@@ -15,8 +15,8 @@ const rows = [
   ['Browser reads, cron explanations, quotes and dry runs', 'Free, rate-limited', 'Bounded fixed operating cost'],
   [
     'JavaScript run',
-    `${p.run} µ$ + ceil(${p.jsCpuMs} × CPU-ms limit) + ${p.jsSubrequest} µ$ per allowed subrequest`,
-    'Base + configured CPU and gateway limits'
+    `${p.run} µ$ + ceil(${p.jsCpuMs} × CPU-ms used), at least ${p.jsCpuMinimum} µ$, + ${p.jsSubrequest} µ$ per allowed subrequest`,
+    'Base + CPU time used + gateway limit'
   ],
   [
     'JavaScript daily activation',
@@ -57,4 +57,6 @@ const bodyRows = rows.map(row => `<tr>${row.map(value => `<td>${e(value)}</td>`)
   </table>
   <p class="note">An hourly HTTP job is approximately ${e(usd(p.run * 720))} per 30 days; an every-minute job is
     approximately ${e(usd(p.run * 43200))}. JavaScript holds the daily activation maximum each run, releasing it
-    after activation is already covered.</p>`;
+    after activation is already covered. It also holds CPU time for the action's limit and ${e(usd(p.jsCpuOverrun))} more,
+    because Cloudflare can let a run go about 2 seconds past its limit. You are charged for the time it reports, or
+    for the whole hold if it reports none.</p>`;

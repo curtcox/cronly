@@ -1,8 +1,16 @@
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
+import { CpuTimes } from '../src/durable-objects/cpu-times.js';
+import { reportCpuTimes } from '../src/executor/cpu-time.js';
 import { executeJavaScript } from '../src/executor/javascript.js';
 
 const burn = millions => `export default () => { let n=0; for(let i=0;i<${millions}e6;i++) n+=Math.sqrt(i); return n; }`;
 const forever = 'export default () => { for(;;) Math.sqrt(Math.random()); }';
+const later = 'export default () => { setTimeout(() => { for(;;) Math.sqrt(Math.random()); }, 0); return 1; }';
+// Reaching its own entrypoint would let a customer's code report a short run under its own id.
+const selfCall =
+  'import * as workers from "cloudflare:workers"; export default async () => { ' +
+  'const own = workers.exports?.default; if (!own) return "none"; ' +
+  'await own.fetch("https://sandbox/run/forged"); return "reached"; }';
 const onRequest = 'export default ctx => { while(ctx.input.loop) Math.sqrt(Math.random()); }';
 /** Each step's runs start together; a source already used runs again in the same loaded Worker. */
 export const CPU_STEPS = Object.freeze([
@@ -23,11 +31,22 @@ export const CPU_STEPS = Object.freeze([
   ['over-100-again', { source: burn(200), cpu_ms: 100, subrequests: 0 }, 1],
   // The same loaded Worker, first idle and then never finishing.
   ['warm', { source: onRequest, cpu_ms: 50, subrequests: 0 }, 1],
-  ['warm-limit-50', { source: onRequest, cpu_ms: 50, subrequests: 0, input: { loop: 'yes' } }, 1]
+  ['warm-limit-50', { source: onRequest, cpu_ms: 50, subrequests: 0, input: { loop: 'yes' } }, 1],
+  ['after-answer', { source: later, cpu_ms: 50, subrequests: 0 }, 1],
+  ['broken', { source: 'export default () => {', cpu_ms: 100, subrequests: 0 }, 1],
+  ['self-call', { source: selfCall, cpu_ms: 100, subrequests: 1 }, 1]
 ]);
 
-/** Holds the traces: the tail runs apart from the request that started the run. */
-export class ProbeTraces extends DurableObject {
+/** Stands in for the account: answers the executor's two CPU operations and keeps every raw trace. */
+export class ProbeAccount extends DurableObject {
+  cpuTimes = new CpuTimes();
+
+  async fetch(request) {
+    const { op, id, cpu_ms } = await request.json();
+    if (op === 'record-cpu') this.cpuTimes.record(id, cpu_ms);
+    return Response.json(op === 'run-cpu' ? { cpu_ms: this.cpuTimes.read(id) } : {});
+  }
+
   async add(traces) {
     for (const trace of traces) await this.ctx.storage.put(`trace:${crypto.randomUUID()}`, { ...trace, received_at: Date.now() });
   }
@@ -37,70 +56,54 @@ export class ProbeTraces extends DurableObject {
   }
 }
 
-/** Keep measurements only. Counting the log lines shows whether a customer's output would reach a tail. */
+/** Reports as production does, and keeps the measurements for the evidence. */
 export class ProbeTail extends WorkerEntrypoint {
   async tail(items) {
-    await this.env.TRACES.getByName('cpu').add(
+    const { account } = this.ctx.props;
+    await reportCpuTimes(items, this.env, account);
+    await this.env.ACCOUNTS.getByName(account).add(
       items.map(item => ({
-        url: item.event?.request?.url,
         id: item.event?.request?.getUnredacted().url.split('/').pop(),
         cpu_ms: item.cpuTime,
         wall_ms: item.wallTime,
         outcome: item.outcome,
         logs: item.logs.length,
-        exceptions: item.exceptions.length,
-        batch: items.length
+        exceptions: item.exceptions.length
       }))
     );
   }
-}
-
-/** The production executor's loader, with a tail attached and the run's id in the internal URL. */
-function tracedLoader(loader, ctx, id) {
-  return {
-    get: (name, code) => {
-      const worker = loader.get(`cpu:${name}`, async () => ({ ...(await code()), tails: [ctx.exports.ProbeTail({})] }));
-      return {
-        getEntrypoint: (...args) => ({
-          fetch: request => worker.getEntrypoint(...args).fetch(new Request(`https://sandbox/run/${id}`, request))
-        })
-      };
-    }
-  };
 }
 
 async function tracedRun(name, { input = {}, ...action }, env, ctx) {
   const id = crypto.randomUUID();
   const context = { account: { id: 'sandbox-probe' }, job: { name }, run: { id, trigger: 'manual', scheduled_at: new Date().toISOString() } };
   const execution = { action: { type: 'javascript', ...action }, vars: {}, input };
-  const exports = { OutboundGateway: options => ctx.exports.ProbeGateway(options) };
   const started = Date.now();
-  let status;
+  let result;
   try {
-    const traced = { ...env, LOADER: tracedLoader(env.LOADER, ctx, id) };
-    ({ status } = await executeJavaScript(execution, context, traced, { exports }, { token: 'probe-private-marker' }));
+    result = await executeJavaScript(execution, context, env, { exports: probeExports(ctx) }, { token: 'probe-private-marker' });
   } catch (error) {
-    status = error.message;
+    result = { status: error.message, cpu_ms: error.cpu_ms };
   }
-  return { name, id, status, limit_ms: action.cpu_ms, elapsed_ms: Date.now() - started, finished_at: Date.now() };
+  const { status, cpu_ms, return_value } = result;
+  return { name, id, status, cpu_ms, return_value, limit_ms: action.cpu_ms, elapsed_ms: Date.now() - started };
 }
 
-/** Run every step, then wait up to 20 seconds for the traces, which arrive after the responses. */
+/** The probe's entrypoints, under the names the production executor asks for. */
+export const probeExports = ctx => ({
+  OutboundGateway: options => ctx.exports.ProbeGateway(options),
+  CpuTail: options => ctx.exports.ProbeTail(options)
+});
+
+/** Run every step through the production executor, then collect the raw traces. */
 export async function measureCpu(env, ctx) {
   const runs = [];
   for (const [name, action, count] of CPU_STEPS) {
     runs.push(...(await Promise.all(Array.from({ length: count }, () => tracedRun(name, action, env, ctx)))));
   }
-  const store = env.TRACES.getByName('cpu');
-  let traces = await store.list();
-  for (let wait = 0; wait < 40 && traces.length < runs.length; wait++) {
-    await new Promise(resolve => setTimeout(resolve, 500));
-    traces = await store.list();
-  }
-  return runs.map(({ id, finished_at, ...run }) => ({
+  const traces = await env.ACCOUNTS.getByName('sandbox-probe').list();
+  return runs.map(({ id, ...run }) => ({
     ...run,
-    traces: traces
-      .filter(trace => trace.id === id)
-      .map(({ id: _id, received_at, url, ...trace }) => ({ ...trace, delay_ms: received_at - finished_at, url_redacted: !url?.endsWith(id) }))
+    traces: traces.filter(trace => trace.id === id).map(({ id: _id, received_at: _at, ...trace }) => trace)
   }));
 }

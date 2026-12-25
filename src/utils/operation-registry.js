@@ -5,21 +5,33 @@ function proofCost(c) {
   return 6 * c.rowWritten + 18 * c.doRequest + 100 * c.workerCpuMs + 150 * c.rowRead + c.storageKBMonth + 0.5 * c.doSecond;
 }
 
+// `measured_cpu_ms` is set only at settlement, once Cloudflare has reported the run's CPU time.
+function javascriptCost(c, action) {
+  const cpu = action.measured_cpu_ms ?? action.cpu_ms + c.jsCpuOverrunMs;
+  // The tail reports the CPU time to the account, which the executor asks for up to four times.
+  const report = 5 * c.doRequest + 4 * c.workerCpuMs;
+  return c.dynamicWorkerDay + c.workerRequest + cpu * c.workerCpuMs + report + action.subrequests * c.jsSubrequest;
+}
+
+function javascriptPrice(p, action) {
+  const held = Math.ceil(action.cpu_ms * p.jsCpuMs) + p.jsCpuOverrun;
+  const cpu = action.measured_cpu_ms === undefined
+    ? held
+    : Math.min(held, Math.max(p.jsCpuMinimum, Math.ceil(action.measured_cpu_ms * p.jsCpuMs)));
+  return p.jsActivation + cpu + action.subrequests * p.jsSubrequest;
+}
+
 function runCost(c, action, hookCost = 0) {
   const base = c.runDoRequests * c.doRequest + c.runRowWrites * c.rowWritten + 6 * c.queueOperation +
     c.runWorkerRequests * c.workerRequest + 20 * c.workerCpuMs + 16 * c.storageKBMonth +
     c.doSecond * 0.2 + 3000 * c.rowRead;
   // For AI actions, the account pays DBA's model charges. Cronly pays for the HTTP run and proofs.
-  const javascript = action.type === 'javascript'
-    ? c.dynamicWorkerDay + c.workerRequest + action.cpu_ms * c.workerCpuMs + action.subrequests * c.jsSubrequest
-    : 0;
+  const javascript = action.type === 'javascript' ? javascriptCost(c, action) : 0;
   return base + (jobAudience(action) ? proofCost(c) : 0) + hookCost + javascript;
 }
 
 function runPrice(p, action, hookPrice = 0) {
-  const javascript = action.type === 'javascript'
-    ? p.jsActivation + Math.ceil(action.cpu_ms * p.jsCpuMs) + action.subrequests * p.jsSubrequest
-    : 0;
+  const javascript = action.type === 'javascript' ? javascriptPrice(p, action) : 0;
   return p.run + (jobAudience(action) ? p.dbaJobProof : 0) + hookPrice + javascript;
 }
 

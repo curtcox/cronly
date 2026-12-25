@@ -60,6 +60,10 @@ export function priceList() {
         price_microdollars: PRICES.jsCpuMs,
         worst_case_cost_microdollars: COST_POLICY.workerCpuMs
       },
+      js_cpu_overrun: {
+        price_microdollars: PRICES.jsCpuOverrun,
+        worst_case_cost_microdollars: COST_POLICY.jsCpuOverrunMs * COST_POLICY.workerCpuMs
+      },
       js_subrequest: {
         price_microdollars: PRICES.jsSubrequest,
         worst_case_cost_microdollars: COST_POLICY.jsSubrequest

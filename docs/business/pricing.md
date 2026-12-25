@@ -30,16 +30,27 @@ CI warns on any price above the 50% ceiling (`npm run check:price-ceiling`).
 | devicebasedauth.org linking | 59 µ$ (`dbaLink`): first link pays on verified completion; later links pay at start; unlink free | 35 µ$ (15 µ$ DBA sign-in charge + 20 µ$ base change) |
 | One-shot schedule or cancellation | 58 µ$ (`oneShot`) + 7 µ$ per DBA verification when applicable; execution reserved separately | 34 µ$ (plus DBA verification when applicable) |
 | Single-object session reads (Clerk, DBA sign-in, device session), cron explain, quotes, dry runs | Free, rate-limited | Measured below: 0.34–2.30 µ$ vs. 3.15 µ$ to meter; unfiltered `GET /api/runs` is metered for every session |
-| JavaScript run | 84 µ$ + ceil(0.05 × CPU-ms limit) + 5 µ$ × allowed subrequests | base + configured CPU + counted gateway |
+| JavaScript run | 84 µ$ + ceil(0.05 × CPU-ms used), at least 5 µ$, + 5 µ$ × allowed subrequests; holds the CPU limit + 100 µ$ | base + CPU used (at most the limit + 2,100 ms) + 0.83 µ$ to report it + counted gateway |
 | JS daily activation | 3,300 µ$ on first invocation of each action version per UTC day | 2,000 µ$ provider activation |
 | Prose | 500 µ$ per request (owner 2026-12-14); the model and devicebasedauth.org's broker fee are paid by the user's provider link or DBA balance | ≤ 64 µ$ (holds, account reads and tool fan-out, up to three signed broker calls, six verifications) |
 | Prose access setup, approval check, renewal | 102 µ$ each (`dbaJob`) | as job access |
 
 Every JS invocation holds the activation maximum. Later invocations of that same
 account/action version/day release the activation portion. Both code and sandbox
-configuration contribute to the content hash. CPU is billed at the configured limit
-until per-invocation measured CPU is available (S2). Retries are separately reserved
+configuration contribute to the content hash. Retries are separately reserved
 and charged as runs. Queue redelivery never repeats a claimed outbound operation.
+
+**CPU time is charged as measured** (owner 2026-12-25). Cloudflare stops a run at its limit plus
+about 2,000 ms ([measured](../acceptance/2026-12-25.md)), so each run holds its limit and
+`jsCpuOverrun` (100 µ$, 2,000 ms). A tail on the sandbox gives the account the CPU time Cloudflare
+reports, and settlement releases the rest. `jsCpuMinimum` (5 µ$, 100 ms) keeps the shortest runs above
+the floor, which `src/utils/pricing.test.js` checks for every measured time.
+
+- A run whose time does not arrive within 5 seconds is charged the whole CPU hold. A lower charge would
+  let work left running after the answer go unpaid. All 39 runs measured reported within half a second.
+- Runs of one action version that overlap can each report some of the other's CPU time, up to 2.5 times
+  their own. They always belong to the same account, and neither can exceed its hold.
+- The time waits in the account object's memory. A stored row (1 µ$) would need a 200 ms minimum.
 
 Activation uses the UTC day when execution is claimed, even if the reservation was
 made before midnight. Job/key budgets still use the original reserved day/month.

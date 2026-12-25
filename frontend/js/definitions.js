@@ -158,7 +158,7 @@ function maximumRunPrice(action) {
   );
   const broker = action.type === 'ai' || action.type === 'agent_session' || hasDbaHeader;
   const jsPrice = action.type === 'javascript'
-    ? p.jsActivation + Math.ceil(action.cpu_ms * p.jsCpuMs) + action.subrequests * p.jsSubrequest
+    ? p.jsActivation + Math.ceil(action.cpu_ms * p.jsCpuMs) + p.jsCpuOverrun + action.subrequests * p.jsSubrequest
     : 0;
   return p.run + (broker ? p.dbaJobProof : 0) + jsPrice;
 }
@@ -180,7 +180,8 @@ export function updateJobPrice() {
   const hook = maximum + state.deployment.prices.hook;
   const jsNote = action.type === 'javascript'
     ? ` Includes ${state.deployment.prices.jsActivation.toLocaleString()} µ$ daily activation, ` +
-      'held each run and released if this account/action version is already covered for that UTC day.'
+      'held each run and released if this account/action version is already covered for that UTC day. ' +
+      'CPU time is held for the limit and 2 seconds more; the part a run does not use is released.'
     : '';
   output.textContent = `${maximum.toLocaleString()} µ$ (${usd(maximum)})`;
   $('#job-hook-price').textContent = `${hook.toLocaleString()} µ$ (${usd(hook)})`;
@@ -202,7 +203,8 @@ export function updateJsPrice() {
   }
   const max = usd(maximumRunPrice({ type: 'javascript', cpu_ms: cpu, subrequests: sub }));
   $('#js-price').textContent =
-    `Maximum per run: ${max}. Includes ${usd(p.jsActivation)} activation, charged only on the first use of this version per UTC day.`;
+    `Maximum per run: ${max}. Includes ${usd(p.jsActivation)} activation, charged only on the first use of this version per UTC day. ` +
+    'CPU time a run does not use is not charged.';
 }
 
 function scriptUsageSection(kind, name) {

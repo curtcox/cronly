@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import { price, passesFloor, passesCeiling, margin, MARGIN_CEILING, PRICES } from './pricing.js';
-import { COST_POLICY, worstCaseCost, DBA_MAX_VERIFICATIONS, dbaVerifications } from './cost-policy.js';
+import { COST_POLICY, worstCaseCost, DBA_MAX_VERIFICATIONS, dbaVerifications, ledgerTerm } from './cost-policy.js';
 import { OPERATIONS } from './operation-registry.js';
 it('keeps every price above the cost floor, including JS extremes', () => {
   for (const [op, rule] of Object.entries(OPERATIONS)) {
@@ -19,6 +19,24 @@ it('keeps every price above the cost floor, including JS extremes', () => {
   // Prose is a flat fee (DBA B13): tokens and DBA's broker fee are paid outside cronly.
   expect(price('prose')).toBe(PRICES.proseBase);
   for (let dba = 0; dba <= DBA_MAX_VERIFICATIONS; dba++) expect(passesFloor('prose', {}, { dba }), `prose with ${dba} verifications`).toBe(true);
+});
+it('keeps every charge for measured CPU time above the floor, with and without the daily activation', () => {
+  const below = [];
+  for (const op of /** @type {const} */ (['run', 'hook'])) for (const options of [{}, { dba: true }, { dba: DBA_MAX_VERIFICATIONS }, { dba: true, unattended: true }]) {
+    for (const subrequests of [0, 1, 50]) for (const cpu_ms of [10, 100, 1000, 30000]) {
+      const limit = { type: 'javascript', cpu_ms, subrequests };
+      // Every millisecond up to 2.2 seconds, then every 97th up to the latest stop.
+      const times = Array.from({ length: Math.min(cpu_ms, 100) + COST_POLICY.jsCpuOverrunMs + 1 }, (_, ms) => ms);
+      for (let ms = times.length; ms <= cpu_ms + COST_POLICY.jsCpuOverrunMs; ms += 97) times.push(ms);
+      for (const measured_cpu_ms of [undefined, ...times]) for (const [paid, spent] of [[0, 0], [PRICES.jsActivation, COST_POLICY.dynamicWorkerDay]]) {
+        const action = { ...limit, measured_cpu_ms };
+        const charge = price(op, action, options) - paid;
+        const cost = COST_POLICY.minimumMargin * (Math.ceil(worstCaseCost(op, action, options) - spent) + ledgerTerm(charge));
+        if (charge * COST_POLICY.revenueKept < cost || charge > price(op, limit, options) - paid) below.push({ op, options, action, charge });
+      }
+    }
+  }
+  expect(below).toEqual([]);
 });
 it('keeps prices above the floor for work started by a devicebasedauth.org credential (S5)', () => {
   // Hooks are public (trigger tokens), so no DBA credential is verified for them.

@@ -1,5 +1,5 @@
 import { worstCaseCost, COST_POLICY } from '../utils/cost-policy.js';
-import { PRICES } from '../utils/pricing.js';
+import { price, PRICES } from '../utils/pricing.js';
 import { operationRule } from '../utils/operation-registry.js';
 import { assert } from '../utils/errors.js';
 import { accountMoney, accountMetric, updateAccountMetric } from './account-money.js';
@@ -77,12 +77,21 @@ export async function reserve(tx, args, now = Date.now(), activity) {
   if (!alarm || alarm > hold.expires_at) await tx.setAlarm(hold.expires_at);
   return hold;
 }
-/** Settle once, releasing unused credit. Expired holds are charged in full. */
-export async function settle(tx, id, actual, now = Date.now()) {
+/**
+ * Settle once, releasing unused credit. Expired holds are charged in full, and so is the CPU time
+ * of a JavaScript run unless `cpuMs` says what Cloudflare measured.
+ * @param {any} tx
+ * @param {string} id
+ * @param {number} actual
+ * @param {number} [now]
+ * @param {number} [cpuMs]
+ */
+export async function settle(tx, id, actual, now = Date.now(), cpuMs) {
   money(actual);
+  if (cpuMs !== undefined) money(cpuMs);
   const hold = await getHold(tx, id) || await tx.get(`receipt:${id}`);
   assert(hold, 'unknown_hold', 'Reservation not found', 404);
-  return settleReservation(tx, hold, actual, now);
+  return settleReservation(tx, hold, actual, now, { cpuMs });
 }
 /** Bill work completed in this transaction, without writing a transient hold or alarm. */
 export async function charge(tx, args, now = Date.now()) {
@@ -90,16 +99,23 @@ export async function charge(tx, args, now = Date.now()) {
   const rule = operationRule(args.kind);
   assert(rule?.billing === 'charge' && !rule.ledgerKind, 'invalid_charge', 'External work requires a durable reservation');
   const hold = await reservation(tx, args, now, true);
-  return settleReservation(tx, hold, hold.amount, now, !hold.duplicate);
+  return settleReservation(tx, hold, hold.amount, now, { immediate: !hold.duplicate });
 }
-async function settleActivationMaximum(tx, hold, actual, now) {
-  let maximum = hold.actual_price ?? hold.amount;
+/** The held CPU time a JavaScript run did not use. */
+function unusedCpu(hold, cpuMs) {
+  const action = hold.execution?.action;
+  if (cpuMs === undefined || action?.type !== 'javascript') return 0;
+  return price('run', action) - price('run', { ...action, measured_cpu_ms: cpuMs });
+}
+
+async function settleActivationMaximum(tx, hold, actual, now, unused) {
+  let maximum = (hold.actual_price ?? hold.amount) - unused;
   if (!hold.activation_day) return maximum;
   const activationKey = `activation:${hold.execution.version}:${hold.activation_day}`;
   // Concurrent claims each retain the full hold until one activation is paid.
   // A refunded/braked claim must not give later executions a free activation.
   if (await tx.get(activationKey)) {
-    maximum = Math.min(maximum, hold.amount - PRICES.jsActivation);
+    maximum = Math.min(maximum, hold.amount - unused - PRICES.jsActivation);
   } else if (Math.min(hold.amount, actual, maximum) >= PRICES.jsActivation) {
     await tx.put(activationKey, { created_at: now });
   }
@@ -124,14 +140,13 @@ async function commitTallySettlement(tx, hold, amount, now, immediate) {
   }
 }
 
-function estimateSettlementCost(hold, amount, maximum) {
+function estimateSettlementCost(hold, amount, activationPaid, cpuMs) {
   if (hold.kind === 'prose') return amount > 0 ? worstCaseCost('prose') : 0;
   const operation = hold.kind === 'run' && hold.execution?.trigger === 'webhook' ? 'hook' : hold.kind;
-  const base = worstCaseCost(operation, hold.execution?.action || { job_count: hold.read_job_count || 0 }, {
-    dba: hold.dba
-  });
+  const action = hold.execution?.action || { job_count: hold.read_job_count || 0 };
+  const base = worstCaseCost(operation, { ...action, measured_cpu_ms: cpuMs }, { dba: hold.dba });
   const discountedActivation =
-    hold.execution?.action?.type === 'javascript' && maximum < hold.amount ? COST_POLICY.dynamicWorkerDay : 0;
+    action.type === 'javascript' && activationPaid ? COST_POLICY.dynamicWorkerDay : 0;
   return base - discountedActivation;
 }
 
@@ -148,8 +163,7 @@ async function updatedBudgetSpent(tx, metric, hold, period, amount) {
   return budget_spent;
 }
 
-async function recordSettlementMetrics(tx, state, hold, amount, maximum) {
-  const estimate = Math.ceil(estimateSettlementCost(hold, amount, maximum));
+async function recordSettlementMetrics(tx, state, hold, amount, estimate) {
   const jobGroup = hold.job || hold.kind || 'other';
   const actionGroup = hold.action || hold.kind || 'other';
   const runIncrement = hold.kind === 'run' ? 1 : 0;
@@ -172,17 +186,26 @@ async function recordSettlementMetrics(tx, state, hold, amount, maximum) {
   }
 }
 
-async function settleReservation(tx, hold, actual, now, immediate = false) {
+/**
+ * @param {any} tx
+ * @param {any} hold
+ * @param {number} actual
+ * @param {number} now
+ * @param {{ immediate?: boolean, cpuMs?: number }} [options]
+ */
+async function settleReservation(tx, hold, actual, now, { immediate = false, cpuMs } = {}) {
   if (hold.settled) return hold;
   const id = hold.id;
-  const maximum = await settleActivationMaximum(tx, hold, actual, now);
+  const unused = unusedCpu(hold, cpuMs);
+  const maximum = await settleActivationMaximum(tx, hold, actual, now, unused);
   const amount = Math.min(hold.amount, actual, maximum);
   const state = await accountMoney(tx);
   // The charge lands in this same commit. Holds from before tally have no lease to commit to.
   await commitTallySettlement(tx, hold, amount, now, immediate);
   const compact = state.holds?.some(item => item.id === id);
   if (compact) state.holds = state.holds.filter(item => item.id !== id);
-  await recordSettlementMetrics(tx, state, hold, amount, maximum);
+  const estimate = Math.ceil(estimateSettlementCost(hold, amount, maximum < hold.amount - unused, cpuMs));
+  await recordSettlementMetrics(tx, state, hold, amount, estimate);
   // The compact holds and the active summaries commit together with the charge.
   await tx.put('balance', state);
   const { execution: _execution, ...receipt } = hold;

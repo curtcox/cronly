@@ -248,13 +248,17 @@ assert(details.find(result => result.run.job === 'gateway').run.return_value.inc
 assert.equal(details.find(result => result.run.job === 'gateway').run.subrequests, 1);
 for (const name of ['http', 'constructor', 'js', 'gateway', 'shared-left', 'shared-right'])
   assert.equal(runs.find(r => r.job === name).status, 'success', `${name} did not succeed`);
-const sharedRuns = runs.filter(run => ['js', 'shared-left', 'shared-right'].includes(run.job));
-const jsMaximum = price('run', { type: 'javascript', cpu_ms: 100, subrequests: 0 });
+const sharedRuns = details.map(result => result.run).filter(run => ['js', 'shared-left', 'shared-right'].includes(run.job));
+// Local workerd reports a trace for each run, so these are charged for the time used, not the limit.
+const jsRuns = details.map(result => result.run).filter(run => run.cpu_limit_ms);
+for (const run of jsRuns) assert(Number.isSafeInteger(run.cpu_ms), `${run.job}: CPU time was not reported`);
+const jsPrice = run => price('run', { type: 'javascript', cpu_ms: 100, subrequests: 0, measured_cpu_ms: run.cpu_ms });
+const jsPrices = runs => runs.reduce((sum, run) => sum + jsPrice(run), 0);
 assert.equal(
   sharedRuns.reduce((sum, run) => sum + run.cost_microdollars, 0),
-  3 * jsMaximum - 2 * PRICES.jsActivation
+  jsPrices(sharedRuns) - 2 * PRICES.jsActivation
 );
-assert.equal(sharedRuns.filter(run => run.cost_microdollars === jsMaximum).length, 1);
+assert.equal(sharedRuns.filter(run => run.cost_microdollars === jsPrice(run)).length, 1);
 for (const name of ['blocked'])
   assert.equal(runs.find(r => r.job === name).status, 'failure', `${name} escaped sandbox limits`);
 const retryRuns = details.filter(result => result.run.job === 'retry').map(result => result.run);
@@ -264,7 +268,7 @@ assert.equal(retryRuns.find(run => run.id.endsWith(':retry')).status, 'success')
 assert(retryRuns.find(run => run.status === 'success').return_value.includes('acceptance-event'));
 assert.equal(
   retryRuns.reduce((sum, run) => sum + run.cost_microdollars, 0),
-  2 * price('run', { type: 'javascript', cpu_ms: 100, subrequests: 0 }) - PRICES.jsActivation
+  jsPrices(retryRuns) - PRICES.jsActivation
 );
 assert(retryRuns.every(run => !Object.hasOwn(run, 'retry') && !Object.hasOwn(run, 'completion')));
 const account = await api('/api/account');
@@ -317,7 +321,8 @@ assert.deepEqual((await api('/api/runs?job=no-budget')).items, pauses);
 // job sorts before the balance-paused one, so successful resumption also proves
 // the batch preserved the earlier job's pause instead of reconfiguring it.
 const recoveryApi = localClient(`recovery-${crypto.randomUUID()}`);
-await recoveryApi('/api/dev/deposit', 'POST', { amount_microdollars: 400 }, 'fund');
+// After three changes one run is still affordable, so its zero budget refuses it. A fourth leaves too little.
+await recoveryApi('/api/dev/deposit', 'POST', { amount_microdollars: 3 * PRICES.change + PRICES.run }, 'fund');
 await recoveryApi('/api/actions/ping', 'PUT', { url: 'https://example.com' });
 await recoveryApi('/api/jobs/budget', 'PUT', { action: 'ping', cron: null, budget: { day: 0 } });
 await recoveryApi('/api/jobs/resume', 'PUT', { action: 'ping', cron: '0 0 1 1 *' });
@@ -328,7 +333,8 @@ assert.equal(
   'insufficient_balance'
 );
 const recoveryBefore = await recoveryApi('/api/account');
-assert.equal(recoveryBefore.balance_microdollars, 0);
+const recoveryLeft = PRICES.run - PRICES.change;
+assert.equal(recoveryBefore.balance_microdollars, recoveryLeft);
 await recoveryApi('/api/dev/deposit', 'POST', { amount_microdollars: 1000 }, 'recover');
 await recoveryApi('/api/dev/deposit', 'POST', { amount_microdollars: 1000 }, 'recover');
 const recoveryDeadline = Date.now() + 10000;
@@ -341,7 +347,7 @@ do {
 } while (Date.now() < recoveryDeadline);
 assert.equal(recovered.job_runtime.resume.paused, null);
 assert(recovered.job_runtime.resume.next_fire > Date.now());
-assert.equal(recovered.balance_microdollars, 1000);
+assert.equal(recovered.balance_microdollars, recoveryLeft + 1000);
 assert.equal(recovered.held_microdollars, 0);
 assert.equal((await recoveryApi('/api/runs?job=budget')).items.length, 1);
 assert.equal((await recoveryApi('/api/runs?job=resume')).items.length, 1);
@@ -384,7 +390,7 @@ do {
   await new Promise(resolve => setTimeout(resolve, 1000));
 } while (Date.now() < inputAt + 30000);
 assert.equal(inputAccount.job_runtime['needs-input'].paused, 'missing_input');
-assert.equal(inputAccount.balance_microdollars, 800);
+assert.equal(inputAccount.balance_microdollars, 1000 - 2 * PRICES.change);
 assert.equal(inputAccount.held_microdollars, 0);
 const inputPauses = (await inputApi('/api/runs?job=needs-input')).items;
 assert.equal(inputPauses.length, 1);

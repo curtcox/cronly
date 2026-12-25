@@ -5,6 +5,8 @@ export const COST_POLICY = Object.freeze({
   doSecond: 1.5625, rowWritten: 1, rowRead: 0.001, storageKBMonth: 0.2,
   queueOperation: 0.40, dynamicWorkerDay: 2000,
   hookOverhead: 2, jsSubrequest: 2.3,
+  // Cloudflare stopped runs up to 2,049 ms past their limit (docs/acceptance/2026-12-25.md).
+  jsCpuOverrunMs: 2100,
   changeBase: 20, readBase: 12, readPerJob: 1.2,
   revenueKept: 0.92, minimumMargin: 1.5,
   maxJobs: 100, newAccountMaxJobs: 10, concurrency: 10,

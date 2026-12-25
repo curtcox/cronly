@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
+import { installSandbox, withFakeTimers } from '../../test-utils/sandbox.js';
 import { rpc } from '../rpc/rpc.js';
 import { price } from '../utils/pricing.js';
 import { consume } from './consumer.js';
@@ -17,11 +18,11 @@ for (const stop of ['operator', 'analytics']) for (const type of ['http', 'javas
       const env = {
         ENVIRONMENT: 'local', TOKEN_SIGNING_KEY: 'test',
         RUN_QUEUE: { send: async body => messages.push(body) },
-        OUTBOUND_FETCH: vi.fn(async () => new Response('ok')),
-        LOADER: { get: vi.fn(() => ({ getEntrypoint: () => ({ fetch: invoke }) })) }
+        OUTBOUND_FETCH: vi.fn(async () => new Response('ok'))
       };
       env.ACCOUNTS = namespace(AccountDO, env); env.JOBS = namespace(JobDO, env);
-      const ctx = { exports: { OutboundGateway: () => ({}) } };
+      const ctx = installSandbox(env, invoke, { cpuTime: null });
+      const load = vi.spyOn(env.LOADER, 'get');
       const account = (op, args) => rpc(env.ACCOUNTS, 'a', op, args);
       const action = type === 'http'
         ? { url: 'https://example.com', ...(hold === 'standalone' ? { method: 'POST', body: 'x'.repeat(9000) } : {}) }
@@ -71,7 +72,7 @@ for (const stop of ['operator', 'analytics']) for (const type of ['http', 'javas
       }
       await consume(message, env, ctx); await consume(message, env, ctx);
       expect(ack).toHaveBeenCalledTimes(2);
-      expect(env.OUTBOUND_FETCH).not.toHaveBeenCalled(); expect(env.LOADER.get).not.toHaveBeenCalled();
+      expect(env.OUTBOUND_FETCH).not.toHaveBeenCalled(); expect(load).not.toHaveBeenCalled();
       if (stop === 'operator') expect(safety).not.toHaveBeenCalled();
       expect(messages).toHaveLength(1);
       expect(await rpc(env.JOBS, 'a:j', 'run', { id: 'r' })).toMatchObject({ status: 'failure', cost_microdollars: 0, error: 'Paused by cost safety brake' });
@@ -84,7 +85,7 @@ for (const stop of ['operator', 'analytics']) for (const type of ['http', 'javas
       delete env.COST_SAFETY_HARD_STOP;
       safety.mockImplementation(async () => Response.json({ brake: false }));
       await rpc(env.JOBS, 'a:next', 'start', { id: 'actual', input: {}, trigger: 'manual' });
-      await consume({ body: messages[1], ack() {} }, env, ctx);
+      await withFakeTimers(vi, consume({ body: messages[1], ack() {} }, env, ctx));
       expect(await rpc(env.JOBS, 'a:next', 'run', { id: 'actual' })).toMatchObject({ status: 'success', cost_microdollars: price('run', action) });
       expect(type === 'http' ? env.OUTBOUND_FETCH : invoke).toHaveBeenCalledOnce();
       expect(await account('account')).toMatchObject({ balance_microdollars: before.balance_microdollars - price('run', action), held_microdollars: 0 });

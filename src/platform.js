@@ -2,9 +2,17 @@ import { WorkerEntrypoint } from 'cloudflare:workers';
 import { verifyToken } from './utils/crypto.js';
 import { doRpc } from './rpc/rpc-client.js';
 import { assert, errorResponse } from './utils/errors.js';
+import { reportCpuTimes } from './executor/cpu-time.js';
 import { destinationHostname, validateDestination } from './services/destinations.js';
 export { default } from './index.js';
 export { AccountDO, JobDO, SafetyDO, DbaLinkDO, DomainProofDO, DbaRevocationsDO, DbaReplayCacheDO, API_ROUTES } from './index.js';
+
+/** Hears how much CPU time each sandboxed run of one account used, which Cloudflare reports only to a tail. */
+export class CpuTail extends WorkerEntrypoint {
+  async tail(items) {
+    await reportCpuTimes(items, this.env, this.ctx.props.account);
+  }
+}
 
 /** Only capability passed to a sandbox; all native network access is disabled. */
 export class OutboundGateway extends WorkerEntrypoint {

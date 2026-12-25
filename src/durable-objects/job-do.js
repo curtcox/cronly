@@ -283,6 +283,7 @@ export class JobDO {
     const receipt = await doRpc(this.env, 'ACCOUNTS', settings.account, 'settle', {
       id: args.id,
       actual: outcome.charge_microdollars ?? run.reserved_microdollars,
+      cpu_ms: outcome.cpu_ms,
       runtime: this.runtime({ ...settings, last_outcome: outcome.status })
     });
     const result = finishedRun(run, outcome, receipt);
