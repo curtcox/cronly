@@ -98,12 +98,12 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   [Deployment acceptance](docs/acceptance/2026-12-06.md).
   Remaining (owner): publish the Google OAuth app (External / Testing today), Clerk webhook delivery evidence, live JS and the broader HTTP/L9/L12 acceptance checks.
   [Procedure](docs/ops/launch.md#first-single-user-validation).
-- [ ] Cover the 2,000 ms of CPU Cloudflare allows past a JavaScript action's limit ^js-cpu-overrun needs:js,decide
+- [/] Cover the 2,000 ms of CPU Cloudflare allows past a JavaScript action's limit ^js-cpu-overrun needs:js,decide who:claude
   Up to 40 µ$ a run that `worstCaseCost` leaves out: a repeat run with a 10 ms limit costs up to 90.4 µ$ and leaves 78.2 µ$ of its price ([measured](docs/acceptance/2026-12-25.md)). Fix before `CRONLY_JS_LIVE_ACCEPTED` (^L10): raise the price, or hold the extra and charge measured time (^S2).
 
 ## Soon after launch
 
-- [ ] Charge measured JS CPU instead of the configured limit ^S2
+- [/] Charge measured JS CPU instead of the configured limit ^S2 who:claude
   §3.4; needs per-invocation CPU data.
   Confirmed live 2026-12-25: a tail reports each run's `cpuTime` once, within half a second ([results](docs/acceptance/2026-12-25.md)). Next: decide the charge (a cap for overlapping runs, a minimum for 0 ms), then settle late from it.
   The probe is done; what is left changes prices, so it waits for a decision.
