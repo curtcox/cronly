@@ -176,5 +176,6 @@ this repository. Remove an entry when it is fixed.
   PRINCIPLES.md.
 
 Every section has been audited (`docs/acceptance/2026-12-25.md`). Two findings wait for the owner's
-decision and are not approved deviations: records and definitions are kept without rent (§4.1.4), and
-the Cloudflare runtime has no adapter (§3.3.2). Task: `^rent-decision`.
+decision and are not approved deviations: receipts and audit rows are kept without rent (§4.1.4), and
+the Cloudflare runtime has no adapter (§3.3.2). Task: `^rent-decision`. Definitions also pay no rent yet;
+the owner decided to store them on hashbin.org and rebill the charge. Task: `^hashbin-storage`.
