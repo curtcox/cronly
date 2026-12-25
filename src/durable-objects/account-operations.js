@@ -10,6 +10,7 @@ import {
   rearmLowBalance
 } from './site-event-outbox.js';
 import { visibleJobs } from '../services/job-patterns.js';
+import { revokeEvenUnfunded } from '../services/unfunded-revocation.js';
 import { assert } from '../utils/errors.js';
 import { lazyOperationMap } from '../utils/do-operation.js';
 import { meterQuote } from '../utils/pricing.js';
@@ -184,7 +185,7 @@ export const accountTransactionOperations = lazyOperationMap(() => ({
       'Unknown change operation'
     );
     const op = args.operation || 'change';
-    if (args.dry_run) return meterQuote(op);
+    if (args.dry_run) return meterQuote(op, { units: args.waived ? 0 : 1 });
     const prior = await tx.get(`receipt:${args.id}`);
     if (prior) {
       assert(
@@ -194,6 +195,10 @@ export const accountTransactionOperations = lazyOperationMap(() => ({
         409
       );
       return prior.change_response || { cost_microdollars: prior.charged };
+    }
+    if (args.waived) {
+      if (!args.repeated) await tx.put(`audit:${Date.now()}:${args.id}`, { id: args.id, kind: 'trigger', created_at: Date.now() });
+      return { cost_microdollars: 0, balance_microdollars: (await funds(tx)).balance_microdollars };
     }
     // Bind the intended trigger settings before the cross-object reply.
     // JobDO can then recover a failed write, but cannot apply different
@@ -301,6 +306,9 @@ export const accountOperations = lazyOperationMap(() => ({
       });
     }
     return result;
+  },
+  async 'revoke-key'(object, args) {
+    return revokeEvenUnfunded(waived => object.funded(tx => object.dispatch(tx, { ...args, waived })));
   },
   async 'record-cpu'(object, args) {
     object.cpuTimes.record(args.id, args.cpu_ms);

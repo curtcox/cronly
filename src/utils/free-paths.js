@@ -153,8 +153,8 @@ export const FREE_PATHS = Object.freeze({
   dba_link_unlink: {
     routes: ['DELETE /api/dba/link'],
     workerRequests: 1,
-    doRequests: 8,
-    rowWrites: 5,
+    doRequests: 9,
+    rowWrites: 6,
     cpuMs: 5,
     dbaLogin: 0,
     category: 'prepaid_or_security',
@@ -164,13 +164,35 @@ export const FREE_PATHS = Object.freeze({
   account_close: {
     routes: ['DELETE /api/account'],
     workerRequests: 1,
-    doRequests: 5,
-    rowWrites: 6,
+    doRequests: 6,
+    rowWrites: 7,
     cpuMs: 10,
     dbaLogin: 0,
     category: 'prepaid_or_security',
     covered: 'margin on paid operations (must work at zero balance so users can always leave)',
     bound: 'ACCOUNT_SESSION; at most once per account'
+  },
+  unfunded_revocation: {
+    routes: ['DELETE /api/keys/:id', 'DELETE /api/jobs/:name/triggers/:id (only when the charge cannot be collected)'],
+    workerRequests: 1,
+    doRequests: 8,
+    rowWrites: 5,
+    cpuMs: 5,
+    dbaLogin: 0,
+    category: 'prepaid_or_security',
+    covered: 'margin on the paid creation (71 µ$ each); a leaked credential must be revocable at zero balance (§10.2)',
+    bound: 'one per paid credential, and per-account rate:api (120/min)'
+  },
+  auth_logout: {
+    routes: ['POST /api/auth/logout'],
+    workerRequests: 1,
+    doRequests: 4,
+    rowWrites: 21,
+    cpuMs: 5,
+    dbaLogin: 0,
+    category: 'prepaid_or_security',
+    covered: 'margin on paid operations (everywhere: ends up to 20 sign-ins, whose rows would be deleted at expiry anyway)',
+    bound: 'per-account rate:api (120/min) and at most 20 live sign-ins'
   },
   dba_security_webhooks: {
     routes: ['POST /api/dba/events', 'POST /api/dba/leaked-keys'],

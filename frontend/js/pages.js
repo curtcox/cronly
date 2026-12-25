@@ -11,12 +11,19 @@ const KEY_SCOPES = ['account:read', 'read', 'run', 'change', 'prose', 'secrets:w
 const ACCOUNT_SESSION_NOTE =
   'Signed in with a device key: create and revoke API keys, and change the devicebasedauth.org link, from a regular sign-in.';
 
+/** Without money the dashboard still opens; any other failure says what went wrong. */
+function runsUnavailable(error) {
+  return error.status === 402 || error.code === 'dba_link_required'
+    ? { items: [], note: 'Unfiltered cross-job run scans are metered. Add money in tally or filter by a single job in Runs (free).' }
+    : { items: [], note: `Run history could not be loaded: ${error.message}` };
+}
+
 export async function dashboard() {
   const hasJobs =
     Object.keys(state.config.jobs || {}).length > 0 || Object.keys(state.account.job_runtime || {}).length > 0;
   const [upcoming, runs] = await Promise.all([
     api('/api/upcoming?limit=10'),
-    hasJobs ? api('/api/runs').catch(() => ({ items: [], unpaid: true })) : Promise.resolve({ items: [] })
+    hasJobs ? api('/api/runs').catch(runsUnavailable) : Promise.resolve({ items: [] })
   ]);
   if (currentPage() !== 'dashboard') return;
   const pausedJobs = Object.entries(state.config.jobs)
@@ -28,11 +35,7 @@ export async function dashboard() {
     : empty('No scheduled jobs yet. Create an action, then give it a schedule.');
   const runsHtml = runs.items.length
     ? table(['Job / time', 'Outcome', 'Charge'], runRows(runs.items.slice(0, 10)))
-    : empty(
-        runs.unpaid
-          ? 'Unfiltered cross-job run scans are metered. Add money in tally or filter by a single job in Runs (free).'
-          : 'Your run history will appear here.'
-      );
+    : empty(runs.note || 'Your run history will appear here.');
   content.innerHTML = `<div class="row-header">
       <div><p class="eyebrow">Your schedules, at a glance</p><h1 class="app-title">Dashboard</h1></div>
       <a href="#jobs" class="button">Create a job</a>
@@ -203,6 +206,12 @@ export async function accountPage() {
       </section>
     </div>
     ${deviceSection}
+    <section class="section" id="sign-ins">
+      <h2>Sign-ins</h2>
+      <p>Signing in with devicebasedauth.org keeps a browser signed in for up to 12 hours. Left one open somewhere?</p>
+      <button id="sign-out-everywhere" class="secondary">End every sign-in</button>
+      <p class="note">Ends every devicebasedauth.org sign-in to this account at once. API keys and device keys keep working until you revoke them.</p>
+    </section>
     ${dbaSection(dba, { device: !!device })}
     <section class="section">
       <h2>Statement</h2>

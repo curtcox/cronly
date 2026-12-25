@@ -161,8 +161,9 @@ this browser for `cronly:session` with a non-extractable WebCrypto key in Indexe
   OIDC sign-in, and DBA device sessions alike. Unfiltered cross-job `GET /api/runs` is metered
   for every session.
 - **Device sessions** (`cronly:session`) leave out `ACCOUNT_SESSION` actions unless the device
-  steps up online with `cronly:account`. **Sign out** revokes `crs_` sessions server-side and
-  deletes device keys locally.
+  steps up online with `cronly:account`. **Sign out** revokes the `crs_` session server-side and
+  deletes device keys locally. **Account → End every sign-in**
+  (`POST /api/auth/logout {"everywhere":true}`) revokes every `crs_` session of the account.
 - **The SDK** is DBA's released v1.4.0 bundle, vendored unmodified at
   `frontend/vendor/devicebasedauth.js` and pinned by its SRI hash
   (`src/vendor/devicebasedauth.test.js`). It is served from cronly's own origin and loaded only
@@ -336,7 +337,8 @@ the three read-only tools, `max_output_tokens` and a monthly budget.
    `dba_cost_microdollars` in each answer reports DBA's charge.
 
 `GET /api/prose/access` shows its state and `renew_at`; `POST /api/prose/access/renew` (102 µ$)
-renews it before it ends, and `DELETE /api/prose/access` forgets and revokes it. Without active
+renews it before it ends, and `DELETE /api/prose/access` forgets and revokes it, as unlinking, linking another account and
+closing the account do. Without active
 access prose answers `409 prose_access_needed` before any hold; when DBA refuses the credential it
 becomes `needs_reapproval` (`409 prose_access_refused`), and a refused payment answers
 `402 prose_broker_refused` with DBA's code. Neither refusal is charged.

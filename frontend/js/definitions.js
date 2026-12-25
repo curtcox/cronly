@@ -22,6 +22,9 @@ function jobSummary(name, job) {
   const monthly = ownOr(state.account.spend_by_job, name, 0);
   const status = jobStatusLabel(job, runtime);
   const next = job.enabled && !runtime.paused ? runtime.next_fire : null;
+  const skipped = runtime.last_skip
+    ? `Skipped ${e(date(runtime.last_skip.scheduled_at))}: ${e(runtime.last_skip.code.replaceAll('_', ' '))}<br>`
+    : '';
   const forecast = state.forecast.jobs.find(item => item.job === name)?.monthly_microdollars || 0;
   const dayCap = job.budget.day == null ? 'no daily cap' : e(usd(job.budget.day));
   const monthCap = job.budget.month == null ? 'no monthly cap' : e(usd(job.budget.month));
@@ -29,6 +32,7 @@ function jobSummary(name, job) {
     <span class="tag ${!job.enabled || runtime.paused ? 'paused' : ''}">${e(status)}</span><br>
     ${e(job.cron ? window.cronstrue.toString(job.cron) : 'Manual and webhook only')} · ${e(job.timezone)}<br>
     Next: ${e(date(next))} · Last: ${e(runtime.last_outcome || '—')}<br>
+    ${skipped}
     30-day max: ${e(usd(forecast))}<br>
     Today: ${e(usd(daily))} / ${dayCap}<br>
     This month: ${e(usd(monthly))} / ${monthCap}
@@ -211,9 +215,9 @@ function scriptUsageSection(kind, name) {
   const method = kind === 'jobs' ? 'POST' : 'GET';
   const suffix = kind === 'jobs' ? '/run' : '';
   const testButton = kind === 'actions' ? '<button id="test-action" class="secondary">Review test run</button>' : '';
-  return `<h3>Use from a script</h3><pre>curl -X ${method} https://cronly.org/api/${kind}/${e(name)}${suffix} \\\n  -H 'Authorization: ApiKey YOUR_KEY'
+  return `<h3>Use from a script</h3><pre>curl -X ${method} ${e(location.origin)}/api/${kind}/${e(name)}${suffix} \\\n  -H 'Authorization: ApiKey YOUR_KEY'
 
-fetch('https://cronly.org/api/${kind}/${e(name)}${suffix}', {
+fetch('${e(location.origin)}/api/${kind}/${e(name)}${suffix}', {
   method: '${method}',
   headers: { Authorization: 'ApiKey YOUR_KEY' }
 });</pre>${testButton}`;

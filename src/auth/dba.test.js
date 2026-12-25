@@ -5,7 +5,7 @@ import { monthlyMicrodollars } from './dba.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { DbaLinkDO } from '../durable-objects/dba-link-do.js';
-import { namespace } from '../../test-utils/storage.js';
+import { namespace, openSafety } from '../../test-utils/storage.js';
 import { fakeDbaIssuer } from '../../test-utils/dba-issuer.js';
 import { rpc } from '../rpc/rpc.js';
 import { price } from '../utils/pricing.js';
@@ -16,7 +16,7 @@ const READ = price('read', {}, { dba: true });
 let env; let dba;
 beforeEach(async () => {
   dba = await fakeDbaIssuer(); vi.stubGlobal('fetch', (...args) => dba.fetch(...args));
-  env = { ENVIRONMENT: 'production', APP_ORIGIN: ORIGIN, DBA_ISSUER: dba.issuer };
+  env = { ENVIRONMENT: 'production', SAFETY: openSafety, APP_ORIGIN: ORIGIN, DBA_ISSUER: dba.issuer };
   env.ACCOUNTS = namespace(AccountDO, env); env.JOBS = namespace(JobDO, env); env.DBA_LINKS = namespace(DbaLinkDO, env);
   await linkAccount('alice', 'dba_alice');
   await rpc(env.ACCOUNTS, 'alice', 'deposit', { id: 'deposit-1', amount: 1000000 });
@@ -194,4 +194,12 @@ it('returns only the requested credential spend counters for the current UTC mon
   expect(result.status).toBe(200);
   expect(result.body).toMatchObject({ credential_spend_version: 1, credential_spend_month: new Date().toISOString().slice(0, 7), spent_month_by_credential: { [device.payload.cid]: READ, crd_unused: 0 } });
   expect((await send(device, 'GET', '/api/dba/summary?credentials=bad')).status).toBe(400);
+});
+
+it('accepts credentials for its own audience on another domain, and no longer cronly.org ones', async () => {
+  env.DBA_AUDIENCE = 'jobs.example';
+  const own = await dba.device({ acct: 'dba_alice', aud: ['jobs.example'], grants: grants('read') });
+  expect(await send(own, 'GET', '/api/account')).toMatchObject({ status: 200, body: { id: 'alice' } });
+  const theirs = await dba.device({ acct: 'dba_alice', grants: grants('read') });
+  expect(await send(theirs, 'GET', '/api/account')).toMatchObject({ status: 401, body: { code: 'wrong_audience' } });
 });

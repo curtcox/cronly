@@ -143,8 +143,10 @@ export async function fakeDbaIssuer() {
           headers: { 'Content-Type': 'application/statuslist+jwt' }
         });
       }
-      if (url === `${issuer}/api/v1/audiences/cronly.org`) {
-        return Response.json({ name: 'cronly.org', namespace: 'cronly', catalog });
+      // jobs.example is a self-hosted cronly on its own domain.
+      const site = ['cronly.org', 'jobs.example'].find(name => url === `${issuer}/api/v1/audiences/${name}`);
+      if (site) {
+        return Response.json({ name: site, namespace: 'cronly', catalog });
       }
       if (url === `${issuer}/api/v1/authorize`) {
         online.calls.push({ ...JSON.parse(init.body), authorization: init.headers?.Authorization });

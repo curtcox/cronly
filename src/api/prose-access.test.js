@@ -109,3 +109,27 @@ it('renews before the end, stops when DBA refuses renewal, and revokes on remova
   expect(await rpc(other.ACCOUNTS, 'a', 'prose-access-status')).toEqual({ status: 'off' });
   expect(await proseApi(other, 'a', '/api/prose/access', 'DELETE')).toMatchObject({ http: 200, revoked: false });
 });
+
+it('ends prose access when the account is unlinked, relinked or closed, and refuses it for another link', async () => {
+  for (const [method, path, body] of [['DELETE', '/api/dba/link'], ['DELETE', '/api/account', { confirm: 'delete' }]]) {
+    const env = await setup();
+    const access = await withProseAccess(env, 'a');
+    expect(await proseApi(env, 'a', path, method, body)).toMatchObject({ http: 200 });
+    expect(access.revoked).toEqual([`DBA ${access.issued.credential}`]);
+    expect(await rpc(env.ACCOUNTS, 'a', 'prose-access-status')).toEqual({ status: 'off' });
+  }
+  const env = await setup();
+  await withProseAccess(env, 'a');
+  await rpc(env.ACCOUNTS, 'a', 'dba-link-set', { dba_account: 'someone_else', issuer: env.DBA_ISSUER });
+  expect(await proseApi(env, 'a', '/api/prose/ask', 'POST', { text: 'What ran?' })).toMatchObject({ http: 409, code: 'prose_link_changed' });
+  expect(env.LLM_FETCH).not.toHaveBeenCalled();
+});
+
+it('returns only the fields prose promises, whatever else the model adds', async () => {
+  const env = await setup();
+  await withProseAccess(env, 'a');
+  env.LLM_FETCH.mockImplementation(async () => Response.json({ content: [{ type: 'text', text: JSON.stringify({ ...cron, note: 'extra', cost_microdollars: 0 }) }], stop_reason: 'end_turn' }));
+  const answer = await proseApi(env, 'a', '/api/prose/to-cron', 'POST', { text: 'Weekdays at nine' }, { 'Idempotency-Key': 'p' });
+  expect(answer).toMatchObject({ http: 200, cron: cron.cron, cost_microdollars: PRICES.proseBase });
+  expect(answer).not.toHaveProperty('note');
+});

@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import worker from '../index.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { namespace } from '../../test-utils/storage.js';
+import { setSpendable } from '../../test-utils/fake-tally.js';
 import { rpc } from '../rpc/rpc.js';
 import { PRICES } from '../utils/pricing.js';
 
@@ -111,4 +112,19 @@ it('rolls back key revocation and its charge when the response receipt fails', a
   expect((await account('account')).balance_microdollars).toBe(10000 - PRICES.change);
   expect((await api('/api/keys', 'GET')).items[0].revoked).toBeUndefined();
   expect(await api(`/api/keys/${created.id}`, 'DELETE')).toMatchObject({ status: 200, cost_microdollars: PRICES.change });
+});
+
+it('revokes a key with no balance or no ledger, once and for nothing', async () => {
+  for (const refusal of ['empty', 'outage']) {
+    const { env, api, account } = await setup();
+    const key = await api();
+    await setSpendable(env, env.ACCOUNTS.get('a').storage, 0);
+    env.TALLY.down = refusal === 'outage';
+    expect(await api('/api/keys', 'POST', { scopes: ['read'] }, 'another')).toMatchObject({ status: refusal === 'empty' ? 402 : 503 });
+    expect(await api(`/api/keys/${key.id}`, 'DELETE', undefined, 'revoke')).toMatchObject({ status: 200, cost_microdollars: 0 });
+    expect(await api(`/api/keys/${key.id}`, 'DELETE', undefined, 'revoke')).toMatchObject({ status: 200, cost_microdollars: 0 });
+    const response = await worker.fetch(new Request('https://cronly.org/api/jobs', { headers: { Authorization: `ApiKey ${key.token}` } }), env);
+    expect(response.status).toBe(401);
+    expect((await account('list', { prefix: 'audit:' })).items.filter(row => row.kind === 'revoke_key')).toHaveLength(1);
+  }
 });

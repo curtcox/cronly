@@ -49,6 +49,9 @@ export class MemoryStorage {
     }
   }
 }
+/** A safety monitor whose last report lets runs go ahead: outside local mode runs need one. */
+export const openSafety = { idFromName: id => id, get: () => ({ fetch: async () => Response.json({ brake: false }) }) };
+
 /**
  * Instantiate real DO classes without contacting providers. Money comes from a fake tally on
  * `env.TALLY` (test-utils/fake-tally.js). The old `deposit` operation, which cronly no longer

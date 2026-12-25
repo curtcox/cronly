@@ -47,7 +47,7 @@ function output(run) {
 
 /**
  * One run as `{ id, job, status, trigger, created_at, scheduled_at, finished_at, duration_ms,
- * cost_microdollars, http_status, error, reason, output }`; `output` is `{ type, text,
+ * cost_microdollars, http_status, error, error_code, reason, output }`; `output` is `{ type, text,
  * content_type, truncated, console? }` or null. Text fields are untrusted and at most 8192
  * characters (identifiers and messages 256); absent values are null.
  */
@@ -56,6 +56,6 @@ export function runResult(run) {
     id: text(run.id, SHORT_TEXT_MAX), job: text(run.job, SHORT_TEXT_MAX), status: text(run.status, 32), trigger: text(run.trigger, 32),
     created_at: integer(run.created_at), scheduled_at: text(run.scheduled_at, 64), finished_at: integer(run.finished_at), duration_ms: integer(run.duration_ms),
     cost_microdollars: integer(run.cost_microdollars), http_status: integer(run.http_status),
-    error: text(run.error, SHORT_TEXT_MAX), reason: text(run.reason, SHORT_TEXT_MAX), output: output(run)
+    error: text(run.error, SHORT_TEXT_MAX), error_code: text(run.error_code, 64), reason: text(run.reason, SHORT_TEXT_MAX), output: output(run)
   };
 }

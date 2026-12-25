@@ -1,4 +1,5 @@
 import { operationRule } from './operation-registry.js';
+import { assert } from './errors.js';
 import { worstCaseCost, dbaVerifications, ledgerTerm, COST_POLICY } from './cost-policy.js';
 export const PRICES = Object.freeze({
   run: 79,
@@ -32,6 +33,7 @@ export const MARGIN_CEILING = 0.5;
  * authenticated by a devicebasedauth.org credential (`true`, or the number of verifications when
  * it answered timed challenges first): its reads, runs (including unattended attempts) and job-broker operations
  * carry `dbaRequest` per verification. Other operations' margins already cover that.
+ * A missing or malformed price is refused, never quoted as free (PRINCIPLES.md §4.3.2).
  * @param {PriceKey} op
  * @param {Record<string, any>} [action]
  * @param {{ dba?: boolean | number, unattended?: boolean }} [options]
@@ -41,7 +43,10 @@ export function price(op, action = {}, { dba = false, unattended = false } = {})
   const verifications = dbaVerifications(dba);
   const surcharge = rule?.dbaSurcharge ? verifications * PRICES.dbaRequest : 0;
   const check = unattended && verifications && rule?.unattendedCheck ? PRICES.dbaUnattendedCheck : 0;
-  return (rule?.price(PRICES, action) ?? (Object.hasOwn(PRICES, op) ? PRICES[op] : 0)) + surcharge + check;
+  const base = rule ? rule.price(PRICES, action) : Object.hasOwn(PRICES, op) ? PRICES[op] : NaN;
+  const total = base + surcharge + check;
+  assert(Number.isSafeInteger(total) && total >= 0, 'price_unavailable', 'This operation has no current price', 503);
+  return total;
 }
 /**
  * Preview an operation without opening a hold or charging the account.

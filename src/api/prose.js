@@ -69,7 +69,8 @@ async function normalizeProseValue(mode, value, { input, config, env, account, i
       'Invalid cron response',
       502
     );
-    return { ...value, ...explainCron(value.cron, input.timezone) };
+    const { confidence, alternatives } = value;
+    return { confidence, alternatives, ...explainCron(value.cron, input.timezone) };
   }
   if (mode === 'ask') {
     assert(typeof value.answer === 'string' && Array.isArray(value.citations), 'invalid_prose_response', 'Invalid answer', 502);
@@ -78,9 +79,14 @@ async function normalizeProseValue(mode, value, { input, config, env, account, i
       for (const run of await readRuns()) allowed.add(run.id);
     }
     assert(value.citations.every(c => allowed.has(c)), 'invalid_citation', 'Model cited an unknown job or run', 502);
-    return value;
+    return { answer: value.answer, citations: value.citations };
   }
-  assert(Array.isArray(value.operations), 'invalid_proposal', 'Invalid change proposal', 502);
+  assert(
+    Array.isArray(value.operations) && typeof value.explanation === 'string',
+    'invalid_proposal',
+    'Invalid change proposal',
+    502
+  );
   const operations = value.operations.map(op => {
     assert(['variables', 'actions', 'jobs'].includes(op.kind), 'invalid_proposal', 'Unsupported proposed change');
     return { kind: op.kind, name: op.name, delete: op.delete, value: op.delete ? undefined : JSON.parse(op.value_json) };

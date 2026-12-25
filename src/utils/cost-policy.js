@@ -1,4 +1,5 @@
 import { operationRule } from './operation-registry.js';
+import { assert } from './errors.js';
 // Provider list prices checked 2026-11-15; source links in docs/business/pricing.md.
 export const COST_POLICY = Object.freeze({
   workerRequest: 0.30, workerCpuMs: 0.02, doRequest: 0.15,
@@ -56,7 +57,8 @@ export function ledgerTerm(price) {
 }
 
 /**
- * Conservative operation cost including inbound DBA verifications and unattended checks.
+ * Conservative operation cost including inbound DBA verifications and unattended checks. An operation
+ * whose cost has no bound is refused rather than counted as free (PRINCIPLES.md §4.3.2).
  * @param {import('./operation-registry.js').OperationName} op
  * @param {Record<string, any>} [action]
  * @param {{ dba?: boolean | number, unattended?: boolean }} [options]
@@ -67,7 +69,9 @@ export function worstCaseCost(op, action = {}, { dba = false, unattended = false
   // DBA_MAX_VERIFICATIONS (5 failed latency challenges + 1 passing verification) in their own worst case.
   const verifications = rule?.absorbsDbaVerifications ? DBA_MAX_VERIFICATIONS : dbaVerifications(dba);
   const check = unattended && verifications && rule?.unattendedCheck ? dbaUnattendedCheckCost(COST_POLICY) : 0;
-  return (rule?.cost(COST_POLICY, action) ?? 0) + verifications * COST_POLICY.dbaVerification + check;
+  const cost = (rule ? rule.cost(COST_POLICY, action) : NaN) + verifications * COST_POLICY.dbaVerification + check;
+  assert(Number.isFinite(cost) && cost >= 0, 'cost_unbounded', 'This operation has no cost bound', 503);
+  return cost;
 }
 /**
  * An unattended DBA-attributed run re-checks its creator inside JobDO: before a retry's reservation

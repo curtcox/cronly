@@ -284,3 +284,12 @@ describe('DBA-only accounts (no Clerk) and unified session read pricing', () => 
     expect((await localRuns.json()).cost_microdollars).toBe(price('read', { job_count: 0 }));
   });
 });
+
+it('signs out of every browser at once, and refuses an unclear request', async () => {
+  const [here, elsewhere] = [await signInWithDba('acct_solo'), await signInWithDba('acct_solo')];
+  const as = ({ body }) => ({ headers: { Authorization: `Bearer ${body.token}` } });
+  expect(await req('POST', '/api/auth/logout', { ...as(here), body: { everywhere: 'yes' } })).toMatchObject({ status: 400, body: { code: 'invalid_request' } });
+  expect(await req('GET', '/api/account', as(elsewhere))).toMatchObject({ status: 200 });
+  expect(await req('POST', '/api/auth/logout', { ...as(here), body: { everywhere: true } })).toMatchObject({ status: 200, body: { signed_out: true, everywhere: true } });
+  for (const session of [here, elsewhere]) expect(await req('GET', '/api/account', as(session))).toMatchObject({ status: 401 });
+});

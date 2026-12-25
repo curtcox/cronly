@@ -269,6 +269,7 @@ export const schemas = {
       cost_microdollars: { ...integerMoney, type: ['integer', 'null'] },
       http_status: { type: ['integer', 'null'] },
       error: short(),
+      error_code: { type: ['string', 'null'], maxLength: 64 },
       reason: short(),
       output: {
         type: ['object', 'null'],

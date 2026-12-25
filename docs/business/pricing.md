@@ -215,8 +215,10 @@ transaction (0.15 µ$) plus three row writes in `src/durable-objects/ledger.js` 
 | `dba_signin_finish` | 26.40 µ$ | — | `POST /api/auth/dba/finish` | margin on paid operations (account sign-in without Clerk; DBA OIDC login is 15 µ$) | PUBLIC_LIMITER (240/min/IP) and a real DBA OIDC approval per sign-in |
 | `dba_link_bootstrap_abandoned` | 5.15 µ$ | — | `POST /api/dba/link/start (unlinked first payer, never finished)` | margin on paid operations (§4.1.3 owner-approved 2026-12-13; no verified payer yet) | ACCOUNT_SESSION, 10/min rate:dba-link, and 10 pending states per account |
 | `dba_link_bootstrap_failed` | 23.70 µ$ | — | `POST /api/dba/link/finish (unfunded first payer, 402 after OIDC)` | margin on paid operations (§4.1.3 owner-approved 2026-12-13; unfunded payer returns 402) | ACCOUNT_SESSION, 10/min rate:dba-link, 10 pending states, and DBA OIDC approval per attempt |
-| `dba_link_unlink` | 6.60 µ$ | — | `DELETE /api/dba/link` | prepaid in dba_link (59 µ$) so unlinking always works at zero balance | ACCOUNT_SESSION and 10/min rate:dba-link |
-| `account_close` | 7.25 µ$ | — | `DELETE /api/account` | margin on paid operations (must work at zero balance so users can always leave) | ACCOUNT_SESSION; at most once per account |
+| `dba_link_unlink` | 7.75 µ$ | — | `DELETE /api/dba/link` | prepaid in dba_link (59 µ$) so unlinking always works at zero balance | ACCOUNT_SESSION and 10/min rate:dba-link |
+| `account_close` | 8.40 µ$ | — | `DELETE /api/account` | margin on paid operations (must work at zero balance so users can always leave) | ACCOUNT_SESSION; at most once per account |
+| `unfunded_revocation` | 6.60 µ$ | — | `DELETE /api/keys/:id`, `DELETE /api/jobs/:name/triggers/:id` (only when the charge cannot be collected) | margin on the paid creation (71 µ$ each); a leaked credential must be revocable at zero balance (§10.2) | one per paid credential, and per-account rate:api (120/min) |
+| `auth_logout` | 22.00 µ$ | — | `POST /api/auth/logout` | margin on paid operations (everywhere: ends up to 20 sign-ins, whose rows would be deleted at expiry anyway) | per-account rate:api (120/min) and at most 20 live sign-ins |
 | `dba_security_webhooks` | 5.10 µ$ | — | `POST /api/dba/events`, `POST /api/dba/leaked-keys` | operator security service (protects linked accounts and revokes leaked credentials) | issuer-signed DBA JWTs and PUBLIC_LIMITER |
 
 Every stateless/discovery path, quote, dry run, account export, and single-object web-session read
@@ -233,11 +235,15 @@ reasons:
   §4.1.3 exception in `AGENTS.md`). Both are capped to `ACCOUNT_SESSION`, 10 requests/minute, and
   10 pending states per account, and recovered from paid margin (each successful `dba_link` keeps
   about 18.3 µ$ margin after worst-case cost and tally share) behind the $25/30-day cost brake.
-- **DBA unlink** (`dba_link_unlink`, 6.60 µ$ base) is prepaid by `dba_link`'s 20 µ$ local change
+- **DBA unlink** (`dba_link_unlink`, 7.75 µ$ base, including ending prose access) is prepaid by `dba_link`'s 20 µ$ local change
   allowance and must stay free so an account with zero balance or a broken/compromised link can
-  always disconnect. **Account closure** (`account_close`, 7.25 µ$ idle base, once per account)
+  always disconnect. **Account closure** (`account_close`, 8.40 µ$ idle base, once per account)
   and **DBA security webhooks** (`dba_security_webhooks`, 5.10 µ$, issuer-signed) are likewise
   zero-balance safety invariants.
+- **Revoking an API key or a trigger** costs 71 µ$ like any change, except when that cannot be
+  collected (empty balance, spent budget, ledger outage): then it is free (`unfunded_revocation`,
+  6.60 µ$, once per paid credential), because a leaked credential must be revocable at any time
+  (PRINCIPLES.md §10.2). **Signing out** (`auth_logout`) is free, here or in every browser.
 - **DBA OIDC sign-in** (`dba_signin_start`, 0.40 µ$ stateless; `dba_signin_finish`, 26.40 µ$
   including DBA's 15 µ$ OIDC login fee) lets users create and access cronly accounts without Clerk,
   bounded by `PUBLIC_LIMITER` and a real DBA OIDC approval per sign-in, and recovered from paid

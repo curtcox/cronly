@@ -82,7 +82,7 @@ function buildRedirectRequest(current, url, response, replayBody, broker) {
 export async function guardedFetch(request, env, account, signal, redirects = 0, maxRequests = 6, broker = null) {
   let current = request;
   for (let index = 0; ; index++) {
-    const url = validateDestination(current.url);
+    const url = validateDestination(current.url, env);
     assert(index < maxRequests, 'subrequest_limit', 'Subrequest limit reached');
     await doRpc(env, 'ACCOUNTS', account, 'destination-request', { host: destinationHostname(url) });
     // Keep the canonical request for destination checks and retries. Only the broker

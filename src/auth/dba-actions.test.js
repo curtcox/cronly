@@ -6,7 +6,7 @@ import worker from '../index.js';
 import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { DbaLinkDO } from '../durable-objects/dba-link-do.js';
-import { namespace } from '../../test-utils/storage.js';
+import { namespace, openSafety } from '../../test-utils/storage.js';
 import { fakeDbaIssuer, dbaObjects } from '../../test-utils/dba-issuer.js';
 import { rpc } from '../rpc/rpc.js';
 import { price } from '../utils/pricing.js';
@@ -16,7 +16,7 @@ const KIT = ['cronly:read', 'cronly:run', 'cronly:change'];
 let env; let dba;
 beforeEach(async () => {
   dba = await fakeDbaIssuer(); vi.stubGlobal('fetch', (...args) => dba.fetch(...args));
-  env = { ENVIRONMENT: 'production', APP_ORIGIN: ORIGIN, DBA_ISSUER: dba.issuer, SECRETS_MASTER_KEY: 'test-master-key-of-at-least-32-bytes', RUN_QUEUE: { send: vi.fn() } };
+  env = { ENVIRONMENT: 'production', SAFETY: openSafety, APP_ORIGIN: ORIGIN, DBA_ISSUER: dba.issuer, SECRETS_MASTER_KEY: 'test-master-key-of-at-least-32-bytes', RUN_QUEUE: { send: vi.fn() } };
   Object.assign(env, { ACCOUNTS: namespace(AccountDO, env), JOBS: namespace(JobDO, env), DBA_LINKS: namespace(DbaLinkDO, env) }, dbaObjects(env));
   await rpc(env.ACCOUNTS, 'alice', 'init', { account: 'alice' });
   await rpc(env.DBA_LINKS, 'dba_alice', 'claim', { account: 'alice' });

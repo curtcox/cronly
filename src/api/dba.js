@@ -2,6 +2,7 @@ import { assert, readJson, ApiError } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { dbaIssuer, dbaOidc } from '../services/dba-issuer.js';
 import { meterQuote } from '../utils/pricing.js';
+import { removeProseAccess } from './prose-access.js';
 import { terminalAuthorization, terminalPort } from './dba-terminal.js';
 import { linkApprovalSeconds } from '../services/dba-account-policy.js';
 
@@ -65,7 +66,11 @@ export async function dbaLink(route, request, env, auth) {
         dba_account: dbaAccount, subject: claims.sub, issuer: dbaIssuer(env),
         ...(charge_on_completion ? { deferred_charge_state: body.state } : {})
       });
-      if (previous && previous !== dbaAccount) await doRpc(env, 'DBA_LINKS', previous, 'release', { account: auth.account });
+      if (previous && previous !== dbaAccount) {
+        await doRpc(env, 'DBA_LINKS', previous, 'release', { account: auth.account });
+        // The earlier account approved prose access and pays for it, so it ends with that link.
+        await removeProseAccess(env, auth.account);
+      }
       return { ...await status(env, auth.account), cost_microdollars };
     }
     case 'dba-link-delete': {
@@ -74,6 +79,7 @@ export async function dbaLink(route, request, env, auth) {
       // Clear the confirming row first: credentials stop working even if the release fails.
       const { previous } = await doRpc(env, 'ACCOUNTS', auth.account, 'dba-unlink');
       if (previous) await doRpc(env, 'DBA_LINKS', previous, 'release', { account: auth.account });
+      await removeProseAccess(env, auth.account);
       return status(env, auth.account);
     }
   }

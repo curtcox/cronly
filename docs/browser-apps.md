@@ -110,7 +110,8 @@ stored record (which may gain fields). All text is untrusted: render it as text,
 | `duration_ms` | integer or null | Time the HTTP request took |
 | `cost_microdollars` | integer or null | Charged so far; final once finished |
 | `http_status` | integer or null | Status of the action's HTTP response |
-| `error`, `reason` | string or null | Fixed failure text, and why a run was refused or skipped |
+| `error`, `error_code` | string or null | Why the run failed, and its stable code (`timeout`, `blocked_destination`, `action_failed`, …) |
+| `reason` | string or null | Why the job was paused instead of run |
 | `output` | object or null | Null until the action produced something |
 | `output.type` | string | `http` or `javascript` |
 | `output.text` | string | The response body (HTTP) or return value (JavaScript), secrets redacted |

@@ -107,8 +107,19 @@ export async function dbaSignInFinish(_route, request, env) {
   };
 }
 
-/** Revoke the current cronly sign-in session (`POST /api/auth/logout`). */
-export async function authLogout(_route, _request, env, auth) {
+/**
+ * Revoke the current cronly sign-in session (`POST /api/auth/logout`), or with
+ * `{ "everywhere": true }` every devicebasedauth.org sign-in to the account, so its owner can end
+ * one left open in another browser. Clerk sessions, device keys and API keys are ended where they
+ * were granted.
+ */
+export async function authLogout(_route, request, env, auth) {
+  const { everywhere } = await readJson(request, 1024);
+  assert(everywhere === undefined || typeof everywhere === 'boolean', 'invalid_request', 'everywhere must be true or false');
+  if (everywhere) {
+    await doRpc(env, 'ACCOUNTS', auth.account, 'end-session', { all: true });
+    return { signed_out: true, everywhere: true, cost_microdollars: 0 };
+  }
   if (auth.session_id) {
     await doRpc(env, 'ACCOUNTS', auth.account, 'end-session', { id: auth.session_id });
   }

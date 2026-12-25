@@ -13,6 +13,7 @@ import {
 } from './job-history.js';
 import { jobOperations } from './job-operations.js';
 import { operationHandler } from '../utils/do-operation.js';
+import { costBraked } from '../services/cost-brake.js';
 
 const DAY = 86400000;
 export const BALANCE_RECHECK_MS = 3600000;
@@ -60,7 +61,7 @@ export class JobDO {
   }
   async enforceCostBrake() {
     assert(this.env.COST_SAFETY_HARD_STOP !== 'true', 'cost_brake', 'Runs are paused by the operator', 503);
-    if (!this.env.SAFETY || !(await doRpc(this.env, 'SAFETY', 'global', 'status')).brake) return;
+    if (!(await costBraked(this.env))) return;
     const prior = await this.storage.get('settings');
     if (prior) {
       const settings = { ...prior, paused: 'cost_brake' };
@@ -355,7 +356,8 @@ export class JobDO {
     });
   }
   runtime(settings) {
-    return { next_fire: settings.next_fire, paused: settings.paused, last_outcome: settings.last_outcome || null };
+    const { next_fire, paused, last_outcome, last_skip } = settings;
+    return { next_fire, paused, last_outcome: last_outcome || null, ...(last_skip ? { last_skip } : {}) };
   }
   async summaries() {
     return runSummaries(this);

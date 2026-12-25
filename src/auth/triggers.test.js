@@ -173,3 +173,24 @@ it('keeps trigger creation and revocation writes within the existing change allo
   expect((await api(`/api/jobs/j/triggers/${created.id}`, 'DELETE')).status).toBe(200);
   expect(spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0)).toBeLessThanOrEqual(worstCaseCost('change'));
 });
+
+it('revokes a trigger that cannot be paid for, and never charges for revoking it again', async () => {
+  const { env, account, api } = await setup();
+  const created = await api();
+  const object = env.ACCOUNTS.get('a'); const fetch = object.fetch.bind(object);
+  const refuse = vi.spyOn(object, 'fetch').mockImplementation(async request => {
+    const { op, waived } = await request.clone().json();
+    return op === 'bill-change' && !waived
+      ? Response.json({ error: 'Insufficient balance', code: 'insufficient_balance' }, { status: 402 })
+      : fetch(request);
+  });
+  const before = (await account('account')).balance_microdollars;
+  expect(await api(undefined, 'POST', { rate_per_minute: 5 }, undefined, 'other')).toMatchObject({ status: 402 });
+  expect(await api(`/api/jobs/j/triggers/${created.id}`, 'DELETE')).toMatchObject({ status: 200, cost_microdollars: 0 });
+  expect((await worker.fetch(new Request(created.url, { method: 'POST', body: '{}' }), env)).status).toBe(401);
+  refuse.mockRestore();
+  expect(await api(`/api/jobs/j/triggers/${created.id}?dry_run=1`, 'DELETE')).toMatchObject({ status: 200, quote_microdollars: 0 });
+  expect(await api(`/api/jobs/j/triggers/${created.id}`, 'DELETE')).toMatchObject({ status: 200, cost_microdollars: 0 });
+  expect((await account('account')).balance_microdollars).toBe(before);
+  expect((await account('list', { prefix: 'audit:' })).items.filter(row => row.id === `trigger:j:${created.id}:revoke`)).toHaveLength(1);
+});

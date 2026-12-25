@@ -152,7 +152,7 @@ it here once approved (PRINCIPLES.md §13).
   brake. Later links remain prepaid.
 
 From the first audit against the default branch on 2026-12-09. Each entry is backed by evidence in
-this repository; rules not yet checked are listed separately. Remove an entry when it is fixed.
+this repository. Remove an entry when it is fixed.
 
 - **§4.2.2** One SKU stays above the 50% margin ceiling by owner decision: prose (500 µ$ against
   64 µ$, about 86%) is a flat fee the owner chose on 2026-12-14 when prose moved to
@@ -175,4 +175,6 @@ this repository; rules not yet checked are listed separately. Remove an entry wh
   hashbin's whole-cent money and Clerk-required sign-in. Read it as applying after
   PRINCIPLES.md.
 
-Not yet audited: §3.3.2, §3.3.4, §4.1.3, §4.1.4, §4.3.2, §8.3.3, §8.3.4, §10.2, §11.
+Every section has been audited (`docs/acceptance/2026-12-25.md`). Two findings wait for the owner's
+decision and are not approved deviations: records and definitions are kept without rent (§4.1.4), and
+the Cloudflare runtime has no adapter (§3.3.2). Task: `^rent-decision`.

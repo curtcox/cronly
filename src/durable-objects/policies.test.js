@@ -44,6 +44,28 @@ it('skips missed runs or runs once, and deduplicates repeated alarm delivery', a
   const skipped = await setup({ missed: 'skip' }); const s = await skipped.job.storage.get('settings'); s.next_fire = Date.now() - 300000; await skipped.job.storage.put('settings', s);
   await skipped.job.alarm(); expect(skipped.messages).toHaveLength(0); expect(env).toBeDefined();
 });
+it('tells the owner which occurrence was skipped and why, for no extra row writes', async () => {
+  const lastSkip = async ({ call }) => (await call('account')).job_runtime.j.last_skip;
+  const missed = await setup({ missed: 'skip' });
+  const settings = await missed.job.storage.get('settings');
+  const due = settings.next_fire = Date.now() - 300000;
+  await missed.job.storage.put('settings', settings);
+  expect(await lastSkip(missed)).toBeUndefined();
+  await missed.job.alarm();
+  expect(await lastSkip(missed)).toEqual({ scheduled_at: new Date(due).toISOString(), code: 'missed' });
+
+  const busy = await setup();
+  await rpc(busy.env.JOBS, 'a:j', 'start', { id: 'r', input: {}, trigger: 'manual' });
+  const waiting = await busy.job.storage.get('settings');
+  const blocked = waiting.next_fire = Date.now() - 1000;
+  await busy.job.storage.put('settings', waiting);
+  const put = vi.spyOn(busy.job.storage, 'put');
+  await busy.job.alarm();
+  expect(put.mock.calls.filter(([key]) => key === 'settings')).toHaveLength(1);
+  // The unfinished run publishes the skip when it settles.
+  await consume({ body: busy.messages[0], ack() {} }, busy.env, {});
+  expect(await lastSkip(busy)).toEqual({ scheduled_at: new Date(blocked).toISOString(), code: 'overlap' });
+});
 it('prunes expired and excess logs while preserving recent history', async () => {
   const { job } = await setup();
   for (let i = 0; i < 1005; i++) { const run = { id: String(i), created_at: Date.now() - i, status: 'success' }; await job.storage.put(`run:${i}`, run); await job.history(run); }

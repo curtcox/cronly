@@ -143,6 +143,8 @@ async function commitTallySettlement(tx, hold, amount, now, immediate) {
 function estimateSettlementCost(hold, amount, activationPaid, cpuMs) {
   if (hold.kind === 'prose') return amount > 0 ? worstCaseCost('prose') : 0;
   const operation = hold.kind === 'run' && hold.execution?.trigger === 'webhook' ? 'hook' : hold.kind;
+  // A hold of an unregistered kind must still settle; count its whole charge as cost.
+  if (!operationRule(operation)) return amount;
   const action = hold.execution?.action || { job_count: hold.read_job_count || 0 };
   const base = worstCaseCost(operation, { ...action, measured_cpu_ms: cpuMs }, { dba: hold.dba });
   const discountedActivation =

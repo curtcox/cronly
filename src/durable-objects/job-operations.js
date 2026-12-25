@@ -6,6 +6,7 @@ import { nextFires } from '../services/cron.js';
 import { jobDefinition } from '../services/definitions.js';
 import { compareRuns, runCursor, parseRunCursor } from '../services/run-pagination.js';
 import { sameRecord } from '../utils/records.js';
+import { revokeEvenUnfunded } from '../services/unfunded-revocation.js';
 import { hasJobAuthority } from './job-authority.js';
 import { ONE_SHOT_OPERATIONS } from './one-shots.js';
 
@@ -80,12 +81,15 @@ export const jobOperations = lazyOperationMap(() => ({
     }
     assert(prior || (await object.storage.list({ prefix: 'trigger:' })).size < 100, 'trigger_limit', 'Maximum 100 triggers per job');
     const request_hash = await triggerRequestHash(settings.name, args);
-    const result = await doRpc(object.env, 'ACCOUNTS', settings.account, 'bill-change', {
+    const bill = waived => doRpc(object.env, 'ACCOUNTS', settings.account, 'bill-change', {
       id: `trigger:${settings.name}:${args.id}:${args.revoke ? 'revoke' : 'create'}`,
       request_hash,
       key_id: args.key_id,
-      dry_run: args.dry_run
+      dry_run: args.dry_run,
+      ...(waived ? { waived, repeated: !!prior?.revoked } : {})
     });
+    // A trigger that is already revoked replays its receipt, or costs nothing.
+    const result = await (args.revoke ? prior.revoked ? bill(true) : revokeEvenUnfunded(bill) : bill(false));
     const trigger = nextTriggerRecord(prior, args);
     if (!args.dry_run && !sameRecord(prior, trigger)) await object.storage.put(`trigger:${args.id}`, trigger);
     return { ...result, id: args.id };

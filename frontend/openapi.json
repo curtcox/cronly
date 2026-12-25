@@ -6104,7 +6104,7 @@
             }
           }
         },
-        "description": "Revoke the current cronly sign-in session (crs_ token) immediately in AccountDO."
+        "description": "Revoke the current cronly sign-in session (crs_ token) immediately, or with { \"everywhere\": true } every devicebasedauth.org sign-in to the account."
       }
     },
     "/api/dba/link": {
@@ -8498,6 +8498,13 @@
               "null"
             ],
             "maxLength": 256
+          },
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 64
           },
           "reason": {
             "type": [

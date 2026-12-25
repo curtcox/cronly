@@ -7,6 +7,7 @@ import { JobDO } from './durable-objects/job-do.js';
 import { SafetyDO } from './durable-objects/safety-do.js';
 import { LOCAL_ACCOUNT } from './durable-objects/tally.js';
 import { namespace } from '../test-utils/storage.js';
+import { setSpendable } from '../test-utils/fake-tally.js';
 import { fakeDbaIssuer } from '../test-utils/dba-issuer.js';
 import { rpc } from './rpc/rpc.js';
 import { FREE_PATHS, METER_CHARGE, freeCost } from './utils/free-paths.js';
@@ -180,6 +181,30 @@ it('measures each free path within its declared DO request and row-write bounds'
     FREE_PATHS.dba_link_unlink.doRequests
   );
   expect(unlinkGot.rowWrites, `unlink writes`).toBeLessThanOrEqual(FREE_PATHS.dba_link_unlink.rowWrites);
+
+  // Revocations whose charge cannot be collected, and signing out of every browser.
+  const revocations = {
+    key: await (await call('POST', '/api/keys', { body: { scopes: ['read'] } })).json(),
+    trigger: await (await call('POST', '/api/jobs/j/triggers', { body: {} })).json()
+  };
+  await setSpendable(env, storage, 0);
+  const paths = { key: `/api/keys/${revocations.key.id}`, trigger: `/api/jobs/j/triggers/${revocations.trigger.id}` };
+  for (const [name, path] of Object.entries(paths)) {
+    meter.reset();
+    const response = await call('DELETE', path);
+    expect(await response.json(), name).toMatchObject({ cost_microdollars: 0 });
+    const got = meter.read();
+    expect(got.doRequests, `${name} (${got.ops.join(', ')})`).toBeLessThanOrEqual(FREE_PATHS.unfunded_revocation.doRequests);
+    expect(got.rowWrites, `${name} writes`).toBeLessThanOrEqual(FREE_PATHS.unfunded_revocation.rowWrites);
+  }
+  for (let n = 0; n < 20; n++) {
+    await rpc(env.ACCOUNTS, 'alice', 'create-session', { id: `sis_${n}`, expires_at: Date.now() + 60000 });
+  }
+  meter.reset();
+  expect((await call('POST', '/api/auth/logout', { body: { everywhere: true } })).status).toBe(200);
+  const logoutGot = meter.read();
+  expect(logoutGot.doRequests, `logout (${logoutGot.ops.join(', ')})`).toBeLessThanOrEqual(FREE_PATHS.auth_logout.doRequests);
+  expect(logoutGot.rowWrites, 'logout writes').toBeLessThanOrEqual(FREE_PATHS.auth_logout.rowWrites);
 
   // Measure account closure on a fresh idle account (one-time exit path).
   await rpc(env.ACCOUNTS, 'bob', 'init', { account: 'bob' });

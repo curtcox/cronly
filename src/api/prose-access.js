@@ -78,7 +78,7 @@ async function confirmLink(env, account, dbaAccount) {
 
 /** The opened identity and current credential of active prose access, or a 409 saying what to do. */
 export async function proseCredential(env, account) {
-  const { row, profile_id } = await doRpc(env, 'ACCOUNTS', account, 'prose-access-get');
+  const { row, profile_id, dba_account } = await doRpc(env, 'ACCOUNTS', account, 'prose-access-get');
   assert(row, 'prose_access_needed', 'Set up prose access first (POST /api/prose/access): prose runs through devicebasedauth.org with your approval', 409);
   assert(
     row.phase === 'active',
@@ -90,6 +90,7 @@ export async function proseCredential(env, account) {
   );
   assert(row.meta.exp * 1000 > Date.now(), 'prose_access_expired', 'Prose access ended; set it up again (POST /api/prose/access)', 409);
   assert(row.issuer === dbaIssuer(env), 'prose_link_changed', 'The devicebasedauth.org issuer changed; set up prose access again', 409);
+  assert(row.dba_account === dba_account, 'prose_link_changed', 'The account link changed; set up prose access again', 409);
   const identity = await openJobIdentity(env, profile_id, PROSE_IDENTITY, row.identity);
   const { credential } = JSON.parse(await decryptSecret(env, profile_id, PROSE_STATE, row.sealed));
   return { identity, credential, jkt: row.identity.jkt, meta: row.meta };
@@ -244,7 +245,7 @@ async function renewProseAccess(env, auth, args, dry_run) {
 export async function proseAccess(route, request, env, auth) {
   const dry_run = new URL(request.url).searchParams.get('dry_run') === '1';
   if (route.handler === 'prose-access-status') return doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-status');
-  if (route.handler === 'prose-access-remove') return removeProseAccess(env, auth);
+  if (route.handler === 'prose-access-remove') return removeProseAccess(env, auth.account);
   const id = request.headers.get('Idempotency-Key') || (dry_run ? 'preview' : null);
   assert(id, 'invalid_idempotency_key', 'Send an Idempotency-Key header for paid prose access');
   const args = { id, ...caller(auth), ...(dry_run ? { dry_run: true } : {}) };
@@ -254,9 +255,12 @@ export async function proseAccess(route, request, env, auth) {
   assert(false, 'not_found', 'Unknown prose access operation', 404);
 }
 
-/** Forget prose access first, then revoke its credential at devicebasedauth.org (best effort, free). */
-async function removeProseAccess(env, auth) {
-  const removed = await doRpc(env, 'ACCOUNTS', auth.account, 'prose-access-remove');
+/**
+ * Forget prose access first, then revoke its credential at devicebasedauth.org (best effort, free).
+ * Unlinking, relinking and closing the account do this too.
+ */
+export async function removeProseAccess(env, account) {
+  const removed = await doRpc(env, 'ACCOUNTS', account, 'prose-access-remove');
   const row = removed.row;
   let revoked = false;
   if (row?.sealed && row.meta?.exp * 1000 > Date.now() && row.issuer === dbaIssuer(env)) {

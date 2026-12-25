@@ -124,6 +124,11 @@ const CLICK_DATA = [
   'edit', 'delete', 'run', 'toggle', 'runDetail', 'runsCursor', 'revokeTrigger', 'cancelOnce', 'revokeKey', 'jobAccess', 'proseAccess'
 ];
 const CLICK_BY_ID = Object.freeze({
+  'sign-out-everywhere': async () => {
+    await api('/api/auth/logout', 'POST', { everywhere: true });
+    if (getDbaSession()) await signOut();
+    else notify('Every devicebasedauth.org sign-in to this account has ended.');
+  },
   'new-definition': async (_button, page) => {
     state.editing = null;
     await definitionsPage(page);

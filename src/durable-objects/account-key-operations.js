@@ -96,8 +96,7 @@ export const accountKeyOperations = Object.freeze({
     if (args.dry_run) return meterQuote('change', { units: key.revoked ? 0 : 1 });
     let charged = 0;
     if (!key.revoked) {
-      const receipt = await metered(tx, 'change', { id: `revoke:${args.id}` });
-      charged = receipt.charged;
+      if (!args.waived) charged = (await metered(tx, 'change', { id: `revoke:${args.id}` })).charged;
       await tx.put(`key:${args.id}`, { ...key, revoked: true });
       await tx.put(`audit:${Date.now()}:revoke:${args.id}`, {
         kind: 'revoke_key',
@@ -106,7 +105,8 @@ export const accountKeyOperations = Object.freeze({
       });
     }
     const response = { cost_microdollars: charged, balance_microdollars: (await funds(tx)).balance_microdollars };
-    await tx.put(receiptKey, { id: args.id, response });
+    // A free answer needs no receipt: repeating it finds the key already revoked.
+    if (charged) await tx.put(receiptKey, { id: args.id, response });
     return response;
   },
   async 'authenticate-key'(_object, tx, args) {

@@ -1,5 +1,6 @@
 import { readJson } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
+import { removeProseAccess } from './prose-access.js';
 
 const free = { quote_microdollars: 0, cost_microdollars: 0 };
 
@@ -14,6 +15,7 @@ export async function accountLifecycle(route, request, env, auth) {
   const body = await readJson(request);
   const result = await doRpc(env, 'ACCOUNTS', auth.account, 'close-account', { confirm: body.confirm });
   if (result.previous_dba_account) await doRpc(env, 'DBA_LINKS', result.previous_dba_account, 'release', { account: auth.account });
+  await removeProseAccess(env, auth.account);
   const { previous_dba_account: _previous, ...closed } = result;
   return { ...closed, cost_microdollars: 0 };
 }

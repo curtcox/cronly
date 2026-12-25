@@ -1,7 +1,9 @@
 import { boundLog } from './logs.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { decryptSecret } from '../services/secrets.js';
+import { costBraked } from '../services/cost-brake.js';
 import { executeHttp } from './http.js';
+import { runFailure } from './run-failure.js';
 /** Claim a prepaid run once; queue redelivery may retry reporting but never the external call. */
 export async function consume(message, env, ctx) {
   const { account, name, id } = message.body;
@@ -24,8 +26,8 @@ export async function consume(message, env, ctx) {
   }
   let result;
   try {
-    if (env.COST_SAFETY_HARD_STOP === 'true' || (env.SAFETY && (await doRpc(env, 'SAFETY', 'global', 'status')).brake)) {
-      result = { status: 'failure', error: 'Paused by cost safety brake', charge_microdollars: 0 };
+    if (await costBraked(env)) {
+      result = { status: 'failure', error: 'Paused by cost safety brake', error_code: 'cost_brake', charge_microdollars: 0 };
     } else {
       const secrets = {};
       for (const [name, record] of Object.entries(execution.secrets)) secrets[name] = await decryptSecret(env, account, name, record);
@@ -51,7 +53,7 @@ export async function consume(message, env, ctx) {
         result = await executeAi(execution, context, env, secrets);
       } else result = await executeHttp(execution, context, env, secrets);
     }
-  } catch (error) { result = { status: 'failure', error: 'Action failed or exceeded its limits', ...error.cpu }; }
+  } catch (error) { result = { status: 'failure', ...runFailure(error), ...error.cpu }; }
   // Store the outcome before acknowledging. On reporting failure, the hold still bounds cost.
   await doRpc(env, 'JOBS', `${account}:${name}`, 'result', { id, result: boundLog(result) });
   message.ack();

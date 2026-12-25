@@ -3,6 +3,7 @@
 <h1>Error codes (2 of 2)</h1>
 <p class="lead">Error codes the API returns, with their HTTP status. Generated from the source; see <a href="/docs/api/">the reference index</a>.</p>
 <p>Parts: <a href="errors.html">1</a> <strong>2</strong></p>
+<section id="invalid_wait" data-ref="cronly:error/invalid_wait"><h2><code>invalid_wait</code></h2><p>For example: wait must be true or false</p><dl class="docs-facts"><dt>HTTP</dt><dd>400</dd></dl></section>
 <section id="invalid_watch" data-ref="cronly:error/invalid_watch"><h2><code>invalid_watch</code></h2><p>For example: Invalid private job revocation watch</p><dl class="docs-facts"><dt>HTTP</dt><dd>400</dd></dl></section>
 <section id="invalid_window" data-ref="cronly:error/invalid_window"><h2><code>invalid_window</code></h2><p>For example: Costs use UTC dates YYYY-MM-DD, at most 366 days</p><dl class="docs-facts"><dt>HTTP</dt><dd>400</dd></dl></section>
 <section id="job_access_exists" data-ref="cronly:error/job_access_exists"><h2><code>job_access_exists</code></h2><p>For example: Remove existing job access before replacing it</p><dl class="docs-facts"><dt>HTTP</dt><dd>409</dd></dl></section>
@@ -39,6 +40,7 @@
 <section id="online_required" data-ref="cronly:error/online_required"><h2><code>online_required</code></h2><p>For example: This devicebasedauth.org grant for … needs an online check, which cronly.org has not enabled</p><dl class="docs-facts"><dt>HTTP</dt><dd>403</dd></dl></section>
 <section id="overlap" data-ref="cronly:error/overlap"><h2><code>overlap</code></h2><p>For example: Previous run is unfinished</p><dl class="docs-facts"><dt>HTTP</dt><dd>409</dd></dl></section>
 <section id="price_changed" data-ref="cronly:error/price_changed"><h2><code>price_changed</code></h2><p>For example: Execution exceeds the approved one-shot price limit</p><dl class="docs-facts"><dt>HTTP</dt><dd>409</dd></dl></section>
+<section id="price_unavailable" data-ref="cronly:error/price_unavailable"><h2><code>price_unavailable</code></h2><p>For example: This operation has no current price</p><dl class="docs-facts"><dt>HTTP</dt><dd>503</dd></dl></section>
 <section id="projection_limit" data-ref="cronly:error/projection_limit"><h2><code>projection_limit</code></h2><p>For example: Projection window is too large</p><dl class="docs-facts"><dt>HTTP</dt><dd>400</dd></dl></section>
 <section id="proposal_expired" data-ref="cronly:error/proposal_expired"><h2><code>proposal_expired</code></h2><p>For example: Proposal expired</p><dl class="docs-facts"><dt>HTTP</dt><dd>409</dd></dl></section>
 <section id="prose_access_changed" data-ref="cronly:error/prose_access_changed"><h2><code>prose_access_changed</code></h2><p>For example: Prose access changed during setup</p><dl class="docs-facts"><dt>HTTP</dt><dd>409</dd></dl></section>

@@ -8,6 +8,9 @@ const RETENTION_MS = 30 * 86400000;
 // One in that minute's last second is left alone: an alarm that fires a little late could still run it.
 const REFUSED_MS = 59000;
 
+/** An occurrence that did not run, and why (PRINCIPLES.md §8.3.4); shown until a newer one replaces it. */
+const skip = (due, code) => ({ scheduled_at: new Date(due).toISOString(), code });
+
 const pendingRun = run => run.status === 'queued' || run.status === 'running';
 
 /** Arm the next run, recovery attempt, budget reset or history cleanup. */
@@ -57,13 +60,14 @@ export async function reconcileJob(job) {
 /**
  * Move the schedule past an occurrence that the run starting now makes certain to be refused.
  * Waking for it, being refused and saving the next one would be unpaid work. The occurrence after a
- * scheduled run or its retry is not refused.
+ * scheduled run or its retry is not refused. `last_skip` tells the owner about it.
  * @returns {boolean} whether `settings` changed
  */
 export function skipRefusedOccurrence(settings, trigger, now = Date.now()) {
   if (trigger === 'schedule') return false;
   const { job, next_fire, paused } = settings;
   if (paused || !job?.enabled || !job.cron || !(next_fire > now && next_fire < now + REFUSED_MS)) return false;
+  settings.last_skip = skip(next_fire, 'run_rate_limit');
   settings.next_fire = Date.parse(nextFires(job.cron, job.timezone, 1, new Date(now + REFUSED_MS - 1))[0]);
   return true;
 }
@@ -94,7 +98,7 @@ async function resumeDuePause(job, settings) {
   return resumed;
 }
 
-/** Start the run due at `due`, unless a refusal the schedule can outlive stops it. */
+/** Start the run due at `due`. Returns the code of a refusal the schedule can outlive, if one stops it. */
 async function startScheduled(job, settings, due) {
   try {
     // Keep the due instant in the run ID until dispatch can advance the schedule.
@@ -109,7 +113,9 @@ async function startScheduled(job, settings, due) {
     );
   } catch (error) {
     if (![402, 409, 429, 503].includes(error.status) && error.code !== 'missing_input') throw error;
+    return error.code;
   }
+  return null;
 }
 
 async function dispatchDueSchedule(job, settings) {
@@ -118,10 +124,12 @@ async function dispatchDueSchedule(job, settings) {
   if (!ready) return;
 
   const late = Date.now() - due > 60000;
-  if (!late || settings.job.missed === 'run_once') await startScheduled(job, settings, due);
+  const refused = !late || settings.job.missed === 'run_once' ? await startScheduled(job, settings, due) : 'missed';
 
   const latest = await job.storage.get('settings');
   if (latest.paused) return; // Reservation refusal already published and persisted the pause.
+  // Recorded in the writes that advance the schedule, so a refusal costs nothing more.
+  if (refused) latest.last_skip = skip(due, refused);
   latest.next_fire = Date.parse(nextFires(latest.job.cron, latest.job.timezone, 1)[0]);
   // A pending run publishes this advancement when it settles, whether this occurrence started it
   // or was refused because of it.

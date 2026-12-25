@@ -24,7 +24,9 @@ const OPERATION_DESCRIPTION = Object.freeze({
   'dba-signin-finish':
     'Finish a devicebasedauth.org OIDC sign-in with { code, state, ticket }. Resolves an existing linked cronly ' +
     'account or creates a DBA-only account (dba_<acct>) without Clerk and returns a revocable crs_ account-session token.',
-  'auth-logout': 'Revoke the current cronly sign-in session (crs_ token) immediately in AccountDO.',
+  'auth-logout':
+    'Revoke the current cronly sign-in session (crs_ token) immediately, or with { "everywhere": true } every ' +
+    'devicebasedauth.org sign-in to the account.',
   prices:
     'Generated price list from the cost model (PRINCIPLES.md §4.1.6, §4.2.3, §4.2.4), labeled with operator and ' +
     'platform: worst-case cost, floor-to-50%-ceiling band, published price and margin for every SKU and surcharge.',
@@ -272,8 +274,8 @@ function describeOperation(route, path) {
   return operation;
 }
 
-/** Generate the served and checked-in contract from the only dispatch table. */
-export function openapi(routes) {
+/** Generate the served and checked-in contract from the only dispatch table, for the instance at `origin`. */
+export function openapi(routes, origin = 'https://cronly.org') {
   const paths = {};
   for (const route of routes) {
     if (route.path === '/mcp') continue;
@@ -290,7 +292,7 @@ export function openapi(routes) {
         'Prepaid cron actions. Quote first, apply separately. Single-object session reads are free across Clerk, ' +
         'DBA sign-in, and device sessions; unfiltered GET /api/runs and API-key/non-session reads are metered.'
     },
-    servers: [{ url: 'https://cronly.org' }],
+    servers: [{ url: origin }],
     paths,
     components: {
       securitySchemes: {

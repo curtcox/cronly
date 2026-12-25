@@ -308,3 +308,22 @@ it('uses the pending alarm to recover a staged failure and its retry without Que
   expect((await cold.storage.get('settings')).last_outcome).toBe('success');
   expect((await api('/api/account')).held_microdollars).toBe(0);
 });
+
+it('says why a run failed before it reached the destination', async () => {
+  const cases = [
+    [async () => Response.redirect('https://10.0.0.1/', 302), { error: 'Private or reserved address is blocked', error_code: 'blocked_destination' }],
+    [async () => { throw new DOMException('aborted', 'AbortError'); }, { error_code: 'timeout' }],
+    [async () => { throw new Error('secret-token leaked by a library'); }, { error: 'Action failed or exceeded its limits', error_code: 'action_failed' }]
+  ];
+  for (const [outbound, expected] of cases) {
+    const { env, api, messages } = await setup();
+    await api('/api/actions/ping', 'PUT', { url: 'https://example.com', follow_redirects: true });
+    env.OUTBOUND_FETCH.mockImplementation(outbound);
+    const { run } = await api('/api/jobs/pinger/run', 'POST', {});
+    await consume({ body: messages[0], ack() {} }, env, {});
+    const detail = await api(`/api/runs/${encodeURIComponent(run.id)}`);
+    expect(detail.result).toMatchObject({ status: 'failure', ...expected });
+    expect(detail.run.error_code).toBe(expected.error_code);
+    expect(JSON.stringify(detail)).not.toContain('secret-token');
+  }
+});

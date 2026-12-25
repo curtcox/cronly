@@ -191,5 +191,8 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
     Implemented DBA-style reserve target (.20 before revenue: .20 domain + prepaid obligations + zsh chargebacks +  loss budget, never user balances) and public books (GET /api/books, /books.html, SafetyDO monthly totals, docs/business/reserve.md, docs/business/reviews.md). Evidence: docs/acceptance/2026-12-20.md.
   - [ ] Keep a dated review log ^review-log who:curt after:reserve-model
 - [ ] Set the DBA_DOMAIN_PROOF_KEY deploy secret (random base64url, 32-128 chars, one per environment) ^domain-proof-secret who:curt needs:secrets,ops after:dba-domain-proof
-- [/] Audit the principle sections AGENTS.md lists as not yet audited ^principles-audit needs:js,docs who:claude
+- [x] Audit the principle sections AGENTS.md lists as not yet audited ^principles-audit needs:js,docs who:claude done:2026-12-25
   §3.3.2, §3.3.4, §4.1.3, §4.1.4, §4.3.2, §8.3.3, §8.3.4, §10.2 and §11. A deviation found needs the owner's approval before AGENTS.md declares it.
+  All nine sections audited, clear gaps fixed with tests; open questions in ^rent-decision. Evidence: docs/acceptance/2026-12-25.md
+- [ ] Decide whether stored records and definitions pay rent, and whether the runtime needs an adapter ^rent-decision needs:decide who:curt
+  §4.1.4, §3.3.2. Numbers and findings: docs/acceptance/2026-12-25.md. An approved deviation goes in AGENTS.md
