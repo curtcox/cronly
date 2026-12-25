@@ -129,15 +129,17 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   SubEtha's client is on its main and live, 2026-12-23.
 - [ ] Anything in master plan §11 that customers ask for ^B1 who:curt
   Add a task per request.
-- [/] One-shot, cancellable future runs for P2PMFA ^B5
-  Merged to main and deployed to production 2026-12-06 (31c2cd7): bounded UTC scheduling, prepaid cancellation, reviewed definitions/price ceilings, deterministic dispatch and recovery; [contract](docs/one-shot-runs.md), [plan](todo/one_shot_runs.md). 1,330 unit/integration and 51 browser tests pass, including real Worker/Queue/alarm and cancellation; P2PMFA's four-Worker joined check passes against merged main ([acceptance](docs/acceptance/2026-12-06.md)).
-  Remaining: P2PMFA pin bump. Signed run events are built (^B5-events) and wait on ^B3-events-live; P2PMFA uses status readback.
+- [x] One-shot, cancellable future runs for P2PMFA ^B5 done:2026-12-24
+  Merged to main and deployed to production 2026-12-06 (31c2cd7): bounded UTC scheduling, prepaid cancellation, reviewed definitions/price ceilings, deterministic dispatch and recovery; [contract](docs/one-shot-runs.md), [plan](done/one_shot_runs.md). 1,330 unit/integration and 51 browser tests pass, including real Worker/Queue/alarm and cancellation; P2PMFA's four-Worker joined check passes against merged main ([acceptance](docs/acceptance/2026-12-06.md)).
+  Signed run events are built (^B5-events) and go live with ^B3-events-live; P2PMFA uses status readback.
   - [x] Signed completion and failure events ^B5-events who:claude done:2026-12-24
     Issue: https://github.com/curtcox/cronly/issues/4. run.finished/run.failed are built (B3 J7); missing: a run id in the event data, and an event for runs that expire. Turning them on is ^B3-events-live.
     Event data has run_id, and a run that expires sends run.failed (outcome expired). A run refused before it starts sends nothing. Tests: src/site-event-producer.test.js. Not live until ^B3-events-live.
-  - [/] Bump the cronly pin in P2PMFA ^B5-pin who:claude
+  - [x] Bump the cronly pin in P2PMFA ^B5-pin who:claude done:2026-12-24
     The work is in ../P2PMFA.
     Moving the pin needs a passing five-service run (docs/phase2-integration.md there) on clean checkouts of all five repos at the new pins. Not run 2026-12-24: the machine was overloaded.
+    P2PMFA 59febbd pins the 2026-12-24 deployed commits; its full five-service browser check passes. It found the app refusing reminders on jobs saved since 2026-12-20, fixed in both repos ([record](docs/acceptance/2026-12-24.md)).
+  Both parts done; P2PMFA's joined check passes at current commits ([record](docs/acceptance/2026-12-24.md)).
 - [/] Vendor integrations with DBA (devicebasedauth.org B12 GH4 §8.2, B17) ^B4
   Detail and progress moved from STATUS.md: todo/dba_vendor_integrations.md
 - [/] Joined accounts with DBA ^B3

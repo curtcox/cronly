@@ -1,7 +1,7 @@
 # P2PMFA: durable, one-shot, cancellable runs
 
 Owner accepted on 2026-12-02 (P2PMFA D9). Cronly B5. **Runtime API merged and
-deployed 2026-12-06; signed run events built 2026-12-24 (docs/ops/site-events.md).** Existing cron,
+deployed 2026-12-06; signed run events built and P2PMFA pin moved 2026-12-24 (docs/ops/site-events.md).** Existing cron,
 manual and webhook triggers do not supply a durable once-at-T contract.
 
 ## Contract to design and build
