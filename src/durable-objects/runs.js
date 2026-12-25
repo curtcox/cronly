@@ -11,6 +11,7 @@ import { COST_POLICY, dbaVerifications } from '../utils/cost-policy.js';
 import { getHold, listHolds, putHold } from './hold-storage.js';
 import { runActivity, lastRun } from './run-activity.js';
 import { validateRunInput } from '../services/run-input.js';
+import { jobDefinition } from '../services/definitions.js';
 import { canonicalJson } from '../utils/records.js';
 import { digest } from '../utils/crypto.js';
 
@@ -48,6 +49,15 @@ async function loadActiveJobBroker(tx, args, action) {
   return broker;
 }
 
+/**
+ * The fingerprint a one-shot's review pins (docs/one-shot-runs.md). Clients compute it from the job
+ * and action they read, so it leaves out the maximum price that reads add to a job.
+ */
+const hashDefinition = (job, action) => digest(canonicalJson({ job: jobDefinition(job), action }));
+
+/** Jobs saved before 2026-12-20 store that price, and one-shots scheduled on them until 2026-12-24 hashed it. */
+const hashStoredDefinition = (job, action) => digest(canonicalJson({ job, action }));
+
 async function loadRunDefinitions(tx, args, env) {
   const job = args.test_action
     ? { action: args.test_action, enabled: true, overlap: 'allow', retries: 0, budget: {}, cron: null }
@@ -57,11 +67,10 @@ async function loadRunDefinitions(tx, args, env) {
   if (!args.test_action && (args.trigger !== 'manual' || args.retry)) requireJobAuthority(job);
   const action = await tx.get(`def:actions:${job.action}`);
   assert(action, 'unknown_action', 'Action missing', 409);
-  const definitionHash =
-    args.expected_definition || args.freeze_definition ? await digest(canonicalJson({ job, action })) : null;
+  const definitionHash = args.expected_definition || args.freeze_definition ? await hashDefinition(job, action) : null;
   if (args.expected_definition) {
     assert(
-      definitionHash === args.expected_definition,
+      definitionHash === args.expected_definition || (await hashStoredDefinition(job, action)) === args.expected_definition,
       'definition_changed',
       'Job or action changed after this one-shot was scheduled',
       409

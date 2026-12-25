@@ -5,6 +5,8 @@ import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { rpc } from '../rpc/rpc.js';
 import { passesFloor, price } from '../utils/pricing.js';
+import { canonicalJson } from '../utils/records.js';
+import { digest } from '../utils/crypto.js';
 
 let env, messages, account, object, at;
 const api = async (method, path = '', body, token = 'once-1', owner = 'a') => {
@@ -141,6 +143,34 @@ it('requires the reviewed definition and execution limit before charging', async
   expect(await api('POST', '', { ...body, definition_hash: quote.definition_hash, execution_limit_microdollars: quote.execution_quote_microdollars })).toMatchObject({ status: 409, code: 'quote_changed' });
   expect((await account('account')).balance_microdollars).toBe(before);
   expect((await object.storage.list({ prefix: 'once:' })).size).toBe(0);
+});
+
+const readValue = async path => (await (await worker.fetch(new Request(`https://cronly.org/api/${path}`, { headers: { Authorization: 'LocalDev a' } }), env)).json()).value;
+// Jobs saved before 2026-12-20 still store the maximum price that reads now derive.
+const storeLegacyPrice = async () => {
+  const { storage } = env.ACCOUNTS.objects.get('a');
+  const job = { ...await storage.get('def:jobs:j'), max_run_microdollars: 85 };
+  await storage.put('def:jobs:j', job);
+  return digest(canonicalJson({ job, action: await storage.get('def:actions:ping') }));
+};
+
+for (const legacy of [false, true]) it(`lets a client compute the definition hash from what it read${legacy ? ' of a job with a stored price' : ''}`, async () => {
+  if (legacy) await storeLegacyPrice();
+  const { max_run_microdollars, ...job } = await readValue('jobs/j');
+  expect(max_run_microdollars).toBeGreaterThan(0);
+  const expected = await digest(canonicalJson({ job, action: await readValue('actions/ping') }));
+  expect(await api('POST', '?dry_run=1', { at, input: { case: 'private' } })).toMatchObject({ status: 200, definition_hash: expected });
+});
+
+for (const changed of [false, true]) it(`${changed ? 'refuses' : 'still runs'} a one-shot that pinned a stored price${changed ? ' after its action changed' : ''}`, async () => {
+  const { once } = await create();
+  const definition_hash = await storeLegacyPrice(), row = await object.storage.get(`once:${once.id}`);
+  expect(definition_hash).not.toBe(row.definition_hash);
+  await object.storage.put(`once:${once.id}`, { ...row, definition_hash });
+  if (changed) await account('mutate', { account: 'a', id: 'changed', operations: [{ kind: 'actions', name: 'ping', value: { url: 'https://example.com/other' } }] });
+  vi.setSystemTime(Date.parse(at)); await object.alarm();
+  expect(messages).toHaveLength(changed ? 0 : 1);
+  expect(await api('GET', `/${once.id}`)).toMatchObject({ once: { state: changed ? 'refused' : 'dispatched' } });
 });
 
 it('bounds uncertain dispatch recovery and stops polling after needs_attention', async () => {

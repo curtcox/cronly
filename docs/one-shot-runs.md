@@ -18,6 +18,11 @@ at dispatch, capped at the execution quote saved when scheduling. A price increa
 job/action, expired/revoked credential, insufficient funds, limits, closed account or disabled
 job can refuse the run. Funds are not reserved for the whole waiting period.
 
+`definition_hash` is the unpadded base64url SHA-256 of the canonical JSON (keys sorted at every level, no spaces)
+of `{"action":…,"job":…}`, using the `value` of `GET /api/actions/NAME` and `GET /api/jobs/NAME` with
+the job's `max_run_microdollars` left out: that is today's price, not part of the definition. A client
+can compute it to confirm that it reviewed exactly what will run.
+
 The response has `once: { id, at, state, created_at, execution_limit_microdollars, ... }` and a
 separate execution quote. `GET /api/jobs/NAME/once` lists at most 100 retained rows for the job;
 `GET /api/jobs/NAME/once/ID` reads metadata. Input and private execution snapshots are not
