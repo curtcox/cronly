@@ -99,7 +99,7 @@ module at `frontend/docs-kit/docs-mcp.js`. Tests and repository scripts can impo
 ## Work tracking
 
 Work is tracked in [TASKS.md](TASKS.md), a
-[Tasklines](https://github.com/curtcox/todo/blob/v0.1.0/docs/formats/tasklines.md) list:
+[Tasklines](https://github.com/curtcox/todo/blob/155fd140095286e1449c6c540c756ec7cb3953a2c71e76383761b6376a044c03/docs/formats/tasklines.md) list:
 the only record of what is done, in progress and left. Tasks keep the stable IDs STATUS.md
 gave them (`D…` decisions, `L…` launch blockers, `S…` soon after launch, `B…` backlog) as
 names: `^L3`. Run the command line as `npx tasklines` (below as `tl`). Use it instead of
@@ -125,6 +125,8 @@ anything else would change.
 - Never use `--force` to get past a refusal without saying why in a note.
 - Steps within one session stay in the session's own todo list, not here.
 - Never put secrets in the list. Name what is needed: `needs:"npm token"`.
+- Move finished tasks out only with `tl archive` (to [`TASKS-done.md`](TASKS-done.md)), and only
+  when asked: it refuses any task that something left in the list still names.
 - CI runs `tl check --strict`, so the list must stay free of warnings.
 - `todo/<plan>.md` files hold the design and are written to be picked up cold; their tasks
   link to them. When a plan is fully done, `git mv` it to `done/` in the commit that ticks

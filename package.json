@@ -50,7 +50,7 @@
     "eslint": "10.17.0",
     "globals": "17.15.1",
     "jscpd": "^5.4.4",
-    "todo": "github:curtcox/todo#v0.1.0",
+    "todo": "github:curtcox/todo#155fd140095286e1449c6c540c756ec7cb3953a2c71e76383761b6376a044c03",
     "typescript": "^7.1.2",
     "vitest": "5.1.2",
     "wrangler": "4.177.0"
