@@ -286,6 +286,14 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   croner decides when paid runs fire. Compared 2026-12-24 over 544 expressions: 11 fixes 5L (9 fires every Friday, not the last) and ?, but rejects 5/15 * * * * by default and moves fires on clock-change days. Before moving, check saved jobs for affected expressions.
   Owner 2026-12-24 (asked in session): move to 11. Runs with sloppyRanges (5/15 still valid) and fixedTimeRule no-wildcard (listed times run once when clocks go back); src/services/cron.test.js pins the firing times. Of 4,020 expressions 9 accepted, 11 refuses none. A saved cron using ? now means *, not a fixed value picked at load.
   Moved to croner 11.2.1.
+- [/] Update the vendored tally client to client-v0.1.2 ^tally-client-0-1-2 needs:js who:claude
+  0.1.1 counts an in-flight settlement twice if a refresh or lease renewal lands before tally answers, so allowance reads low and a run could be refused with 402. Nothing is charged twice.
+- [ ] Check src/ for null and undefined mistakes (strictNullChecks, noImplicitReturns) ^debt-null-checks needs:js who:claude
+  tsc runs non-strict; turning these on finds 63 first-party errors (2026-12-24).
+- [ ] Type-check scripts/ and frontend/js as src/ is ^debt-types-scope needs:js who:claude
+  check:types covers only src/. The rest has about 25 first-party errors (2026-12-24).
+- [ ] Refresh the vendored DBA verifier ^dba-verify-refresh needs:js,tests who:claude
+  Ours is 5a63cad; upstream has named lists, polygon areas, server net rules and grantors, which this copy does not know. Check what new constraints may fetch, since verification cost is priced.
 
 ## Ecosystem principles
 
