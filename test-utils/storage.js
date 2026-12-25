@@ -34,7 +34,8 @@ export class MemoryStorage {
       release = resolve;
     });
     await prior;
-    const snapshot = structuredClone(this.rows);
+    // Shallow on purpose: stored values are already private copies, replaced and never edited in place.
+    const snapshot = new Map(this.rows);
     const alarm = this.alarm;
     try {
       return await callback(this);
