@@ -60,8 +60,8 @@ device binding. Connector tokens DBA issues AI clients for `https://cronly.org/m
 - **Network rules** (`net.client`, credential vocabulary 2). Address rules match the peer
   address Cloudflare reports (`CF-Connecting-IP`): `cidrs` directly, and `dns` names after
   cronly resolves them over DNS-over-HTTPS (1.1.1.1, cached 30–300 s per isolate; `dnssec: true`
-  needs a validated answer). A name that does not resolve matches nothing. Named address lists
-  are not published by DBA yet, so they match nothing either. **Latency** rules (`max_rtt_ms`,
+  needs a validated answer). A name that does not resolve matches nothing. cronly does not fetch
+  DBA's named lists (addresses, areas or hours), so they match nothing either. **Latency** rules (`max_rtt_ms`,
   `samples`, `reuse_s`) are timed with a challenge: when a route needs a scope only such a grant
   could allow, cronly answers `401 use_dpop_nonce` with a `DPoP-Nonce` header (also in the body
   as `dpop_nonce`), and the device retries at once with a proof carrying it; the round trip is

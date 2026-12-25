@@ -29,7 +29,8 @@ rather than rewriting it.
 Every push to `main` deploys production (`.github/workflows/deploy.yml`). Work directly on
 `main`: commit and push without asking, in small commits. There is one real user (the owner),
 and easy iteration matters more than keeping the site up, so fix a broken deploy forward. This
-is money code, so run `npm test`, `npm run lint` and `npm run check:arch` before every push. Use a branch or pull
+is money code, so run `npm test`, `npm run lint` and `npm run check:arch` before every push. Browser
+tests run in shards at the same time when each has its own `CRONLY_E2E_SLOT` (`playwright.config.js`). Use a branch or pull
 request only when the owner asks for one or a change needs their review first.
 
 ## Conventions

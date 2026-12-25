@@ -25,10 +25,13 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
+// Cloudflare's edge sets both CF-Connecting-IP and request.cf; the address counts only with both.
+const edge = (url, init) => Object.assign(new Request(url, init), { cf: {} });
+
 async function read(device, ip) {
   const url = `${ORIGIN}/api/account`;
   const headers = { ...await device.headers('GET', url), ...(ip ? { 'CF-Connecting-IP': ip } : {}) };
-  const response = await worker.fetch(new Request(url, { headers }), env);
+  const response = await worker.fetch(edge(url, { headers }), env);
   return { status: response.status, body: await response.json() };
 }
 const device = net => dba.device({ acct: 'dba_alice', grants: [{ actions: ['cronly:read'], net: { client: net } }] });
@@ -46,6 +49,13 @@ it('accepts vocabulary 2 credentials and allows a CIDR rule only from inside its
   const mixed = await dba.device({ acct: 'dba_alice', grants: [{ actions: ['cronly:run'], net: { client: { addresses: { cidrs: ['203.0.113.0/24'] } } } }, { actions: ['cronly:read'] }] });
   expect((await read(mixed, '198.51.100.7')).status).toBe(200);
   expect(dohCalls()).toEqual([]);
+});
+
+it('ignores an address header that did not come through Cloudflare', async () => {
+  const office = await device({ addresses: { cidrs: ['203.0.113.0/24'] } });
+  const url = `${ORIGIN}/api/account`;
+  const headers = { ...await office.headers('GET', url), 'CF-Connecting-IP': '203.0.113.7' };
+  expect((await worker.fetch(new Request(url, { headers }), env)).status).toBe(403);
 });
 
 it('resolves DNS names in cronly grants over DoH, caches them, and refuses when they do not resolve', async () => {
@@ -119,9 +129,9 @@ describe('timed DPoP challenges (net.client.latency)', () => {
     const near = await device({ latency: { max_rtt_ms: 50 } });
     expect((await timed(near, [10], { answerWith: await device({ latency: { max_rtt_ms: 50 } }) })).seen).toEqual([401, 401]);
     const url = `${ORIGIN}/api/account`;
-    const first = await worker.fetch(new Request(url, { headers: { ...await near.headers('GET', url), 'CF-Connecting-IP': IP } }), env);
+    const first = await worker.fetch(edge(url, { headers: { ...await near.headers('GET', url), 'CF-Connecting-IP': IP } }), env);
     const nonce = (await first.json()).dpop_nonce;
-    const moved = await worker.fetch(new Request(url, { headers: { ...await near.headers('GET', url, { nonce }), 'CF-Connecting-IP': '198.51.100.9' } }), env);
+    const moved = await worker.fetch(edge(url, { headers: { ...await near.headers('GET', url, { nonce }), 'CF-Connecting-IP': '198.51.100.9' } }), env);
     expect(moved.status).toBe(401);
   });
 
