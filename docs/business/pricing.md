@@ -46,9 +46,9 @@ about 2,000 ms ([measured](../acceptance/2026-12-25.md)), so each run holds its 
 reports, and settlement releases the rest. `jsCpuMinimum` (5 µ$, 100 ms) keeps the shortest runs above
 the floor, which `src/utils/pricing.test.js` checks for every measured time.
 
-- A run whose time does not arrive within 5 seconds is charged the whole CPU hold. A lower charge would
-  let work left running after the answer go unpaid. The first 39 runs measured
-  all reported within half a second; two later ones, seconds after a deployment, had no time (`^js-cpu-overrun`).
+- About 1 report in 65 never came. After 5 seconds the run is charged for the time from its start to
+  the first lookup (0.3 seconds after its answer), up to the hold; its log says `cpu_estimated`. That was
+  above the reported CPU time in all 127 runs compared, so it stays above the floor.
 - Code that does not parse never runs, so it has no report. It is charged the minimum.
 - Runs of one action version that overlap can each report some of the other's CPU time, up to 2.5 times
   their own. They always belong to the same account, and neither can exceed its hold.

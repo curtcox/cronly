@@ -58,5 +58,5 @@ const bodyRows = rows.map(row => `<tr>${row.map(value => `<td>${e(value)}</td>`)
   <p class="note">An hourly HTTP job is approximately ${e(usd(p.run * 720))} per 30 days; an every-minute job is
     approximately ${e(usd(p.run * 43200))}. JavaScript holds the daily activation maximum each run, releasing it
     after activation is already covered. It also holds CPU time for the action's limit and ${e(usd(p.jsCpuOverrun))} more,
-    because Cloudflare can let a run go about 2 seconds past its limit. You are charged for the time it reports, or
-    for the whole hold if it reports none.</p>`;
+    because Cloudflare can let a run go about 2 seconds past its limit. You are charged for the time it reports.
+    Now and then it reports none, and you are charged for the time the run took, up to the hold.</p>`;

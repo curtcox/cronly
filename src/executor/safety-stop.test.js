@@ -21,7 +21,7 @@ for (const stop of ['operator', 'analytics']) for (const type of ['http', 'javas
         OUTBOUND_FETCH: vi.fn(async () => new Response('ok'))
       };
       env.ACCOUNTS = namespace(AccountDO, env); env.JOBS = namespace(JobDO, env);
-      const ctx = installSandbox(env, invoke, { cpuTime: null });
+      const ctx = installSandbox(env, invoke, { cpuTime: 2100 });
       const load = vi.spyOn(env.LOADER, 'get');
       const account = (op, args) => rpc(env.ACCOUNTS, 'a', op, args);
       const action = type === 'http'

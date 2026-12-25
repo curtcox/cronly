@@ -196,7 +196,7 @@ it('refunds a braked JS run without discounting the next actual sandbox activati
   env.SAFETY = { idFromName: id => id, get: () => ({ fetch: async () => Response.json({ brake }) }) };
   const invoke = vi.fn(async () => Response.json({ status: 'success', value_text: '1' }));
   env.TOKEN_SIGNING_KEY = 'test';
-  const ctx = installSandbox(env, invoke, { cpuTime: null });
+  const ctx = installSandbox(env, invoke, { cpuTime: 2100 });
   await consume({ body: messages[0], ack() {} }, env, ctx);
   expect(invoke).not.toHaveBeenCalled();
   expect(await rpc(env.JOBS, 'a:pinger', 'run', { id: messages[0].id })).toMatchObject({ cost_microdollars: 0 });

@@ -135,7 +135,8 @@ redaction, reported CPU time) behind an ephemeral secret, and removes the Worker
 and writes a sanitized JSON report to a printed temporary path. If interrupted, delete only the
 Worker named in that report with `wrangler delete`. It does not exercise billing, the Queue or
 the gateway, so it does not replace the JavaScript acceptance above. Last passed 2026-12-25:
-[evidence](evidence/sandbox-runtime-2026-12-25.json), [CPU results](../acceptance/2026-12-25.md).
+[evidence](evidence/sandbox-runtime-2026-12-25.json), [CPU results](../acceptance/2026-12-25.md). Later runs that day
+each failed one or two cases, explained there; rerun it before enabling JavaScript.
 
 ## Emergency stop and cost brake
 

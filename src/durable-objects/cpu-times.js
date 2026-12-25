@@ -3,7 +3,7 @@ const KEEP_MS = 120000;
 /**
  * CPU times Cloudflare reported for recent JavaScript runs, kept only until the executor asks.
  * They stay in memory: a stored row would cost more than most runs' CPU time. A restart loses
- * them, and those runs settle at the amount held.
+ * them, and the executor then estimates, as it does when a report never comes.
  */
 export class CpuTimes {
   /** @type {Map<string, { cpu_ms: number, at: number }>} */

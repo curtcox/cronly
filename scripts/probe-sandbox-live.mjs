@@ -25,9 +25,13 @@ function verifyIsolation(value, result, index) {
   assert(!JSON.stringify(result).includes('probe-private-marker'));
 }
 
-/** Every run must report its own CPU time once, and that time must follow the work done, not the time taken. */
+/** Runs must report their own CPU time once, and that time must follow the work done, not the time taken. */
 function verifyCpuTime(runs) {
-  for (const { name, cpu_ms, traces } of runs) {
+  // Cloudflare loses a report now and then. Those runs are charged an estimate, which must stay rare.
+  const lost = runs.filter(run => run.cpu_estimated).length;
+  assert(lost <= runs.length / 20, `${lost} of ${runs.length} runs had no CPU time report`);
+  for (const { name, cpu_ms, cpu_estimated, traces } of runs) {
+    if (cpu_estimated) continue;
     if (name === 'broken') {
       assert.deepEqual([traces.length, cpu_ms], [0, 0], 'Code that does not parse was not recognized');
       continue;
@@ -54,7 +58,6 @@ export function verifyProbe(name, data) {
   const results = name === 'isolation' ? data.result : [data.result];
   assert.equal(results?.length, name === 'isolation' ? 2 : 1);
   for (const [index, result] of results.entries()) {
-    assert(Number.isFinite(result.cpu_ms), `${name}: no CPU time, so this run would cost the whole hold`);
     assert.equal(result.status, 'success', `${name}: control did not succeed`);
     const value = JSON.parse(result.return_value);
     if (name === 'smoke') assert.equal(value, 'sandbox-ready');
@@ -65,7 +68,7 @@ export function verifyProbe(name, data) {
   }
 }
 
-/** Retry only pre-execution auth refusals while the secret deployment propagates. */
+/** Retry only refusals from before execution, while the address and the secrets propagate. */
 export async function requestProbe(origin, name, token) {
   for (let attempt = 0; ; attempt++) {
     const response = await fetch(`${origin}/${name}`, {
@@ -73,7 +76,7 @@ export async function requestProbe(origin, name, token) {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(90000)
     });
-    if (response.status !== 401 || attempt === 7) return response;
+    if (![401, 404].includes(response.status) || attempt === 7) return response;
     await response.body?.cancel();
     await new Promise(resolve => setTimeout(resolve, 2000));
   }

@@ -1,0 +1,1594 @@
+{
+  "worker": "cronly-sandbox-probe-8ada24da",
+  "checked_at": "2026-12-25T14:59:39.581Z",
+  "source_sha256": {
+    "scripts/sandbox-probe-worker.js": "5bd86d0ea1491867172ae03a4f9b85f05a1612a9cf53655342691ab842d563a7",
+    "scripts/sandbox-probe-cpu.js": "322a7e2b36e12dc591d419dee017212f834cdd72b6bb0370f4ed519c919750f9",
+    "src/executor/javascript.js": "831f31ff22407ffab1b78a259ae4c93474a95b5361292b7f778bcdc4c10b639e",
+    "src/executor/cpu-time.js": "edb01740112b59474728dcde9c1ab0dfd7bfd9ee2155cc14381400a42f4a4499",
+    "src/durable-objects/cpu-times.js": "2ec7b16937eab33895b3bb5e7dbdcba02dd5adec6f4e859b1ce0637c2f829787",
+    "src/services/javascript-package.js": "92c4f70c6fb3c571251110ccdbc79b137ce779157723a341a5797bf78d829de9",
+    "src/services/redaction.js": "99a5675f0756c54b5bf1b8608183b2b4ff8d43dcad8a42b67129d85d7d2b8923"
+  },
+  "cases": [
+    {
+      "case": "cpu-control",
+      "result": {
+        "status": "success",
+        "return_value": "666666661666.567",
+        "console": "",
+        "cpu_limit_ms": 1000,
+        "cpu_ms": 290,
+        "subrequest_limit": 0
+      }
+    },
+    {
+      "case": "cpu-limit",
+      "runtime_error": {
+        "name": "Error",
+        "message": "Worker exceeded CPU time limit."
+      }
+    },
+    {
+      "case": "native-fetch",
+      "result": {
+        "status": "success",
+        "return_value": "true",
+        "console": "",
+        "cpu_limit_ms": 100,
+        "cpu_ms": 1,
+        "subrequest_limit": 0
+      }
+    },
+    {
+      "case": "native-connect",
+      "result": {
+        "status": "success",
+        "return_value": "true",
+        "console": "",
+        "cpu_limit_ms": 100,
+        "cpu_ms": 1,
+        "subrequest_limit": 0
+      }
+    },
+    {
+      "case": "subrequest-control",
+      "result": {
+        "status": "success",
+        "return_value": "200",
+        "console": "",
+        "cpu_limit_ms": 100,
+        "cpu_ms": 1,
+        "subrequest_limit": 1
+      }
+    },
+    {
+      "case": "subrequest-limit",
+      "result": {
+        "status": "success",
+        "return_value": "{\"native_error\":\"Too many subrequests by single Worker invocation. To configure this limit, refer to https://developers.cloudflare.com/workers/wrangler/configuration/#limits\"}",
+        "console": "",
+        "cpu_limit_ms": 100,
+        "cpu_ms": 1,
+        "subrequest_limit": 1
+      }
+    },
+    {
+      "case": "isolation",
+      "result": [
+        {
+          "status": "success",
+          "return_value": "\"left\"",
+          "console": "left {\"token\":\"«secret:token»\"}\n",
+          "cpu_limit_ms": 100,
+          "cpu_ms": 0,
+          "subrequest_limit": 1
+        },
+        {
+          "status": "success",
+          "return_value": "\"right\"",
+          "console": "right {\"token\":\"«secret:token»\"}\n",
+          "cpu_limit_ms": 100,
+          "cpu_ms": 1,
+          "subrequest_limit": 1
+        }
+      ]
+    },
+    {
+      "case": "cpu-time",
+      "result": [
+        {
+          "name": "idle",
+          "status": "success",
+          "cpu_ms": 1,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 354,
+          "traces": [
+            {
+              "cpu_ms": 1,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "idle-again",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 342,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "idle-again",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 344,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "idle-again",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 344,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 3,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "idle-again",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 345,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "idle-again",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 344,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "waiting",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "null",
+          "limit_ms": 100,
+          "elapsed_ms": 852,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 500,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "logging",
+          "status": "success",
+          "cpu_ms": 1,
+          "return_value": "null",
+          "limit_ms": 100,
+          "elapsed_ms": 350,
+          "traces": [
+            {
+              "cpu_ms": 1,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "fetching",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "200",
+          "limit_ms": 100,
+          "elapsed_ms": 373,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 27,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "busy-20",
+          "status": "success",
+          "return_value": "59628477163.71761",
+          "limit_ms": 1000,
+          "elapsed_ms": 5223,
+          "traces": []
+        },
+        {
+          "name": "busy-60",
+          "status": "success",
+          "cpu_ms": 202,
+          "return_value": "309838663823.41486",
+          "limit_ms": 1000,
+          "elapsed_ms": 563,
+          "traces": [
+            {
+              "cpu_ms": 202,
+              "wall_ms": 203,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "busy-60-again",
+          "status": "success",
+          "cpu_ms": 179,
+          "return_value": "309838663823.41486",
+          "limit_ms": 1000,
+          "elapsed_ms": 524,
+          "traces": [
+            {
+              "cpu_ms": 179,
+              "wall_ms": 180,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "busy-60-again",
+          "status": "success",
+          "cpu_ms": 171,
+          "return_value": "309838663823.41486",
+          "limit_ms": 1000,
+          "elapsed_ms": 695,
+          "traces": [
+            {
+              "cpu_ms": 171,
+              "wall_ms": 351,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "busy-60-together",
+          "status": "success",
+          "cpu_ms": 150,
+          "return_value": "309838663823.41486",
+          "limit_ms": 1000,
+          "elapsed_ms": 356,
+          "traces": [
+            {
+              "cpu_ms": 150,
+              "wall_ms": 150,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "busy-60-together",
+          "status": "success",
+          "cpu_ms": 151,
+          "return_value": "309838663823.41486",
+          "limit_ms": 1000,
+          "elapsed_ms": 356,
+          "traces": [
+            {
+              "cpu_ms": 151,
+              "wall_ms": 151,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "busy-60-together",
+          "status": "success",
+          "cpu_ms": 171,
+          "return_value": "309838663823.41486",
+          "limit_ms": 1000,
+          "elapsed_ms": 361,
+          "traces": [
+            {
+              "cpu_ms": 171,
+              "wall_ms": 172,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "busy-60-together",
+          "status": "success",
+          "cpu_ms": 173,
+          "return_value": "309838663823.41486",
+          "limit_ms": 1000,
+          "elapsed_ms": 401,
+          "traces": [
+            {
+              "cpu_ms": 173,
+              "wall_ms": 345,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "limit-50",
+          "status": "Error: Worker exceeded CPU time limit.",
+          "cpu_ms": 2050,
+          "limit_ms": 50,
+          "elapsed_ms": 2641,
+          "traces": [
+            {
+              "cpu_ms": 2050,
+              "wall_ms": 2092,
+              "outcome": "exceededCpu",
+              "logs": 0,
+              "exceptions": 1
+            }
+          ]
+        },
+        {
+          "name": "limit-200",
+          "status": "Error: Worker exceeded CPU time limit.",
+          "cpu_ms": 2200,
+          "limit_ms": 200,
+          "elapsed_ms": 2622,
+          "traces": [
+            {
+              "cpu_ms": 2200,
+              "wall_ms": 2252,
+              "outcome": "exceededCpu",
+              "logs": 0,
+              "exceptions": 1
+            }
+          ]
+        },
+        {
+          "name": "limit-1000",
+          "status": "Error: Worker exceeded CPU time limit.",
+          "cpu_ms": 3000,
+          "limit_ms": 1000,
+          "elapsed_ms": 3479,
+          "traces": [
+            {
+              "cpu_ms": 3000,
+              "wall_ms": 3102,
+              "outcome": "exceededCpu",
+              "logs": 0,
+              "exceptions": 1
+            }
+          ]
+        },
+        {
+          "name": "over-100",
+          "status": "success",
+          "cpu_ms": 495,
+          "return_value": "1885618076092.9043",
+          "limit_ms": 100,
+          "elapsed_ms": 855,
+          "traces": [
+            {
+              "cpu_ms": 495,
+              "wall_ms": 495,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "over-100-again",
+          "status": "success",
+          "cpu_ms": 497,
+          "return_value": "1885618076092.9043",
+          "limit_ms": 100,
+          "elapsed_ms": 840,
+          "traces": [
+            {
+              "cpu_ms": 497,
+              "wall_ms": 498,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "warm",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "null",
+          "limit_ms": 50,
+          "elapsed_ms": 344,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 0,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "warm-limit-50",
+          "status": "Error: Worker exceeded CPU time limit.",
+          "cpu_ms": 2099,
+          "limit_ms": 50,
+          "elapsed_ms": 2501,
+          "traces": [
+            {
+              "cpu_ms": 2099,
+              "wall_ms": 2159,
+              "outcome": "exceededCpu",
+              "logs": 0,
+              "exceptions": 1
+            }
+          ]
+        },
+        {
+          "name": "after-answer",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 50,
+          "elapsed_ms": 346,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 0,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "broken",
+          "status": "SyntaxError: Unexpected end of input",
+          "cpu_ms": 0,
+          "limit_ms": 100,
+          "elapsed_ms": 5164,
+          "traces": []
+        },
+        {
+          "name": "self-call",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "\"none\"",
+          "limit_ms": 100,
+          "elapsed_ms": 349,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 344,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 346,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 3,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 345,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 3,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 362,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 4,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 344,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 360,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 4,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 359,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 3,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 344,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 3,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 362,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 3,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 346,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 343,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 350,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 349,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 350,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 359,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 350,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 361,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 364,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 361,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 348,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 339,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 341,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 341,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 0,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 343,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 355,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 350,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 358,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 356,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 358,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 343,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 344,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 344,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 343,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 359,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 342,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 344,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 358,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 3,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 360,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 3,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 357,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 343,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 352,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 343,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 341,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 344,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 341,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 354,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 341,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 352,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 354,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 2,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        },
+        {
+          "name": "steady",
+          "status": "success",
+          "cpu_ms": 0,
+          "return_value": "1",
+          "limit_ms": 100,
+          "elapsed_ms": 340,
+          "traces": [
+            {
+              "cpu_ms": 0,
+              "wall_ms": 1,
+              "outcome": "ok",
+              "logs": 0,
+              "exceptions": 0
+            }
+          ]
+        }
+      ],
+      "earlier": {
+        "instances": [
+          "ced01270"
+        ],
+        "log": [
+          {
+            "at": 1798210795107,
+            "instance": "ced01270",
+            "op": "record-cpu",
+            "id": "cpu-control",
+            "cpu_ms": 290
+          },
+          {
+            "at": 1798210795297,
+            "instance": "ced01270",
+            "op": "run-cpu",
+            "id": "cpu-control",
+            "cpu_ms": 290
+          },
+          {
+            "at": 1798210797443,
+            "instance": "ced01270",
+            "op": "record-cpu",
+            "id": "cpu-limit",
+            "cpu_ms": 2010
+          },
+          {
+            "at": 1798210797742,
+            "instance": "ced01270",
+            "op": "run-cpu",
+            "id": "cpu-limit",
+            "cpu_ms": 2010
+          },
+          {
+            "at": 1798210797814,
+            "instance": "ced01270",
+            "op": "record-cpu",
+            "id": "native-fetch",
+            "cpu_ms": 1
+          },
+          {
+            "at": 1798210798113,
+            "instance": "ced01270",
+            "op": "run-cpu",
+            "id": "native-fetch",
+            "cpu_ms": 1
+          },
+          {
+            "at": 1798210798219,
+            "instance": "ced01270",
+            "op": "record-cpu",
+            "id": "native-connect",
+            "cpu_ms": 1
+          },
+          {
+            "at": 1798210798517,
+            "instance": "ced01270",
+            "op": "run-cpu",
+            "id": "native-connect",
+            "cpu_ms": 1
+          },
+          {
+            "at": 1798210798633,
+            "instance": "ced01270",
+            "op": "record-cpu",
+            "id": "subrequest-control",
+            "cpu_ms": 1
+          },
+          {
+            "at": 1798210798933,
+            "instance": "ced01270",
+            "op": "run-cpu",
+            "id": "subrequest-control",
+            "cpu_ms": 1
+          },
+          {
+            "at": 1798210799069,
+            "instance": "ced01270",
+            "op": "record-cpu",
+            "id": "subrequest-limit",
+            "cpu_ms": 1
+          },
+          {
+            "at": 1798210799369,
+            "instance": "ced01270",
+            "op": "run-cpu",
+            "id": "subrequest-limit",
+            "cpu_ms": 1
+          },
+          {
+            "at": 1798210799486,
+            "instance": "ced01270",
+            "op": "record-cpu",
+            "id": "right",
+            "cpu_ms": 1
+          },
+          {
+            "at": 1798210799488,
+            "instance": "ced01270",
+            "op": "record-cpu",
+            "id": "left",
+            "cpu_ms": 0
+          },
+          {
+            "at": 1798210799784,
+            "instance": "ced01270",
+            "op": "run-cpu",
+            "id": "right",
+            "cpu_ms": 1
+          },
+          {
+            "at": 1798210799785,
+            "instance": "ced01270",
+            "op": "run-cpu",
+            "id": "left",
+            "cpu_ms": 0
+          }
+        ],
+        "traces": [
+          {
+            "id": "right",
+            "cpu_ms": 1,
+            "wall_ms": 31,
+            "outcome": "ok",
+            "logs": 0,
+            "exceptions": 0,
+            "received_at": 1798210799520
+          },
+          {
+            "id": "native-connect",
+            "cpu_ms": 1,
+            "wall_ms": 2,
+            "outcome": "ok",
+            "logs": 0,
+            "exceptions": 0,
+            "received_at": 1798210798256
+          },
+          {
+            "id": "subrequest-control",
+            "cpu_ms": 1,
+            "wall_ms": 29,
+            "outcome": "ok",
+            "logs": 0,
+            "exceptions": 0,
+            "received_at": 1798210798668
+          },
+          {
+            "id": "native-fetch",
+            "cpu_ms": 1,
+            "wall_ms": 1,
+            "outcome": "ok",
+            "logs": 0,
+            "exceptions": 0,
+            "received_at": 1798210797854
+          },
+          {
+            "id": "cpu-control",
+            "cpu_ms": 290,
+            "wall_ms": 292,
+            "outcome": "ok",
+            "logs": 0,
+            "exceptions": 0,
+            "received_at": 1798210795176
+          },
+          {
+            "id": "subrequest-limit",
+            "cpu_ms": 1,
+            "wall_ms": 54,
+            "outcome": "ok",
+            "logs": 0,
+            "exceptions": 0,
+            "received_at": 1798210799106
+          },
+          {
+            "id": "cpu-limit",
+            "cpu_ms": 2010,
+            "wall_ms": 2058,
+            "outcome": "exceededCpu",
+            "logs": 0,
+            "exceptions": 1,
+            "received_at": 1798210797480
+          },
+          {
+            "id": "left",
+            "cpu_ms": 0,
+            "wall_ms": 31,
+            "outcome": "ok",
+            "logs": 0,
+            "exceptions": 0,
+            "received_at": 1798210799524
+          }
+        ]
+      }
+    }
+  ],
+  "errors": [
+    {
+      "case": "smoke",
+      "message": "smoke: unexpected response status\n\n404 !== 200\n"
+    },
+    {
+      "case": "cpu-time",
+      "message": "busy-20: expected one trace\n\n0 !== 1\n"
+    }
+  ],
+  "cleaned_up": true
+}

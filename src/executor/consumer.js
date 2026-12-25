@@ -51,7 +51,7 @@ export async function consume(message, env, ctx) {
         result = await executeAi(execution, context, env, secrets);
       } else result = await executeHttp(execution, context, env, secrets);
     }
-  } catch (error) { result = { status: 'failure', error: 'Action failed or exceeded its limits', cpu_ms: error.cpu_ms }; }
+  } catch (error) { result = { status: 'failure', error: 'Action failed or exceeded its limits', ...error.cpu }; }
   // Store the outcome before acknowledging. On reporting failure, the hold still bounds cost.
   await doRpc(env, 'JOBS', `${account}:${name}`, 'result', { id, result: boundLog(result) });
   message.ack();

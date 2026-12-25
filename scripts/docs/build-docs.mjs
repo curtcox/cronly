@@ -40,7 +40,7 @@ const PRICE_TEXT = {
     'JavaScript CPU',
     'CPU millisecond used',
     'Each millisecond of CPU time Cloudflare reports for a JavaScript run, rounded up per run. ' +
-      'The whole limit is held first, and is charged if no time is reported.'
+      'The whole limit is held first. If no time is reported, the time the run took is charged, up to the hold.'
   ],
   jsCpuOverrun: [
     'JavaScript CPU overrun hold',

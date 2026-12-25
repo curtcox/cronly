@@ -72,23 +72,32 @@ it('charges the CPU minimum for code that does not parse, but not for a syntax e
   expect(thrown.run).toMatchObject({ cpu_ms: 2000, cost_microdollars: PRICES.run + 100 });
   // An answer that is not JSON came from code that ran.
   const garbled = await run('garbled', async () => new Response('{'), { cpuTime: null });
-  expect(garbled.run.cost_microdollars).toBe(garbled.held - PRICES.jsActivation);
+  expect(garbled.run).toMatchObject({ cpu_ms: 300, cpu_estimated: true });
 });
 
-it('charges the amount held when Cloudflare reports no CPU time', async () => {
+it('charges the time that passed, at most the amount held, when Cloudflare reports no CPU time', async () => {
   const { run } = await setup();
-  const { held, run: missing } = await run('missing', succeed, { cpuTime: null });
-  expect(held).toBe(price('run', action));
-  expect(missing).toMatchObject({ status: 'success', cost_microdollars: held });
-  expect(missing).not.toHaveProperty('cpu_ms');
+  await run('activate', succeed);
+  const taking = ms => async () => {
+    vi.setSystemTime(Date.now() + ms);
+    return succeed();
+  };
+  const missing = await run('missing', taking(150), { cpuTime: null });
+  expect(missing.run).toMatchObject({ status: 'success', cpu_ms: 450, cpu_estimated: true, cost_microdollars: PRICES.run + 23 });
+  const long = await run('long', taking(30000), { cpuTime: null });
+  expect(long.held).toBe(price('run', action));
+  expect(long.run.cost_microdollars).toBe(long.held - PRICES.jsActivation);
+  const reported = await run('reported', taking(150), { cpuTime: 9 });
+  expect(reported.run.cpu_ms).toBe(9);
+  expect(reported.run).not.toHaveProperty('cpu_estimated');
 });
 
 it('keeps the longest time reported for a run, by id, and forgets it after two minutes', async () => {
   const { env, account } = await setup();
   const trace = (id, cpuTime) => ({ cpuTime, event: { request: { url: 'REDACTED', getUnredacted: () => ({ url: runUrl(id) }) } } });
   await reportCpuTimes([trace('a/b:retry', 30), trace('other', 5), { cpuTime: 7, event: null }, trace('unmeasured', undefined), trace('a/b:retry', 12)], env, 'a');
-  expect(await withFakeTimers(vi, measuredCpuTime(env, 'a', 'a/b:retry'))).toBe(30);
-  expect(await withFakeTimers(vi, measuredCpuTime(env, 'a', 'unmeasured'))).toBeUndefined();
+  expect(await withFakeTimers(vi, measuredCpuTime(env, 'a', 'a/b:retry', Date.now()))).toEqual({ cpu_ms: 30 });
+  expect(await withFakeTimers(vi, measuredCpuTime(env, 'a', 'unmeasured', Date.now()))).toEqual({ cpu_ms: 300, cpu_estimated: true });
   vi.setSystemTime(Date.now() + 121000);
   await account('record-cpu', { id: 'later', cpu_ms: 1 });
   expect(await account('run-cpu', { id: 'other' })).toEqual({});
@@ -101,8 +110,8 @@ it('keeps asking when a lookup fails, so an outage cannot hide a finished run', 
     .mockResolvedValueOnce(Response.json({}))
     .mockResolvedValueOnce(Response.json({ cpu_ms: 3 }));
   const env = { ACCOUNTS: { idFromName: id => id, get: () => ({ fetch: get }) } };
-  expect(await withFakeTimers(vi, measuredCpuTime(env, 'a', 'r'))).toBe(3);
+  expect(await withFakeTimers(vi, measuredCpuTime(env, 'a', 'r', Date.now()))).toEqual({ cpu_ms: 3 });
   get.mockReset().mockRejectedValue(new Error('unavailable'));
-  expect(await withFakeTimers(vi, measuredCpuTime(env, 'a', 'r'))).toBeUndefined();
+  expect(await withFakeTimers(vi, measuredCpuTime(env, 'a', 'r', Date.now()))).toEqual({ cpu_ms: 300, cpu_estimated: true });
   expect(get).toHaveBeenCalledTimes(4);
 });

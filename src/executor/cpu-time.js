@@ -19,18 +19,27 @@ export async function reportCpuTimes(items, env, account) {
 }
 
 /**
- * Executor side: wait for the CPU time of a run that just ended. Undefined when it never came,
- * and the run then costs the whole amount held.
+ * Executor side: the CPU time of a run that just ended. About 1 in 65 reports never came
+ * (docs/acceptance/2026-12-25.md). A run cannot use more CPU time than passed, so it then counts as
+ * the time from its start to the first lookup. That includes the first wait because the clock can
+ * lag while runs overlap.
+ * @param {Record<string, any>} env
+ * @param {string} account
+ * @param {string} id
+ * @param {number} started
+ * @returns {Promise<{ cpu_ms: number, cpu_estimated?: true }>}
  */
-export async function measuredCpuTime(env, account, id) {
+export async function measuredCpuTime(env, account, id, started) {
+  let passed;
   for (const wait of WAITS_MS) {
     await new Promise(resolve => setTimeout(resolve, wait));
     try {
       const { cpu_ms } = await doRpc(env, 'ACCOUNTS', account, 'run-cpu', { id });
-      if (cpu_ms !== undefined) return cpu_ms;
+      if (cpu_ms !== undefined) return { cpu_ms };
     } catch {
       // The run already happened, so a failed lookup must not hide its result.
     }
+    passed ??= Date.now() - started;
   }
-  return undefined;
+  return { cpu_ms: passed, cpu_estimated: true };
 }

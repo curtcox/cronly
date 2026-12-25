@@ -97,10 +97,10 @@ async function tracedRun(name, { input = {}, ...action }, env, ctx) {
   try {
     result = await executeJavaScript(execution, context, env, { exports: probeExports(ctx) }, { token: 'probe-private-marker' });
   } catch (error) {
-    result = { status: `${error.name}: ${error.message}`, cpu_ms: error.cpu_ms };
+    result = { status: `${error.name}: ${error.message}`, ...error.cpu };
   }
-  const { status, cpu_ms, return_value } = result;
-  return { name, id, status, cpu_ms, return_value, limit_ms: action.cpu_ms, elapsed_ms: Date.now() - started };
+  const { status, cpu_ms, cpu_estimated, return_value } = result;
+  return { name, id, status, cpu_ms, cpu_estimated, return_value, limit_ms: action.cpu_ms, elapsed_ms: Date.now() - started };
 }
 
 /** The probe's entrypoints, under the names the production executor asks for. */
