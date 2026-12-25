@@ -184,7 +184,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 - [/] One-shot, cancellable future runs for P2PMFA ^B5
   Merged to main and deployed to production 2026-12-06 (31c2cd7): bounded UTC scheduling, prepaid cancellation, reviewed definitions/price ceilings, deterministic dispatch and recovery; [contract](docs/one-shot-runs.md), [plan](todo/one_shot_runs.md). 1,330 unit/integration and 51 browser tests pass, including real Worker/Queue/alarm and cancellation; P2PMFA's four-Worker joined check passes against merged main ([acceptance](docs/acceptance/2026-12-06.md)).
   Remaining: signed completion/failure events (not built; P2PMFA uses status readback), P2PMFA pin bump.
-  - [ ] Signed completion and failure events ^B5-events
+  - [/] Signed completion and failure events ^B5-events who:claude
+    Issue: https://github.com/curtcox/cronly/issues/4. run.finished/run.failed are built (B3 J7); missing: a run id in the event data, and an event for runs that expire. Turning them on is ^B3-events-live.
   - [ ] Bump the cronly pin in P2PMFA ^B5-pin
     The work is in ../P2PMFA.
 - [x] Work down the file size ratchet ^B2
@@ -271,6 +272,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Added an optional signed loopback handoff and Node terminal helper for the existing OIDC sign-in and link flows. Verified 1,392 tests, lint, architecture, and generated API docs.
 - [ ] Decide the privacy policy paragraph on problem reports ^problem-reports-privacy who:curt
   Policy changes need the owner’s approval (docs/ops/launch.md), so only docs/pages/problem-reports.md discloses reports today. Proposed before turning them on: "If you choose to send a problem report, it goes to us through SubEtha, encrypted so that only we can read it. You see its contents first. It holds the steps, errors and request IDs the workspace recorded and what you write, never your secrets, variables or run data unless you type them, and is deleted after the number of days shown."
+- [/] Job credentials for any registered DBA audience, not only the listed services ^job-audiences needs:js,docs,tests who:claude
+  Issue: https://github.com/curtcox/cronly/issues/5
 
 ## Ecosystem principles
 
