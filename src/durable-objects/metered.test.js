@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Linter } from 'eslint';
+import { lintModule } from '../../scripts/lint-module.mjs';
 import { expect, it, vi } from 'vitest';
 import { MemoryStorage } from '../../test-utils/storage.js';
 import { leaseFunds } from '../../test-utils/fake-tally.js';
@@ -61,9 +61,7 @@ it('reserves for a webhook before handing off work and settles under the existin
 it('allows only the metered helper and ledger to access the raw charge function in production code', () => {
   const root = fileURLToPath(new URL('../', import.meta.url));
   const allowed = new Set(['durable-objects/ledger.js', 'durable-objects/metered.js']);
-  const linter = new Linter();
   const config = {
-    parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
     rules: {
       'no-restricted-imports': ['error', { patterns: [{ group: ['**/ledger.js'], importNames: ['charge'] }] }],
       'no-restricted-syntax': ['error', {
@@ -78,7 +76,7 @@ it('allows only the metered helper and ledger to access the raw charge function 
     const path = join(entry.parentPath, entry.name);
     const file = relative(root, path);
     if (allowed.has(file)) continue;
-    for (const { line, message } of linter.verify(readFileSync(path, 'utf8'), config)) {
+    for (const { line, message } of lintModule(readFileSync(path, 'utf8'), config)) {
       violations.push(`${file}:${line} ${message}`);
     }
   }

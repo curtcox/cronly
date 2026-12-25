@@ -80,11 +80,11 @@ it('starts the session with the input as data, waits for it and returns the fina
 
 it('returns at once without waiting, and maps broker refusals', async () => {
   await setup(sessionAction({ wait: false }));
-  let seen = broker();
+  const seen = broker();
   const started = await executeAgentSession(execution, context, env, {});
   expect(started.status).toBe('success'); expect(seen).toHaveLength(1);
   expect(JSON.parse(started.response_excerpt)).toMatchObject({ session_id: 'sesn_1abc', status: 'running' });
-  seen = broker({ createAnswer: () => Response.json({ error: 'limit', code: 'credential_budget_reached' }, { status: 402 }) });
+  broker({ createAnswer: () => Response.json({ error: 'limit', code: 'credential_budget_reached' }, { status: 402 }) });
   expect(await executeAgentSession(execution, context, env, {})).toMatchObject({ status: 'failure', http_status: 402, error: expect.stringMatching(/^credential_budget_reached/) });
 });
 
@@ -94,7 +94,7 @@ it('makes the prompt an outcome with a rubric, and fails runs left waiting on a 
   const waiting = await executeAgentSession(execution, context, env, {});
   expect(seen[0].body.initial_events).toEqual([expect.objectContaining({ type: 'user.message' }), { type: 'user.define_outcome', description: 'Triage the alert for ops', rubric: { type: 'text', content: '- A ticket id is named' } }]);
   expect(waiting).toMatchObject({ status: 'failure', error: expect.stringMatching(/tool confirmation/) });
-  seen = broker({ created: 'idle', events: idle('budget_reached') });
+  broker({ created: 'idle', events: idle('budget_reached') });
   expect((await executeAgentSession(execution, context, env, {})).error).toMatch(/budget/);
   seen = broker({ created: 'terminated', events: { data: [{ type: 'session.status_running' }, { type: 'session.error', error: { message: 'container failed' } }, { type: 'session.status_terminated' }] } });
   expect((await executeAgentSession(execution, context, env, {})).error).toMatch(/container failed/);

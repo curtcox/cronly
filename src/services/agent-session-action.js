@@ -173,7 +173,7 @@ const NOT_FINISHED = /(^|\.)(status_running|status_rescheduled|running|reschedul
  */
 export function sessionFromInput(input = {}) {
   if (typeof input.session_id === 'string') return SESSION.test(input.session_id) ? { id: input.session_id, type: null } : { skip: 'not_a_session' };
-  let event = null;
+  let event;
   try {
     const envelope = JSON.parse(input.subetha_message ?? 'null');
     event = typeof envelope?.message === 'string' ? JSON.parse(envelope.message) : null;

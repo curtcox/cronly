@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Linter } from 'eslint';
+import { lintModule } from '../../scripts/lint-module.mjs';
 import { expect, it, vi } from 'vitest';
 import { rpcOperationNames } from '../../scripts/generate-rpc-operations.mjs';
 import { RPC_OPERATION_NAMES } from './operation-names.js';
@@ -48,8 +48,7 @@ function operationNames(node) {
 }
 
 it('checks every production RPC call against its server map, including unexecuted branches', () => {
-  const linter = new Linter();
-  linter.defineRule('declared-do-rpc', {
+  const declaredDoRpc = {
     create(context) {
       const clients = new Set();
       return {
@@ -80,7 +79,7 @@ it('checks every production RPC call against its server map, including unexecute
         }
       };
     }
-  });
+  };
 
   const root = fileURLToPath(new URL('../', import.meta.url));
   const violations = [];
@@ -90,13 +89,13 @@ it('checks every production RPC call against its server map, including unexecute
     const file = relative(root, path);
     if (file.startsWith('vendor/') || file === 'rpc/rpc-client.js') continue;
     const config = {
-      parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
+      define: { 'declared-do-rpc': declaredDoRpc },
       rules: {
-        'declared-do-rpc': 'error',
+        'local/declared-do-rpc': 'error',
         'no-restricted-imports': ['error', { patterns: [{ group: ['**/rpc.js'], message: 'Use the checked doRpc client.' }] }]
       }
     };
-    for (const { line, message } of linter.verify(readFileSync(path, 'utf8'), config)) {
+    for (const { line, message } of lintModule(readFileSync(path, 'utf8'), config)) {
       violations.push(`${file}:${line} ${message}`);
     }
   }

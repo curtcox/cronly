@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Linter } from 'eslint';
+import { lintModule } from '../scripts/lint-module.mjs';
 import { describe, expect, it } from 'vitest';
 
 const SRC_ROOT = fileURLToPath(new URL('./', import.meta.url));
@@ -29,14 +29,8 @@ function productionFiles() {
 }
 
 function lintSnippet(source, rel, defineRules, rules) {
-  const linter = new Linter();
-  for (const [name, rule] of Object.entries(defineRules)) linter.defineRule(name, rule);
-  return linter
-    .verify(source, {
-      parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
-      rules
-    })
-    .map(({ line, message }) => `${rel}:${line} ${message}`);
+  const named = Object.entries(rules).map(([name, value]) => [Object.hasOwn(defineRules, name) ? `local/${name}` : name, value]);
+  return lintModule(source, { define: defineRules, rules: Object.fromEntries(named) }).map(({ line, message }) => `${rel}:${line} ${message}`);
 }
 
 const noDerivedMoneyWritesRule = {

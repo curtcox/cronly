@@ -47,7 +47,7 @@ export function checkTypes({ project = 'tsconfig.json', root = process.cwd() } =
   if (!existsSync(tscBin)) {
     throw new Error(`TypeScript binary not found at ${tscBin}. Run npm install.`);
   }
-  let output = '';
+  let output;
   try {
     output = execFileSync(tscBin, ['--noEmit', '--pretty', 'false', '-p', project], {
       cwd: root,

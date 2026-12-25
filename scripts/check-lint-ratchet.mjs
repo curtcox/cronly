@@ -9,6 +9,7 @@
  */
 import { relative } from 'node:path';
 import { ESLint } from 'eslint';
+import globals from 'globals';
 import {
   formatRatchetFailure,
   readBaselineField,
@@ -38,12 +39,16 @@ function isFirstPartyNonTest(repoRel) {
 export async function scanLintDensity(root = process.cwd()) {
   const eslint = new ESLint({
     cwd: root,
-    useEslintrc: false,
-    overrideConfig: {
-      env: { es2022: true, browser: true, node: true },
-      parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
-      rules: STRICT_RULES
-    }
+    overrideConfigFile: true,
+    overrideConfig: [
+      { ignores: ['frontend/vendor/**'] },
+      {
+        files: ['**/*.js', '**/*.mjs'],
+        languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...globals.node } },
+        linterOptions: { reportUnusedDisableDirectives: 'off' },
+        rules: STRICT_RULES
+      }
+    ]
   });
   const results = await eslint.lintFiles(TARGET_DIRS);
   const counts = {};

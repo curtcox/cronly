@@ -21,7 +21,7 @@ function exactKeys(value, keys, label) {
   assert(plainObject(value) && Object.keys(value).sort().join('|') === [...keys].sort().join('|'), `Invalid ${label} fields`);
 }
 function publicValue(value, label, email = false) {
-  assert(value === null || (typeof value === 'string' && value.trim().length > 0 && value.length <= 2000 && !/[\u0000-\u001f\u007f]/u.test(value)), `Invalid ${label}`);
+  assert(value === null || (typeof value === 'string' && value.trim().length > 0 && value.length <= 2000 && !/\p{Cc}/u.test(value)), `Invalid ${label}`);
   if (email && value !== null) assert(/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(value), `Invalid ${label}`);
 }
 /** Validate an offline snapshot; unknown public facts and provenance stay explicit. */

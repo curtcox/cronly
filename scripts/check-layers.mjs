@@ -7,7 +7,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { Linter } from 'eslint';
+import { lintModule } from './lint-module.mjs';
 import { runCheckIfMain } from './ratchet-baseline.mjs';
 
 /** Allowed target layers for each production layer (mirrors AGENTS.md "Import layers"). */
@@ -50,8 +50,7 @@ export function layerOf(srcRelPath) {
 export function extractImports(source) {
   const specifiers = [];
   const dynamicErrors = [];
-  const linter = new Linter();
-  linter.defineRule('collect-imports', {
+  const collectImports = {
     create() {
       const record = node => {
         if (node.source?.type === 'Literal' && typeof node.source.value === 'string') {
@@ -74,11 +73,8 @@ export function extractImports(source) {
         }
       };
     }
-  });
-  linter.verify(source, {
-    parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
-    rules: { 'collect-imports': 'error' }
-  });
+  };
+  lintModule(source, { define: { 'collect-imports': collectImports }, rules: { 'local/collect-imports': 'error' } });
   return { specifiers, dynamicErrors };
 }
 

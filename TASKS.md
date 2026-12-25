@@ -278,7 +278,10 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Issue: https://github.com/curtcox/cronly/issues/5
   Any audience registered at DBA except cronly.org, tally and hosts cronly never calls; its namespace is read from DBA before charging. Tests: src/services/job-identity.test.js, src/executor/job-http.test.js, tests/job-access.spec.js. Not tried against a real third-party site: no todospace instance is deployed.
 - [/] Bring dependencies up to date and clear the open security alerts ^debt-deps who:claude
+  Done: wrangler, vitest, eslint 10 (flat config), cronstrue, all advisories. Left: @clerk/backend 3; croner 11 needs the owner's decision (it drops '5/15 * * * *' unless sloppyRanges is set, and moves fires on DST-change days); Playwright 1.66 is not urgent.
 - [ ] Remove exports that nothing uses ^debt-dead-code
+- [/] Work the lint baseline back down to zero ^debt-lint-eslint10 needs:js who:claude
+  ESLint 10 also counts ?. and default parameters as complexity, and .mjs scripts are checked for the first time; scripts/lint-baseline.json holds what that found (2026-12-24).
 
 ## Ecosystem principles
 
