@@ -40,7 +40,7 @@
   },
   "dependencies": {
     "@clerk/backend": "3.41.0",
-    "croner": "9.1.0",
+    "croner": "11.2.1",
     "cronstrue": "3.71.0"
   },
   "devDependencies": {

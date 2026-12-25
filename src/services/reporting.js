@@ -1,5 +1,5 @@
 import { CronPattern } from 'croner';
-import { cron } from './cron.js';
+import { cron, CRON_OPTIONS } from './cron.js';
 import { price, PRICES } from '../utils/pricing.js';
 import { assert } from '../utils/errors.js';
 import { ownValue } from '../utils/records.js';
@@ -46,7 +46,7 @@ function countUtc(pattern, from, to) {
 export function countFires(expression, timezone, from, to) {
   const schedule = cron(expression, timezone);
   if (/^[0-9*/,\-\s]+$/.test(expression)) {
-    const pattern = new CronPattern(expression, timezone);
+    const pattern = new CronPattern(expression, timezone, CRON_OPTIONS);
     if (timezone === 'UTC') return countUtc(pattern, from, to);
     let count = 0;
     for (let day = Math.floor(from / 86400000) * 86400000; day < to; day += 86400000) {

@@ -282,8 +282,10 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 - [x] Work the lint baseline back down to zero ^debt-lint-eslint10 needs:js who:claude done:2026-12-24
   ESLint 10 also counts ?. and default parameters as complexity, and .mjs scripts are checked for the first time; scripts/lint-baseline.json holds what that found (2026-12-24).
   scripts/lint-baseline.json is empty again; the docs build is byte-identical.
-- [ ] Decide whether to move croner from 9 to 11 ^croner-11 who:curt needs:decide
+- [x] Decide whether to move croner from 9 to 11 ^croner-11 who:curt needs:decide done:2026-12-24
   croner decides when paid runs fire. Compared 2026-12-24 over 544 expressions: 11 fixes 5L (9 fires every Friday, not the last) and ?, but rejects 5/15 * * * * by default and moves fires on clock-change days. Before moving, check saved jobs for affected expressions.
+  Owner 2026-12-24 (asked in session): move to 11. Runs with sloppyRanges (5/15 still valid) and fixedTimeRule no-wildcard (listed times run once when clocks go back); src/services/cron.test.js pins the firing times. Of 4,020 expressions 9 accepted, 11 refuses none. A saved cron using ? now means *, not a fixed value picked at load.
+  Moved to croner 11.2.1.
 
 ## Ecosystem principles
 

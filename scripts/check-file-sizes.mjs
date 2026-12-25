@@ -38,6 +38,9 @@ export const RULES = [
   // devicebasedauth.org's browser SDK, vendored byte-for-byte and pinned by hash
   // (src/vendor/devicebasedauth.test.js). It is one built bundle, so splitting it would fork it.
   { label: 'vendored devicebasedauth.org browser SDK', limit: 64 * KIB, paths: ['frontend/vendor/devicebasedauth.js'] },
+  // The cron engine the Worker fires with, copied unchanged for the browser's preview
+  // (src/services/cron-vendor.test.js). Also one built bundle.
+  { label: 'vendored croner browser copy', limit: 64 * KIB, paths: ['frontend/vendor/croner.js'] },
   { label: 'lockfile', limit: 1 * MIB, names: ['package-lock.json', 'pubspec.lock', 'yarn.lock', 'pnpm-lock.yaml'] },
   {
     label: 'source code',

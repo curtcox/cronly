@@ -1,6 +1,7 @@
 /** Jobs, actions, variables and secrets: lists, edit forms, cron previews and derived run maxima. */
 import { api, escapeHtml as e, dollars as usd } from './api.js';
 import { Cron } from '../vendor/croner.js';
+import { CRON_OPTIONS } from './cron-options.js';
 import { $, content, state, date, empty, refreshHeader } from './workspace.js';
 import { reviewed } from './review.js';
 import { loadJobAccess } from './job-access.js';
@@ -88,7 +89,7 @@ export function cronPreview() {
       return;
     }
     if (expression.split(/\s+/).length !== 5) throw new Error('Use a five-field cron expression.');
-    const cron = new Cron(expression, { timezone: zone, paused: true });
+    const cron = new Cron(expression, { ...CRON_OPTIONS, timezone: zone });
     const runs = cron
       .nextRuns(5)
       .map(d => `<li>${e(d.toLocaleString(undefined, { timeZone: zone, timeZoneName: 'short' }))}</li>`)
