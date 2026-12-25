@@ -22,7 +22,7 @@ export async function getHold(tx, id) {
 export async function putHold(tx, hold, activity) {
   const state = await accountMoney(tx);
   const holds = state.holds || [];
-  const activityChanged = activity && await recordRun(tx, activity.name, activity.now, activity.items, state);
+  const activityChanged = activity && await recordRun(tx, activity.name, activity.now, activity.items, state, activity.due);
   const maxBytes = state.run_activity ? ACCOUNT_STATE_LIMITS.holdsWithActivityBytes : ACCOUNT_STATE_LIMITS.holdBytes;
   const index = holds.findIndex(item => item.id === hold.id);
   if (index >= 0) {

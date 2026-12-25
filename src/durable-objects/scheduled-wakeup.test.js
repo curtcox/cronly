@@ -91,6 +91,32 @@ for (const failure of ['enqueue', 'advancement', 'rearm']) {
   });
 }
 
+it('runs every occurrence of an every-minute job however late each alarm fires', async () => {
+  const { job, messages, due } = await setup();
+  const late = [50, 30, 40, 0, 20, 45000, 5];
+  for (const [index, ms] of late.entries()) {
+    vi.setSystemTime(due + index * 60000 + ms); await job.alarm();
+    expect(messages, `alarm ${index}, ${ms} ms late`).toHaveLength(index + 1);
+    await job.result({ id: messages[index].id, result: { status: 'success' } });
+  }
+  expect(messages.map(({ id }) => id)).toEqual(late.map((_, index) => `a:j:${due + index * 60000}`));
+});
+
+it('runs the next occurrence after a failed scheduled run and its retry', async () => {
+  const { account, job, messages, due } = await setup();
+  await account('mutate', { account: 'a', id: 'retries', operations: [
+    { kind: 'jobs', name: 'j', value: { action: 'ping', cron: '* * * * *', retries: 1 } }
+  ] });
+  const settings = await job.storage.get('settings'); settings.job.retries = 1; await job.storage.put('settings', settings);
+  vi.setSystemTime(due + 50); await job.alarm();
+  vi.setSystemTime(due + 20000); await job.result({ id: messages[0].id, result: { status: 'failure' } });
+  expect(messages[1].id).toBe(`${messages[0].id}:retry`);
+  expect((await job.storage.get('settings')).next_fire).toBe(due + 60000);
+  await job.result({ id: messages[1].id, result: { status: 'success' } });
+  vi.setSystemTime(due + 60010); await job.alarm();
+  expect(messages[2]?.id).toBe(`a:j:${due + 60000}`);
+});
+
 for (const [label, seconds, next] of [['refused', 30, 120], ['last-second', 0.5, 60], ['later', 60, 60]]) {
   it(`commits a manual run with the schedule moved past only a certainly refused occurrence (${label})`, async () => {
     const { account, job, messages, due } = await setup();

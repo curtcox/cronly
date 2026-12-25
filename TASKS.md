@@ -128,8 +128,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Left: optional `DBA_API_KEY`, signed-in acceptance explicitly deferred by the owner.
   [Reference](docs/devicebasedauth.md), [plan](todo/dba_integration.md).
   First production DBA link completed on 2026-12-13 with the owner-approved 96-hour window; verified payer charged once before activation (ee2a1e1). HTTP 200 action acceptance and batch settlements passed. No scheduled job was adopted or enabled.
-- [/] Stop skipping runs of every-minute jobs when alarms jitter ^minute-jitter who:claude
+- [x] Stop skipping runs of every-minute jobs when alarms jitter ^minute-jitter who:claude done:2026-12-25
   The one-run-a-minute limit compares start times, so a run whose alarm fires sooner after the minute than the last one did (30 ms, then 50 ms before it) is refused and lost. Reproduced in a unit test on 2026-12-25; enforceRunLimits in src/durable-objects/runs.js.
+  Scheduled runs and their retries are compared by scheduled time, every other pair by start time; unit tests replay alarms 0 ms to 45 s late.
 
 ## Backlog
 

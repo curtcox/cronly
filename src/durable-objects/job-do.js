@@ -207,7 +207,7 @@ export class JobDO {
       const stopped = await this.verifyUnattendedCreator(run, settings, reservation, args, rearm);
       if (stopped) return stopped;
     }
-    const skipped = skipRefusedOccurrence(settings);
+    const skipped = skipRefusedOccurrence(settings, args.trigger);
     await this.history(run, false, skipped ? settings : null, reservation.retry);
     if (run.expires_at <= Date.now()) {
       const expired = await this.result({

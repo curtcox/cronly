@@ -4,8 +4,8 @@ import { dispatchOneShots, oneShotTimers } from './one-shots.js';
 
 const RETENTION_MS = 30 * 86400000;
 
-// A job runs at most once a minute (enforceRunLimits). An occurrence in the minute's last second is
-// left alone, because an alarm that fires a little late would still be allowed to run it.
+// An occurrence less than a minute after a run with another trigger is refused (enforceRunLimits).
+// One in that minute's last second is left alone: an alarm that fires a little late could still run it.
 const REFUSED_MS = 59000;
 
 const pendingRun = run => run.status === 'queued' || run.status === 'running';
@@ -56,10 +56,12 @@ export async function reconcileJob(job) {
 
 /**
  * Move the schedule past an occurrence that the run starting now makes certain to be refused.
- * Waking for it, being refused and saving the next one would be unpaid work.
+ * Waking for it, being refused and saving the next one would be unpaid work. The occurrence after a
+ * scheduled run or its retry is not refused.
  * @returns {boolean} whether `settings` changed
  */
-export function skipRefusedOccurrence(settings, now = Date.now()) {
+export function skipRefusedOccurrence(settings, trigger, now = Date.now()) {
+  if (trigger === 'schedule') return false;
   const { job, next_fire, paused } = settings;
   if (paused || !job?.enabled || !job.cron || !(next_fire > now && next_fire < now + REFUSED_MS)) return false;
   settings.next_fire = Date.parse(nextFires(job.cron, job.timezone, 1, new Date(now + REFUSED_MS - 1))[0]);

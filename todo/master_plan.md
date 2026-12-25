@@ -417,7 +417,8 @@ Detailed derivation in [`docs/business/pricing.md`](../docs/business/pricing.md)
 
 cronly makes outbound requests on a schedule, so it can be pointed at someone else. Limits:
 
-- Per account: max jobs (100 to start; raise on request), max 1 run/minute/job, max
+- Per account: max jobs (100 to start; raise on request), max 1 run/minute/job (scheduled runs
+  are compared by their scheduled times, others by when they start), max
   concurrent runs (10).
 - Per destination host per account: max 60 requests/minute across all jobs, and at most 4,000
   different hosts a minute.

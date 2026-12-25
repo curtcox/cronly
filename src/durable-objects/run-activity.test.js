@@ -90,7 +90,7 @@ it('keeps evicted cooldowns and bounds the index with maximum length names', asy
   const put = vi.spyOn(storage, 'put');
   await storage.transaction(tx => recordRun(tx, 'new', now, items));
   expect(put).toHaveBeenCalledTimes(2);
-  expect(await lastRun(storage, items.at(-1)[0], await runActivity(storage))).toBe(now);
+  expect(await lastRun(storage, items.at(-1)[0], await runActivity(storage))).toEqual({ started: now });
   const activity = await runActivity(storage);
   expect(activity).toHaveLength(100); expect(activity[0]).toEqual(['new', now]);
   expect(new TextEncoder().encode(JSON.stringify(await storage.get('balance'))).byteLength).toBeLessThan(10000);
@@ -111,11 +111,53 @@ it('enforces an evicted job cooldown after restarting the account', async () => 
   expect(await storage.get('last-run:j')).toBe(timestamp);
 });
 
+it('compares scheduled runs by their scheduled times and every other pair by when they start', async () => {
+  const at = Date.parse('2026-11-16T12:00:00Z');
+  const scheduled = minute => ({ trigger: 'schedule', scheduled_at: new Date(at + minute * 60000).toISOString() });
+  const cases = [
+    // [last run, its start, next run, its start, allowed]
+    [scheduled(0), 50, scheduled(1), 60030, true],
+    [scheduled(0), 45000, scheduled(1), 60000, true],
+    [scheduled(0), 50, scheduled(0), 100, false],
+    [scheduled(0), 50, {}, 60030, false],
+    [scheduled(0), 50, {}, 60050, true],
+    [scheduled(0), 50, { trigger: 'webhook', scheduled_at: new Date(at + 60000).toISOString() }, 60030, false],
+    [{}, 50, scheduled(1), 60030, false],
+    [{}, 0, scheduled(1), 60000, true],
+    [{ ...scheduled(0), retry: true }, 30000, scheduled(1), 60000, true],
+    [{ ...scheduled(0), retry: true }, 30000, {}, 60050, false],
+    [{ retry: true }, 30000, scheduled(1), 60000, false]
+  ];
+  for (const evicted of [false, true]) for (const [index, [first, start, second, then, allowed]] of cases.entries()) {
+    const { env, storage, start: run } = await setup();
+    vi.setSystemTime(at + start); await run('first', 'j', first);
+    if (evicted) await storage.transaction(async tx => {
+      // 100 newer runs push the job out of the shared index.
+      const names = Array.from({ length: 99 }, (_, other) => [`other-${other}`, Date.now()]);
+      await recordRun(tx, 'newest', Date.now(), [...names, ...await runActivity(tx)]);
+    });
+    expect((await runActivity(storage)).some(([name]) => name === 'j')).toBe(!evicted);
+    env.ACCOUNTS.objects.set('a', new AccountDO({ storage }, env));
+    vi.setSystemTime(at + then);
+    const attempt = await run('second', 'j', second).then(() => true, error => {
+      expect(error).toMatchObject({ status: 429, code: 'run_rate_limit' }); return false;
+    });
+    expect(attempt, `case ${index}, evicted: ${evicted}`).toBe(allowed);
+  }
+});
+
+it('keeps 100 scheduled jobs with maximum length names in the shared index', async () => {
+  const storage = new MemoryStorage(); const now = Date.now();
+  const items = Array.from({ length: 100 }, (_, index) => [String(index).padStart(64, 'x'), now, now]);
+  await storage.transaction(tx => recordRun(tx, items[0][0], now, items, undefined, now));
+  expect((await storage.get('balance')).run_activity).toEqual(items);
+});
+
 it('preserves retry cooldown overrides across eviction, legacy rows and backwards clocks', async () => {
   const { storage, start } = await setup(); const original = Date.now();
   await storage.put('last-run:j', original + 600000);
   await start('retry', 'j', { retry: true });
-  expect(await lastRun(storage, 'j', await runActivity(storage))).toBe(original);
+  expect(await lastRun(storage, 'j', await runActivity(storage))).toEqual({ started: original });
   const items = [['j', original], ...Array.from({ length: 99 }, (_, index) => [`old-${index}`, null])];
   // Move j to the tail, then evict it after its compact timestamp expires. The
   // stale future legacy timestamp must not become authoritative again.

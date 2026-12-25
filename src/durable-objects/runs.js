@@ -88,6 +88,11 @@ async function loadRunDefinitions(tx, args, env) {
   return { job, action, definitionHash, broker };
 }
 
+/** The time a scheduled run or its retry was due; undefined for every other trigger. */
+function dueTime(args) {
+  return args.trigger === 'schedule' ? Date.parse(args.scheduled_at) || undefined : undefined;
+}
+
 async function enforceRunLimits(tx, args, job, now) {
   const holds = await listHolds(tx);
   assert(
@@ -99,7 +104,11 @@ async function enforceRunLimits(tx, args, job, now) {
   if (job.overlap === 'skip') assert(!holds.some(h => h.job === args.name), 'overlap', 'Previous run is unfinished', 409);
   const activity = await runActivity(tx);
   const last = await lastRun(tx, args.name, activity);
-  if (!args.retry) assert(!last || now - last >= 60000, 'run_rate_limit', 'Maximum one run per minute per job', 429);
+  // Each alarm fires a different few milliseconds late, so start times cannot tell whether two
+  // scheduled runs are a minute apart. Every other pair of runs is limited by when they start.
+  const due = dueTime(args);
+  const nextOccurrence = due && last?.due && due - last.due >= 60000;
+  if (!args.retry) assert(!last || nextOccurrence || now - last.started >= 60000, 'run_rate_limit', 'Maximum one run per minute per job', 429);
   return activity;
 }
 
@@ -146,7 +155,7 @@ export async function prepareRun(tx, args, env = {}) {
         unattended: !foreground,
         max_price: args.max_price,
         now,
-        activity: { name: args.name, now, items: activity },
+        activity: { name: args.name, now, due: dueTime(args), items: activity },
         prepare: async () => ({
           job: args.name,
           action: job.action,
