@@ -1,6 +1,6 @@
 /** devicebasedauth.org account linking and device-bound keys on the Account page (S5). */
 import { api, escapeHtml as e, dollars as usd } from './api.js';
-import { $, date, notify, render } from './workspace.js';
+import { $, state, date, notify, render } from './workspace.js';
 import { review } from './review.js';
 
 // devicebasedauth.org redirects back to /auth/dba/callback (which serves the workspace). Move the
@@ -17,20 +17,22 @@ if (location.pathname === '/auth/dba/callback') {
   history.replaceState(null, '', `/app.html${hash}`);
 }
 
-const DBA_CLI_SNIPPET = [
-  'dba enroll --aud cronly.org --action cronly:run',
-  'dba curl -X POST https://cronly.org/api/jobs/nightly/run -d {}',
-  'curl -H "Authorization: Bearer $(dba token --aud cronly.org)" https://cronly.org/api/runs'
+const site = () => ({ audience: state.deployment.dba_audience, origin: location.origin });
+
+const cliSnippet = ({ audience, origin }) => [
+  `dba enroll --aud ${audience} --action cronly:run`,
+  `dba curl -X POST ${origin}/api/jobs/nightly/run -d {}`,
+  `curl -H "Authorization: Bearer $(dba token --aud ${audience})" ${origin}/api/runs`
 ].join('\n');
 
-const DBA_SDK_SNIPPET = `import { DBA } from 'https://devicebasedauth.org/sdk/dba.js';
+const sdkSnippet = ({ audience, origin }) => `import { DBA } from 'https://devicebasedauth.org/sdk/dba.js';
 
 const dba = new DBA();
 button.onclick = async () => {
   if (!await dba.ready()) {
-    await dba.enroll({ aud: ['cronly.org'], grants: [{ actions: ['cronly:read', 'cronly:run'], limits: { spend_usd_per_month: 1 } }] });
+    await dba.enroll({ aud: ['${audience}'], grants: [{ actions: ['cronly:read', 'cronly:run'], limits: { spend_usd_per_month: 1 } }] });
   }
-  const response = await dba.fetch('https://cronly.org/api/jobs/nightly/run', { method: 'POST', body: '{}' });
+  const response = await dba.fetch('${origin}/api/jobs/nightly/run', { method: 'POST', body: '{}' });
 };`;
 
 const LINK_REVIEW_TEXT =
@@ -47,7 +49,7 @@ function linkStatusHtml(link, device) {
     const unlinkButton = device ? '' : '<button class="secondary" id="dba-unlink">Unlink devicebasedauth.org</button>';
     return (
       `<p>Linked to devicebasedauth.org account <strong>${e(link.dba_account)}</strong> since ${e(date(link.linked_at))}. ` +
-      'Device credentials it issues for <code>cronly.org</code> can use this account with the scopes their grants allow.</p>' +
+      'Device credentials it issues for <code>' + e(site().audience) + '</code> can use this account with the scopes their grants allow.</p>' +
       unlinkButton
     );
   }
@@ -105,9 +107,9 @@ export function dbaSection(link, { device = false } = {}) {
       Requests and reads by a device key cost slightly more than an API key's, for verifying the credential; see <a href="/pricing.html">pricing</a>.
     </p>
     <p>From a terminal, scripts or agents:</p>
-    <pre>${e(DBA_CLI_SNIPPET)}</pre>
+    <pre>${e(cliSnippet(site()))}</pre>
     <p>From a browser (the key is non-extractable WebCrypto):</p>
-    <pre>${e(DBA_SDK_SNIPPET)}</pre>
+    <pre>${e(sdkSnippet(site()))}</pre>
     <h3>Credentials used here</h3>
     ${credentials}
   </section>`;

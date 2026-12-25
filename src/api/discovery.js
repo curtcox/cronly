@@ -1,4 +1,4 @@
-import { dbaIssuer } from '../services/dba-issuer.js';
+import { DBA_NAMESPACE, dbaAudience, dbaIssuer, siteOrigin } from '../services/dba-issuer.js';
 import { problemReportSettings } from '../services/problem-reports.js';
 import { topupUrl } from '../services/tally-client.js';
 import { worstCaseCost } from '../utils/cost-policy.js';
@@ -16,19 +16,20 @@ export function publicConfig(_route, _request, env) {
   costs.dba_request = Math.ceil(worstCaseCost('read', {}, { dba: true }) - worstCaseCost('read'));
   return {
     local: env.ENVIRONMENT === 'local', clerk_publishable_key: env.CLERK_PUBLISHABLE_KEY || null,
-    dba_issuer: dbaIssuer(env), prices: PRICES, costs,
+    dba_issuer: dbaIssuer(env), dba_audience: dbaAudience(env), prices: PRICES, costs,
     git_sha: env.GIT_SHA || 'local', problem_reports: problemReportSettings(env.PROBLEM_REPORTS)
   };
 }
 
-/** Advertise the canonical cronly service and its joined-account capabilities. */
+/** Advertise this cronly instance and its joined-account capabilities. */
 export function siteDiscovery(_route, _request, env) {
+  const origin = siteOrigin(env);
   return {
-    name: 'cronly.org', namespace: 'cronly', origin: 'https://cronly.org',
-    summary_url: 'https://cronly.org/api/dba/summary', openapi_url: 'https://cronly.org/openapi.json',
-    llms_url: 'https://cronly.org/llms.txt', mcp_url: 'https://cronly.org/mcp',
-    link_url: 'https://cronly.org/app.html#account', deposit_url: topupUrl(env),
-    events_jwks_url: 'https://cronly.org/.well-known/jwks.json', service_tokens: ['joined-view'],
+    name: dbaAudience(env), namespace: DBA_NAMESPACE, origin,
+    summary_url: `${origin}/api/dba/summary`, openapi_url: `${origin}/openapi.json`,
+    llms_url: `${origin}/llms.txt`, mcp_url: `${origin}/mcp`,
+    link_url: `${origin}/app.html#account`, deposit_url: topupUrl(env),
+    events_jwks_url: `${origin}/.well-known/jwks.json`, service_tokens: ['joined-view'],
     credential_spend_version: 1, credential_spend_covers_recurring: true
   };
 }

@@ -4,8 +4,15 @@ import { durableReplayCache } from '../vendor/devicebasedauth/replay-do.js';
 import { assert } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
 
-/** cronly's audience, action namespace and OIDC client id at devicebasedauth.org. */
-export const DBA_AUDIENCE = 'cronly.org';
+const DEFAULT_SITE = 'cronly.org';
+/**
+ * This deployment's audience and OIDC client id at devicebasedauth.org: DBA_AUDIENCE, for an
+ * instance on another domain (docs/ops/self-hosting.md), or cronly.org.
+ */
+export const dbaAudience = env => env?.DBA_AUDIENCE || DEFAULT_SITE;
+/** The public origin this deployment answers on, without a trailing slash. */
+export const siteOrigin = env => env?.APP_ORIGIN || `https://${DEFAULT_SITE}`;
+/** cronly's action namespace, the same on every instance. */
 export const DBA_NAMESPACE = 'cronly';
 export const DBA_DEFAULT_ISSUER = 'https://devicebasedauth.org';
 
@@ -49,10 +56,11 @@ const oidcClients = new Map();
  */
 export function dbaVerifier(env) {
   const issuer = requireDbaIssuer(env);
-  const key = `${issuer} ${env.DBA_API_KEY ? 'online' : 'offline'} ${env.DBA_REPLAY ? 'shared' : 'isolate'}`;
+  const audience = dbaAudience(env);
+  const key = `${issuer} ${audience} ${env.DBA_API_KEY ? 'online' : 'offline'} ${env.DBA_REPLAY ? 'shared' : 'isolate'}`;
   if (!verifiers.has(key)) {
     verifiers.set(key, createVerifier({
-      audience: DBA_AUDIENCE, issuer, catalog: true, fetch: dbaFetch, acceptConnectorTokens: true,
+      audience, issuer, catalog: true, fetch: dbaFetch, acceptConnectorTokens: true,
       ...(env.DBA_REPLAY ? { replay: durableReplayCache(env.DBA_REPLAY) } : {}),
       ...(env.DBA_API_KEY ? { online: { apiKey: env.DBA_API_KEY } } : {})
     }));
@@ -64,8 +72,9 @@ export function dbaVerifier(env) {
 export function dbaOidc(env) {
   const issuer = requireDbaIssuer(env);
   const redirectUri = `${env.APP_ORIGIN}/auth/dba/callback`;
-  const key = `${issuer} ${redirectUri}`;
-  if (!oidcClients.has(key)) oidcClients.set(key, createOidcClient({ clientId: DBA_AUDIENCE, redirectUri, issuer, fetch: dbaFetch }));
+  const clientId = dbaAudience(env);
+  const key = `${issuer} ${clientId} ${redirectUri}`;
+  if (!oidcClients.has(key)) oidcClients.set(key, createOidcClient({ clientId, redirectUri, issuer, fetch: dbaFetch }));
   return oidcClients.get(key);
 }
 

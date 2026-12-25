@@ -6,6 +6,7 @@
  * MCP prompts.
  */
 import { createDocsMcp, DocsMcpError, docsSearchTool } from '../../frontend/docs-kit/docs-mcp.js';
+import { siteOrigin } from './dba-issuer.js';
 import { ApiError } from '../utils/errors.js';
 
 /** @type {any} */
@@ -21,7 +22,7 @@ function docsFor(env) {
     siteName: 'cronly.org',
     load: async path => {
       if (!latestEnv.ASSETS) throw new DocsMcpError('docs_unavailable', 'The docs files are not served here', 503);
-      const response = await latestEnv.ASSETS.fetch(new Request(new URL(path, latestEnv.APP_ORIGIN || 'https://cronly.org')));
+      const response = await latestEnv.ASSETS.fetch(new Request(new URL(path, siteOrigin(latestEnv))));
       if (!response.ok) throw new DocsMcpError('docs_unavailable', `${path} is not available (${response.status})`, 503);
       return response.json();
     }

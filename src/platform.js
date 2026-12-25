@@ -21,7 +21,7 @@ export class OutboundGateway extends WorkerEntrypoint {
       const token = await verifyToken(request.headers.get('x-cronly-capability') || '', 'eg_', this.env.TOKEN_SIGNING_KEY);
       assert(token && token.account === this.ctx.props.account, 'invalid_capability', 'Invalid outbound capability', 403);
       assert(this.env.COST_SAFETY_HARD_STOP !== 'true', 'cost_brake', 'Runs are paused', 503);
-      const url = validateDestination(request.url);
+      const url = validateDestination(request.url, this.env);
       assert(!request.headers.has('upgrade'), 'unsupported_protocol', 'Protocol upgrades are disabled');
       await doRpc(this.env, 'ACCOUNTS', token.account, 'gateway-request', { id: token.id, host: destinationHostname(url) });
       const headers = new Headers(request.headers);

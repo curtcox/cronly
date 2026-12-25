@@ -53,7 +53,7 @@ cronly's Worker and Durable Objects, and `npm run test:local` runs an end-to-end
 | Your own HTTPS origin | Custom domain, webhook URLs, OpenAPI/discovery metadata | `APP_ORIGIN` in `wrangler.toml` |
 | Signing and encryption keys | Signs `crk_` API keys / `tk_` trigger tokens; AES-GCM encrypts customer secrets | `TOKEN_SIGNING_KEY`, `SECRETS_MASTER_KEY` (or `SECRETS_KEYRING`; see [secret-rotation.md](secret-rotation.md)) |
 | A tally ledger | Holds user balances and cronly allowances; cronly settles in batches and never touches Stripe | `TALLY_ORIGIN`, secret `TALLY_KEY` |
-| Identity provider | Browser sign-in (`CLERK_*` secrets) and/or [devicebasedauth.org](https://devicebasedauth.org) (`DBA_ISSUER`) | `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `CLERK_WEBHOOK_SECRET`, `DBA_ISSUER` |
+| Identity provider | Browser sign-in (`CLERK_*` secrets) and/or [devicebasedauth.org](https://devicebasedauth.org) (`DBA_ISSUER`, and `DBA_AUDIENCE` set to your hostname) | `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `CLERK_WEBHOOK_SECRET`, `DBA_ISSUER`, `DBA_AUDIENCE` |
 | Cost-safety monitoring | Daily Cloudflare analytics check and emergency cost brake | `COST_SAFETY_DO_NAMESPACES` (all 6 DO namespace IDs), `CLOUDFLARE_ANALYTICS_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` |
 | Operator identity & legal pages | Populates Terms, Privacy, and contact details | `docs/operator/profile.json` + `npm run legal:generate` |
 
@@ -67,6 +67,19 @@ Optional secrets (every feature stays safely off when omitted):
 - `PROBLEM_REPORTS` (a variable, not a secret): your own SubEtha topic for "Report a problem"
   ([setup](../pages/problem-reports.md#turning-reports-on)). A fork starts without one.
 - `ALERT_WEBHOOK_URL`: receives cost-monitor failure and brake notifications.
+
+## Replacing a provider
+
+Provider code sits in a few files, each behind the functions the rest of cronly calls:
+
+| Provider | File | To replace it |
+|---|---|---|
+| Clerk (hosted sign-in) | `src/auth/providers/clerk.js` | Export the same `sessionAccount` and `eventAccount`, and load your sign-in in `boot()` in `frontend/js/app.js`; or leave `CLERK_*` unset and use devicebasedauth.org alone |
+| Cloudflare usage analytics | `src/services/providers/cloudflare-usage.js` | Export the same `observedCost` |
+| Payments | none here: tally holds the money | Point `TALLY_ORIGIN` at your own ledger |
+| Model vendors | none here: calls go through devicebasedauth.org's broker | Add the vendor to `AI_PROVIDERS` in `src/services/ai-action.js` |
+
+The runtime itself (Workers, Durable Objects, Queues and Worker Loader) has no adapter.
 
 ## Your prices and reserve are yours
 
@@ -95,7 +108,8 @@ numbers (PRINCIPLES.md §4.1.5, §4.1.6):
 
 1. Edit `wrangler.toml`:
    - Change `name`, `routes`, `APP_ORIGIN`, `TALLY_ORIGIN`, `DBA_ISSUER`, and
-     `DBA_AUDIENCE_ACCOUNTS` to match your domain and accounts.
+     `DBA_AUDIENCE_ACCOUNTS` to match your domain and accounts, and add `DBA_AUDIENCE` with your
+     hostname. Without it your instance accepts only credentials issued for `cronly.org`.
    - Create the Queue named in `wrangler.toml`:
 
      ```bash

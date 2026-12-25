@@ -26,8 +26,16 @@ export function destinationHostname(url) {
   return url.hostname.toLowerCase().replace(/\.$/, '');
 }
 
-/** Deny local/private literals, internal hosts and cronly loops on every redirect. */
-export function validateDestination(value) {
+const ownHost = env => URL.parse(env?.APP_ORIGIN || '')?.hostname;
+
+/**
+ * Deny local/private literals, internal hosts and cronly loops on every redirect. Pass the
+ * Worker's `env` where a request is about to be sent, so an instance on another domain also
+ * refuses to call itself.
+ * @param {string} value
+ * @param {Record<string, any>} [env]
+ */
+export function validateDestination(value, env) {
   let url;
   try {
     url = new URL(value);
@@ -41,7 +49,7 @@ export function validateDestination(value) {
   );
   const host = destinationHostname(url).replace(/^\[|\]$/g, '');
   assert(
-    !BLOCKED_HOSTS.includes(host) && !BLOCKED_SUFFIXES.some(suffix => host.endsWith(suffix)),
+    !BLOCKED_HOSTS.includes(host) && host !== ownHost(env) && !BLOCKED_SUFFIXES.some(suffix => host.endsWith(suffix)),
     'blocked_destination',
     'Destination is blocked'
   );

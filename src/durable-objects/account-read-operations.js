@@ -1,3 +1,4 @@
+import { dbaAudience, siteOrigin } from '../services/dba-issuer.js';
 import { summaryCredentialIds } from '../services/summary-credentials.js';
 import { assert } from '../utils/errors.js';
 import { exportAccount } from './account-lifecycle.js';
@@ -36,7 +37,7 @@ export const accountReadOperations = Object.freeze({
       credential_spend_version: 1,
       credential_spend_month: month,
       spent_month_by_credential: spent,
-      site: 'cronly.org',
+      site: dbaAudience(object.env),
       account: profile.id,
       handle: null,
       status: profile.frozen ? 'frozen' : 'active',
@@ -47,7 +48,7 @@ export const accountReadOperations = Object.freeze({
       caps: { daily_microdollars: null, monthly_microdollars: null },
       refundable: false,
       ledger: 'tally',
-      links: { dashboard: 'https://cronly.org/app.html', deposit: topupUrl(object.env) },
+      links: { dashboard: `${siteOrigin(object.env)}/app.html`, deposit: topupUrl(object.env) },
       as_of: new Date().toISOString()
     };
   },

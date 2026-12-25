@@ -1,8 +1,8 @@
-import { verifyToken as verifyClerkToken } from '@clerk/backend';
 import { assert } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { digest, verifyToken } from '../utils/crypto.js';
 import { authenticateDba } from './dba.js';
+import { sessionAccount } from './providers/clerk.js';
 import { agentOf } from '../services/agent-traffic.js';
 // Identities already verified for in-process requests (MCP tool calls). Only code holding the
 // Request object can add one, so no caller can claim an identity through a header.
@@ -61,11 +61,9 @@ async function identify(request, env) {
   }
   if (header.startsWith('Bearer ')) {
     try {
-      const claims = await verifyClerkToken(header.slice(7), { secretKey: env.CLERK_SECRET_KEY, authorizedParties: [env.APP_ORIGIN] });
-      assert(claims.sub && claims.sid, 'invalid_auth', 'Invalid session', 401);
-      const profile = await doRpc(env, 'ACCOUNTS', claims.sub, 'init', { account: claims.sub });
-      assertOpen(profile);
-      return { account: claims.sub, session: true };
+      const account = await sessionAccount(header.slice(7), env);
+      assertOpen(await doRpc(env, 'ACCOUNTS', account, 'init', { account }));
+      return { account, session: true };
     } catch (error) {
       if (error?.code === 'account_closed') throw error;
       assert(false, 'invalid_auth', 'Invalid session', 401);

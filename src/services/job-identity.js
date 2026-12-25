@@ -1,5 +1,6 @@
 // Server-as-device keys belong to the job broker, never to def:secrets or customer JavaScript.
 import { encryptSecret, decryptSecret } from './secrets.js';
+import { dbaAudience } from './dba-issuer.js';
 import { validateName } from './definitions.js';
 import { assert } from '../utils/errors.js';
 import { isAudienceName } from '../utils/job-templates.js';
@@ -153,11 +154,12 @@ export async function openJobIdentity(env, account, job, record) {
 /** Sign the public enrollment request; account pin and revocation observer are broker-controlled. */
 export async function jobEnrollmentRequest(env, account, job, record, now = Math.floor(Date.now() / 1000)) {
   const identity = await openJobIdentity(env, account, job, record);
+  const site = dbaAudience(env);
   return signJws({ typ: 'dba-enroll+jwt', jwk: identity.publicJwk }, {
-    iat: now, ...identity.access, requested_by: 'https://cronly.org', requested_account: identity.requested_account,
-    revocation_observers: ['cronly.org'],
+    iat: now, ...identity.access, requested_by: `https://${site}`, requested_account: identity.requested_account,
+    revocation_observers: [site],
     device: {
-      name: job === PROSE_IDENTITY ? 'cronly.org prose' : `cronly.org job ${job}`,
+      name: job === PROSE_IDENTITY ? `${site} prose` : `${site} job ${job}`,
       kind: 'server',
       key_protection: 'software'
     }

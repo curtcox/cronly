@@ -1,4 +1,5 @@
 // Shared site events (devicebasedauth.org B11 J7): cronly's own independent signing keyring.
+import { siteOrigin } from './dba-issuer.js';
 import { issuerSigner, jwksFor } from '../vendor/devicebasedauth/issuer.js';
 import { signSiteEvent } from '../vendor/devicebasedauth/site-events.js';
 
@@ -52,7 +53,8 @@ export async function signCronlyEvent(env, event) {
   const active = ring.keys.find(key => !key.retired && !key.withdrawn);
   if (!active) throw new Error('Site event signing is not configured');
   if (ring.signer?.kid !== active.kid) ring.signer = { kid: active.kid, signer: issuerSigner(active) };
-  return signSiteEvent({ iss: env.APP_ORIGIN || 'https://cronly.org', acct: event.acct, jti: event.jti, iat: Math.floor(Date.now() / 1000), type: event.type, data: event.data }, await ring.signer.signer);
+  const { acct, jti, type, data } = event;
+  return signSiteEvent({ iss: siteOrigin(env), acct, jti, iat: Math.floor(Date.now() / 1000), type, data }, await ring.signer.signer);
 }
 
 /** Public metadata route; configuration errors never print private key material. */

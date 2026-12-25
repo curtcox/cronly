@@ -14,3 +14,9 @@ for (const host of ['cronly.org', 'hooks.cronly.org', 'localhost', 'metadata.goo
     expect(() => validateDestination(`https://${host}./`)).toThrow(expect.objectContaining({ code: 'blocked_destination' }));
   });
 }
+
+it('refuses calls an instance on another domain makes to itself', () => {
+  const env = { APP_ORIGIN: 'https://jobs.example' };
+  expect(() => validateDestination('https://jobs.example/hook/x', env)).toThrow('Destination is blocked');
+  expect(validateDestination('https://api.jobs.example/', env).hostname).toBe('api.jobs.example');
+});

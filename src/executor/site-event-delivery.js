@@ -1,6 +1,6 @@
 import { assert } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
-import { dbaIssuer } from '../services/dba-issuer.js';
+import { dbaAudience, dbaIssuer } from '../services/dba-issuer.js';
 import { jobTransportUrl } from '../services/job-transport.js';
 import { signCronlyEvent } from '../services/site-events.js';
 
@@ -13,7 +13,7 @@ async function eventToken(env, dbaAccount) {
   const response = await (env.DBA_FETCH || fetch)(`${dbaIssuer(env)}/api/v1/joined/event-token`, {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(3000),
     headers: { Authorization: `ApiKey ${env.DBA_EVENTS_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ account: dbaAccount, source: 'cronly.org' })
+    body: JSON.stringify({ account: dbaAccount, source: dbaAudience(env) })
   });
   const body = await response.json().catch(() => ({}));
   if (

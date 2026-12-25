@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import worker from '../index.js';
+import { API_ROUTES } from './routes.js';
 import { DBA_CATALOG } from './audience-setup.js';
 import { USER_SCOPES } from '../utils/scopes.js';
 
@@ -32,4 +33,15 @@ it('names only actions this site knows', () => {
   expect(
     Object.keys(DBA_CATALOG).filter(action => action !== 'session' && action !== 'account' && !known.includes(action))
   ).toEqual([]);
+});
+
+it('gives an instance on another domain its own audience and addresses', async () => {
+  const own = { APP_ORIGIN: 'https://jobs.example', DBA_AUDIENCE: 'jobs.example' };
+  const file = await (await read('https://jobs.example', own)).json();
+  expect(file).toMatchObject({ hostname: 'jobs.example', audience: { namespace: 'cronly', redirect_uris: ['https://jobs.example/auth/dba/callback'] } });
+  const get = async path => (await worker.fetch(new Request(`https://jobs.example${path}`), { ...env, ...own }, { waitUntil() {} })).json();
+  expect((await get('/api/public/config')).dba_audience).toBe('jobs.example');
+  expect((await get('/openapi.json')).servers).toEqual([{ url: 'https://jobs.example' }]);
+  const discovery = API_ROUTES.find(route => route.handler === 'site-discovery')?.path;
+  expect(JSON.stringify(await get(discovery))).not.toContain('cronly.org');
 });

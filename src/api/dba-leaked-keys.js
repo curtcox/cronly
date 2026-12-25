@@ -5,7 +5,7 @@
  * stored digest matches, or a `tk_` trigger token naming a trigger of its job, is revoked (free)
  * and labelled `true_positive`; anything else `false_positive`. Tokens are never logged or stored.
  */
-import { dbaVerifier } from '../services/dba-issuer.js';
+import { dbaAudience, dbaVerifier } from '../services/dba-issuer.js';
 import { verifyToken, digest } from '../utils/crypto.js';
 import { ApiError } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
@@ -40,7 +40,7 @@ export async function dbaLeakedKeys(request, env) {
     (
       await verifyLeakedKeys(
         jws,
-        /** @type {any} */ ({ jwks: await verifier.jwks(force), issuer: verifier.issuer, audience: 'cronly.org' })
+        /** @type {any} */ ({ jwks: await verifier.jwks(force), issuer: verifier.issuer, audience: dbaAudience(env) })
       )
     ).payload;
   let notice;

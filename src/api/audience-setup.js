@@ -1,4 +1,4 @@
-import { DBA_AUDIENCE } from '../services/dba-issuer.js';
+import { dbaAudience } from '../services/dba-issuer.js';
 
 /**
  * The actions a devicebasedauth.org credential can be granted here, as DBA's approval pages show them.
@@ -19,11 +19,11 @@ export const DBA_CATALOG = {
  * GET /.well-known/dba-audience.json: this site's audience, so its owner registers or updates it at
  * devicebasedauth.org by entering the domain (DBA spec/audience-setup.md). DBA_AUDIENCE_ACCOUNTS
  * (comma-separated DBA account ids, not a secret) names who may register it. Credentials are only
- * accepted for cronly.org, so no other public host, such as staging or www, offers itself.
+ * accepted for DBA_AUDIENCE, so no other public host, such as staging or www, offers itself.
  */
 export function audienceSetup(request, env, origin) {
   const url = new URL(request.url);
-  if (url.origin !== origin || (env.ENVIRONMENT !== 'local' && url.hostname !== DBA_AUDIENCE)) {
+  if (url.origin !== origin || (env.ENVIRONMENT !== 'local' && url.hostname !== dbaAudience(env))) {
     return Response.json({ code: 'not_found', error: 'No devicebasedauth.org audience on this origin' }, { status: 404 });
   }
   const at = (path) => new URL(path, url.origin).href;

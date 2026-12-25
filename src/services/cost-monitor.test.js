@@ -4,7 +4,8 @@ import { AccountDO } from '../durable-objects/account-do.js';
 import { JobDO } from '../durable-objects/job-do.js';
 import { namespace } from '../../test-utils/storage.js';
 import { rpc } from '../rpc/rpc.js';
-import { measuredCost, runCostMonitor } from './cost-monitor.js';
+import { runCostMonitor } from './cost-monitor.js';
+import { measuredCost } from './providers/cloudflare-usage.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
 afterEach(() => vi.useRealTimers());
 it('keeps the 30-day cost brake within the $300/year loss budget and trips above $25', async () => {

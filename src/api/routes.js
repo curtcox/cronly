@@ -23,6 +23,7 @@ import { ACCOUNT_SESSION, PUBLIC, SESSION, USER_SCOPES } from '../utils/scopes.j
 import { hook, triggers } from '../auth/triggers.js';
 import { rotateSecret } from '../executor/rotate-secret.js';
 import { openapi } from '../services/openapi.js';
+import { siteOrigin } from '../services/dba-issuer.js';
 import { siteEventJwksResponse } from '../services/site-events.js';
 import { booksResponse } from '../services/books.js';
 
@@ -30,7 +31,7 @@ const publishDomainProof = (_route, request, env) => domainProof(request, env, e
 
 // Each route declares its access and callable. The handler label is used in docs and quote responses.
 export const API_ROUTES = [
-  { method: 'GET', path: '/openapi.json', access: PUBLIC, handler: 'openapi', dispatch: () => openapi(API_ROUTES) },
+  { method: 'GET', path: '/openapi.json', access: PUBLIC, handler: 'openapi', dispatch: (_route, _request, env) => openapi(API_ROUTES, siteOrigin(env)) },
   { method: 'GET', path: '/api/public/config', access: PUBLIC, handler: 'public-config', dispatch: publicConfig },
   { method: 'GET', path: '/api/prices', access: PUBLIC, handler: 'prices', dispatch: prices },
   {

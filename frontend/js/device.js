@@ -8,7 +8,6 @@
  */
 import { escapeHtml as e } from './api.js';
 
-export const DEVICE_AUDIENCE = 'cronly.org';
 /** Everything a workspace needs; DBA's approval page lets the owner narrow or extend it. */
 export const DEVICE_GRANTS = Object.freeze([{ actions: ['cronly:session'] }]);
 // Set while this browser holds a device session, so other visits never load the SDK.
@@ -66,7 +65,7 @@ export async function savedDevice(deployment) {
  */
 export async function enrollDevice(deployment, { onApprovalUrl } = {}) {
   const dba = await client(deployment);
-  if (!await dba.ready()) await dba.enroll({ aud: [DEVICE_AUDIENCE], grants: DEVICE_GRANTS }, { onApprovalUrl });
+  if (!await dba.ready()) await dba.enroll({ aud: [deployment.dba_audience], grants: DEVICE_GRANTS }, { onApprovalUrl });
   return started(dba);
 }
 
