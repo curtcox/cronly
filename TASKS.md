@@ -100,7 +100,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 
 ## Soon after launch
 
-- [ ] Charge measured JS CPU instead of the configured limit ^S2
+- [/] Charge measured JS CPU instead of the configured limit ^S2 who:claude
   §3.4; needs per-invocation CPU data.
   2026-12-24: a loaded Worker's `tails` receive a TraceItem whose type has cpuTime, delivered after the response; Cloudflare's docs do not mention cpuTime. Next: confirm it with the live sandbox probe, then settle late from it.
 - [ ] Recalibrate prices from a month of real Cloudflare and Anthropic bills ^S3
