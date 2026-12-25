@@ -11,8 +11,7 @@ it('limits dotted and undotted HTTP destinations together across a cold restart'
     await guardedFetch(new Request(`https://example.com${index % 2 ? '.' : ''}/`), env, 'a');
   }
   const storage = env.ACCOUNTS.get('a').storage;
-  expect(await storage.get('rate:destination:example.com')).toMatchObject({ count: 60 });
-  expect(await storage.get('rate:destination:example.com.')).toBeUndefined();
+  expect(Object.keys((await storage.get('rate:destinations')).hosts)).toHaveLength(1);
   env.ACCOUNTS.objects.set('a', new AccountDO({ storage }, env));
   for (const host of ['example.com', 'example.com.']) {
     await expect(guardedFetch(new Request(`https://${host}/`), env, 'a')).rejects.toMatchObject({ status: 429 });

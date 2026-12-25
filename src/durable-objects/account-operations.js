@@ -94,7 +94,7 @@ export const accountTransactionOperations = lazyOperationMap(() => ({
       ({ amount }) => ({ amount })
     );
   },
-  async 'gateway-request'(_object, tx, args) {
+  async 'gateway-request'(object, tx, args) {
     const hold = await getHold(tx, args.id);
     assert(
       hold?.claimed && hold.expires_at > Date.now() && hold.execution?.action?.type === 'javascript',
@@ -104,13 +104,13 @@ export const accountTransactionOperations = lazyOperationMap(() => ({
     );
     const count = hold.gateway_count || 0;
     assert(count < hold.execution.action.subrequests, 'subrequest_limit', 'Subrequest limit reached', 429);
-    let rate = await tx.get(`rate:destination:${args.host}`);
-    const now = Date.now();
-    if (!rate || rate.reset <= now) rate = { count: 0, reset: now + 60000 };
-    assert(rate.count < 60, 'destination_rate_limit', 'Destination rate exceeded', 429);
-    await tx.put(`rate:destination:${args.host}`, { ...rate, count: rate.count + 1 });
+    await object.destinations.admit(tx, args.host, 'destination_rate_limit');
     await putHold(tx, { ...hold, gateway_count: count + 1 });
     return { subrequests: count + 1 };
+  },
+  async 'destination-request'(object, tx, args) {
+    await object.destinations.admit(tx, args.host, 'rate_limited');
+    return {};
   },
   async 'site-events-consent'(_object, tx, args) {
     return consentOp(tx, args);

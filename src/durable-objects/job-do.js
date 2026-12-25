@@ -3,7 +3,7 @@ import { assert, errorResponse } from '../utils/errors.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { isDbaKeyId } from '../services/dba-account-policy.js';
 import { dbaStatusRevoked } from '../services/dba-issuer.js';
-import { armJob, reconcileJob, runJobAlarm } from './job-scheduling.js';
+import { armJob, reconcileJob, runJobAlarm, skipRefusedOccurrence } from './job-scheduling.js';
 import {
   indexRun,
   pruneRunHistory,
@@ -207,7 +207,8 @@ export class JobDO {
       const stopped = await this.verifyUnattendedCreator(run, settings, reservation, args, rearm);
       if (stopped) return stopped;
     }
-    await this.history(run, false, null, reservation.retry);
+    const skipped = skipRefusedOccurrence(settings);
+    await this.history(run, false, skipped ? settings : null, reservation.retry);
     if (run.expires_at <= Date.now()) {
       const expired = await this.result({
         id: run.id,

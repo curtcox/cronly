@@ -63,10 +63,10 @@
       "status": "in effect"
     },
     "hook": {
-      "price_microdollars": 89,
-      "worst_case_cost_microdollars": 52,
-      "floor_microdollars": 87,
-      "ceiling_microdollars": 115,
+      "price_microdollars": 84,
+      "worst_case_cost_microdollars": 49,
+      "floor_microdollars": 82,
+      "ceiling_microdollars": 108,
       "margin": 0.353,
       "status": "in effect"
     },
@@ -95,10 +95,10 @@
       "status": "in effect"
     },
     "run": {
-      "price_microdollars": 84,
-      "worst_case_cost_microdollars": 50,
-      "floor_microdollars": 84,
-      "ceiling_microdollars": 110,
+      "price_microdollars": 79,
+      "worst_case_cost_microdollars": 47,
+      "floor_microdollars": 79,
+      "ceiling_microdollars": 104,
       "margin": 0.34,
       "status": "in effect"
     },
@@ -129,7 +129,7 @@
       "worst_case_cost_microdollars": 3.64
     },
     "dba_unattended_check": {
-      "price_microdollars": 11,
+      "price_microdollars": 9,
       "worst_case_cost_microdollars": 6.56
     },
     "js_activation": {

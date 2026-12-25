@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { buildDocs, driftProblems, ROOT } from './build-docs.mjs';
 import { collectErrorCodes, buildDocsSite } from './docs-site.mjs';
 import { manifestProblems } from '../../frontend/docs-kit/manifest.js';
+import { PRICES } from '../../src/utils/pricing.js';
 
 describe('docs manifest and search index (DBA B18 DX6)', () => {
   it('builds without problems and matches the committed files (node scripts/docs/build-docs.mjs)', async () => {
@@ -22,7 +23,7 @@ describe('docs manifest and search index (DBA B18 DX6)', () => {
     for (const methods of Object.values(spec.paths)) for (const op of Object.values(methods)) expect(ids.has(`cronly:op/${op.operationId}`), op.operationId).toBe(true);
     for (const tool of JSON.parse(readFileSync(join(ROOT, 'frontend/mcp/tools.json'), 'utf8')).tools) expect(ids.has(`cronly:tool/${tool.name}`)).toBe(true);
     expect(entries.find(entry => entry.id === 'cronly:op/post__api_keys').billable).toBe(null);
-    expect(entries.find(entry => entry.id === 'cronly:price/run').microdollars).toBe(84);
+    expect(entries.find(entry => entry.id === 'cronly:price/run').microdollars).toBe(PRICES.run);
     expect(head.origin).toBe('https://cronly.org');
   });
   it('indexes entries and guide sections, with the sibling origins for federated search', async () => {

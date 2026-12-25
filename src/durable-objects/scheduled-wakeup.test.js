@@ -81,14 +81,37 @@ for (const failure of ['enqueue', 'advancement', 'rearm']) {
     env.JOBS.objects.set('a:j', cold); await cold.alarm();
     expect(messages).toHaveLength(1);
     expect((await cold.storage.get('settings')).next_fire).toBe(due + 60000);
-    // A retried dispatch finds its run already queued and publishes the advancement itself;
-    // after a failed rearm the advancement was committed and settlement publishes it.
-    expect((await account('account')).job_runtime.j.next_fire).toBe(failure === 'rearm' ? due : due + 60000);
+    // The run is still pending, so its settlement publishes the advancement.
+    expect((await account('account')).job_runtime.j.next_fire).toBe(due);
     expect(await cold.storage.getAlarm()).toBe(due + 60000);
     expect((await account('account')).held_microdollars).toBe(PRICES.run);
     await cold.result({ id: messages[0].id, result: { status: 'success' } });
     expect(await account('account')).toMatchObject({ held_microdollars: 0, spent_today_microdollars: 2 * PRICES.change + PRICES.run });
     expect((await account('account')).job_runtime.j.next_fire).toBe(due + 60000);
+  });
+}
+
+for (const [label, seconds, next] of [['refused', 30, 120], ['last-second', 0.5, 60], ['later', 60, 60]]) {
+  it(`commits a manual run with the schedule moved past only a certainly refused occurrence (${label})`, async () => {
+    const { account, job, messages, due } = await setup();
+    const at = due + 60000 - seconds * 1000;
+    const settings = await job.storage.get('settings'); settings.next_fire = due + 60000;
+    // The occurrence is `seconds` after the start; at 0.5 the start is 59.5 s before it.
+    const start = label === 'last-second' ? due + 500 : at;
+    await job.storage.put('settings', settings); vi.setSystemTime(start);
+    const put = vi.spyOn(job.storage, 'put'); const publish = vi.spyOn(job, 'publish');
+    await rpc({ idFromName: id => id, get: () => job }, 'a:j', 'start', { id: 'manual', trigger: 'manual', input: {} });
+    expect(messages).toHaveLength(1);
+    expect((await job.storage.get('settings')).next_fire).toBe(due + next * 1000);
+    expect(put.mock.calls.filter(([key]) => key === 'settings')).toHaveLength(label === 'refused' ? 1 : 0);
+    expect(await job.storage.getAlarm()).toBe(Math.min(due + next * 1000, start + 120000));
+    expect(publish).not.toHaveBeenCalled();
+    await job.result({ id: 'manual', result: { status: 'success' } });
+    expect((await account('account')).job_runtime.j).toMatchObject({ next_fire: due + next * 1000, last_outcome: 'success' });
+    if (label !== 'refused') return;
+    // The next occurrence runs normally.
+    vi.setSystemTime(due + next * 1000); await job.alarm();
+    expect(messages).toHaveLength(2);
   });
 }
 

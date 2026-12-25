@@ -117,11 +117,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [ ] Update the cost model and prices from them ^S3-prices after:S3-bills
   - [ ] Reconcile meters against the invoices monthly, treating any gap as underpricing ^invoice-reconcile needs:ops who:curt #external
     §4.1.7. Meters are reconciled daily against Cloudflare analytics only.
-- [/] Lower per-run row writes and pass the saving into the price ^S4 who:claude
-  Worst-case HTTP run is 35 row writes (two for the tally lease) and 27 DO requests; run price 84 µ$.
-  Further reductions remain.
-  [Cost model](docs/business/pricing.md#cost-assumptions).
-  2026-12-24: the allowance is exact, so a lower price needs a real write removed first. The audit measures 34 for the worst run (schedule/retry-budget with a standalone hold, a period rollover and eviction), but none of its cases writes the lease's settlement alarm (an earlier alarm is always set); with it the worst is 35. Normal runs take 24.
+- [x] Lower per-run row writes and pass the saving into the price ^S4 who:claude done:2026-12-25
+  [Cost model](docs/business/pricing.md#cost-assumptions), [evidence](docs/acceptance/2026-12-25.md).
+  Worst-case HTTP run is 31 row writes and 29 DO requests, now counting alarms the audit missed (it was really 38 and 33); run price 79 µ$.
 - [/] devicebasedauth.org integration: device-bound API keys, device sessions, online decisions, account linking over OIDC ^S5 needs:ops who:curt
   Code done, tested against a fake issuer and deployed (migrations `v3`/`v4`, `DBA_RTT_SECRET` set; DBA's audience record names namespace `cronly` and the callback).
   Operator funded; all six namespaces configured in the live cost monitor and production deployment variable; revocation webhook registered and signed test delivered HTTP 204 (2026-11-27).
@@ -130,6 +128,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Left: optional `DBA_API_KEY`, signed-in acceptance explicitly deferred by the owner.
   [Reference](docs/devicebasedauth.md), [plan](todo/dba_integration.md).
   First production DBA link completed on 2026-12-13 with the owner-approved 96-hour window; verified payer charged once before activation (ee2a1e1). HTTP 200 action acceptance and batch settlements passed. No scheduled job was adopted or enabled.
+- [ ] Stop skipping runs of every-minute jobs when alarms jitter ^minute-jitter
+  The one-run-a-minute limit compares start times, so a run whose alarm fires sooner after the minute than the last one did (30 ms, then 50 ms before it) is refused and lost. Reproduced in a unit test on 2026-12-25; enforceRunLimits in src/durable-objects/runs.js.
 
 ## Backlog
 

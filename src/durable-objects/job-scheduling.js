@@ -4,6 +4,10 @@ import { dispatchOneShots, oneShotTimers } from './one-shots.js';
 
 const RETENTION_MS = 30 * 86400000;
 
+// A job runs at most once a minute (enforceRunLimits). An occurrence in the minute's last second is
+// left alone, because an alarm that fires a little late would still be allowed to run it.
+const REFUSED_MS = 59000;
+
 const pendingRun = run => run.status === 'queued' || run.status === 'running';
 
 /** Arm the next run, recovery attempt, budget reset or history cleanup. */
@@ -50,6 +54,18 @@ export async function reconcileJob(job) {
   await job.arm();
 }
 
+/**
+ * Move the schedule past an occurrence that the run starting now makes certain to be refused.
+ * Waking for it, being refused and saving the next one would be unpaid work.
+ * @returns {boolean} whether `settings` changed
+ */
+export function skipRefusedOccurrence(settings, now = Date.now()) {
+  const { job, next_fire, paused } = settings;
+  if (paused || !job?.enabled || !job.cron || !(next_fire > now && next_fire < now + REFUSED_MS)) return false;
+  settings.next_fire = Date.parse(nextFires(job.cron, job.timezone, 1, new Date(now + REFUSED_MS - 1))[0]);
+  return true;
+}
+
 async function recoverPendingRuns(job, settings) {
   const summaries = await job.summaries();
   const pending = await Promise.all(summaries.filter(pendingRun).map(run => job.record(run)));
@@ -76,11 +92,11 @@ async function resumeDuePause(job, settings) {
   return resumed;
 }
 
-/** Start the run due at `due`; null when a refusal the schedule can outlive stopped it. */
+/** Start the run due at `due`, unless a refusal the schedule can outlive stops it. */
 async function startScheduled(job, settings, due) {
   try {
     // Keep the due instant in the run ID until dispatch can advance the schedule.
-    return await job.start(
+    await job.start(
       {
         id: `${settings.account}:${settings.name}:${due}`,
         trigger: 'schedule',
@@ -91,7 +107,6 @@ async function startScheduled(job, settings, due) {
     );
   } catch (error) {
     if (![402, 409, 429, 503].includes(error.status) && error.code !== 'missing_input') throw error;
-    return null;
   }
 }
 
@@ -101,15 +116,14 @@ async function dispatchDueSchedule(job, settings) {
   if (!ready) return;
 
   const late = Date.now() - due > 60000;
-  const started = !late || settings.job.missed === 'run_once' ? await startScheduled(job, settings, due) : null;
+  if (!late || settings.job.missed === 'run_once') await startScheduled(job, settings, due);
 
   const latest = await job.storage.get('settings');
   if (latest.paused) return; // Reservation refusal already published and persisted the pause.
   latest.next_fire = Date.parse(nextFires(latest.job.cron, latest.job.timezone, 1)[0]);
-  // A freshly queued run publishes this advancement when it settles. After a failed
-  // settings write the retry finds a duplicate and publishes here instead.
-  const settles = started && !started.duplicate && started.run?.status === 'queued';
-  if (!settles) await job.publish(latest);
+  // A pending run publishes this advancement when it settles, whether this occurrence started it
+  // or was refused because of it.
+  if (!(await job.summaries()).some(pendingRun)) await job.publish(latest);
   await job.storage.put('settings', latest);
 }
 

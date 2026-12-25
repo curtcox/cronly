@@ -275,7 +275,7 @@ adopt jobs. A fresh credential can instead reapprove the job by saving its defin
 Legacy jobs without stored provenance cannot spend unattended (their schedules, webhooks, retries
 and broker renewals pause before any hold) until an explicit adoption or a fresh scoped save, so
 every recurring charge is attributed. Unattended creator checks wait inside JobDO for at most two
-status fetches bounded by a 2-second timeout; `dbaUnattendedCheck` (11 µ$, the lowest integer passing
+status fetches bounded by a 2-second timeout; `dbaUnattendedCheck` (9 µ$, the lowest integer passing
 the floor) prepays them on every DBA-attributed scheduled, webhook or retry run. A status outage
 during a retry's pre-check no longer causes unpaid redelivery: the retry reserves and its post-hold
 check settles the outage as one paid failure without customer execution. Discovery therefore

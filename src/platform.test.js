@@ -39,8 +39,7 @@ it('shares canonical destination limits between HTTP and sandbox egress after re
     await expect(guardedFetch(request(host), env, 'a')).rejects.toMatchObject({ status: 429 });
   }
   expect(fetch).toHaveBeenCalledTimes(1);
-  expect(await storage.get('rate:destination:example.com')).toMatchObject({ count: 60 });
-  expect(await storage.get('rate:destination:example.com.')).toBeUndefined();
+  expect(Object.keys((await storage.get('rate:destinations')).hosts)).toHaveLength(1);
   // A rate refusal must not consume the remaining paid sandbox subrequest.
   expect((await gateway.fetch(request('other.example.com'))).status).toBe(200);
   expect(fetch).toHaveBeenCalledTimes(2);

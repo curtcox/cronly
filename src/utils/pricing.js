@@ -1,7 +1,7 @@
 import { operationRule } from './operation-registry.js';
 import { worstCaseCost, dbaVerifications, ledgerTerm, COST_POLICY } from './cost-policy.js';
 export const PRICES = Object.freeze({
-  run: 84,
+  run: 79,
   hook: 5,
   change: 71,
   read: 23,
@@ -21,7 +21,7 @@ export const PRICES = Object.freeze({
   oneShot: 58,
   siteEvent: 53,
   accountEvent: 71,
-  dbaUnattendedCheck: 11
+  dbaUnattendedCheck: 9
 });
 
 /** PRINCIPLES.md §4.2.2: no price should keep more than half of kept revenue as margin. */

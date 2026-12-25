@@ -6,6 +6,7 @@ import { errorResponse } from '../utils/errors.js';
 import { operationHandler } from '../utils/do-operation.js';
 import { doRpc } from '../rpc/rpc-client.js';
 import { CpuTimes } from './cpu-times.js';
+import { DestinationRates } from './destination-rates.js';
 import { settle } from './ledger.js';
 import { tallyMeter, refusalError } from './tally.js';
 import { listHolds } from './hold-storage.js';
@@ -16,6 +17,7 @@ export class AccountDO {
   /** @type {any} */
   tallyMeter;
   cpuTimes = new CpuTimes();
+  destinations = new DestinationRates();
   constructor(ctx, env) {
     this.ctx = ctx;
     this.storage = ctx.storage;

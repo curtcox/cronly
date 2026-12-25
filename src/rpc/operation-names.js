@@ -26,6 +26,7 @@ export const RPC_OPERATION_NAMES = /** @type {const} */ ({
     "dba-link-take",
     "dba-summary",
     "dba-unlink",
+    "destination-request",
     "end-session",
     "export-account",
     "finish-prose",

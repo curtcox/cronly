@@ -18,19 +18,19 @@ CI warns on any price above the 50% ceiling (`npm run check:price-ceiling`).
 
 | Operation | Price | Estimated worst-case marginal cost |
 |---|---|---|
-| HTTP run | 84 µ$ | ceil(policy run bound), currently 50 µ$, + 1 µ$ tally settlement |
+| HTTP run | 79 µ$ | ceil(policy run bound), currently 47 µ$, + 1 µ$ tally settlement |
 | Webhook run | HTTP/JS price + 5 µ$ | run bound + 2 µ$ |
 | Change: action, variable, secret (including key rotation), job, key, trigger | 71 µ$ | 42 µ$ (20 µ$ base + up to six absorbed DBA verifications) |
 | API-key read | 23 µ$ base + 2 µ$ per job scanned for aggregate history | ceil(12 µ$ base + 1.2 µ$/job) |
-| devicebasedauth.org credential: read or authorizing run | API-key price + 7 µ$ (reads 30 µ$ base, HTTP runs 91 µ$) | API-key bound + 3.64 µ$ verification |
+| devicebasedauth.org credential: read or authorizing run | API-key price + 7 µ$ (reads 30 µ$ base, HTTP runs 86 µ$) | API-key bound + 3.64 µ$ verification |
 | devicebasedauth.org online decision | 59 µ$ per decision, allowed or not | 35 µ$ (15 µ$ DBA charge + change-sized hold) |
 | Site event (DBA B11 J7, only with the owner's consent at devicebasedauth.org) | 53 µ$ per `run.finished`/`run.failed` event | 31 µ$ (two attempts, each a 10 µ$ DBA publish token, queue message and signing; charge and outbox rows); subetha charges its own message price |
 | Account event (DBA B11 J7, with consent) | 71 µ$ per `balance.low`/`account.link_removed` | 42 µ$ (a site event, the low-balance edge row and a 10 µ$ DBA receipt after publishing) |
-| Unattended DBA creator check (DBA B11 J5) | +11 µ$ on scheduled, webhook and retry runs attributed to a devicebasedauth.org credential | 6.4 µ$ (two status fetches bounded at 2 s of Durable Object time, two credential-row reads) |
+| Unattended DBA creator check (DBA B11 J5) | +9 µ$ on scheduled, webhook and retry runs attributed to a devicebasedauth.org credential | 6.4 µ$ (two status fetches bounded at 2 s of Durable Object time, two credential-row reads) |
 | devicebasedauth.org linking | 59 µ$ (`dbaLink`): first link pays on verified completion; later links pay at start; unlink free | 35 µ$ (15 µ$ DBA sign-in charge + 20 µ$ base change) |
 | One-shot schedule or cancellation | 58 µ$ (`oneShot`) + 7 µ$ per DBA verification when applicable; execution reserved separately | 34 µ$ (plus DBA verification when applicable) |
 | Single-object session reads (Clerk, DBA sign-in, device session), cron explain, quotes, dry runs | Free, rate-limited | Measured below: 0.34–2.30 µ$ vs. 3.15 µ$ to meter; unfiltered `GET /api/runs` is metered for every session |
-| JavaScript run | 84 µ$ + ceil(0.05 × CPU-ms used), at least 5 µ$, + 5 µ$ × allowed subrequests; holds the CPU limit + 100 µ$ | base + CPU used (at most the limit + 2,100 ms) + 0.83 µ$ to report it + counted gateway |
+| JavaScript run | 79 µ$ + ceil(0.05 × CPU-ms used), at least 5 µ$, + 5 µ$ × allowed subrequests; holds the CPU limit + 100 µ$ | base + CPU used (at most the limit + 2,100 ms) + 0.83 µ$ to report it + counted gateway |
 | JS daily activation | 3,300 µ$ on first invocation of each action version per UTC day | 2,000 µ$ provider activation |
 | Prose | 500 µ$ per request (owner 2026-12-14); the model and devicebasedauth.org's broker fee are paid by the user's provider link or DBA balance | ≤ 64 µ$ (holds, account reads and tool fan-out, up to three signed broker calls, six verifications) |
 | Prose access setup, approval check, renewal | 102 µ$ each (`dbaJob`) | as job access |
@@ -121,8 +121,8 @@ is 21 µ$ per settlement batch, and cronly settles at the latest once 10,000 µ$
 (tally T4). Each price therefore carries `ledgerTerm(p) = ceil(p × 21 / 10,000)` (1 µ$ for every
 current price below 477 µ$), and the floor test is
 `p × 0.92 ≥ 1.5 × (ceil(worst-case cost) + ledgerTerm(p))` (`floorCost` in `src/utils/pricing.js`).
-Metering the lease adds two row writes to a run's worst case (35, up from 33). Raising prices to
-the lowest integers that pass again gave: run 84 (was 79), read 23 (21), a DBA-authorized job run
+Metering the lease added two row writes to a run's worst case. Raising prices to
+the lowest integers that pass again gave (2026-12-09): run 84 (was 79; 79 again since 2026-12-25), read 23 (21), a DBA-authorized job run
 its own 102 so changes stay 100, DBA job proof 22 (20), DBA decision 59 (58), site event 53 (51)
 and account event 71 (69).
 
@@ -130,21 +130,23 @@ and account event 71 (69).
 
 Included provider allowances are ignored, so every operation pays its own way.
 
-**HTTP run bound: 50 µ$.** `worstCaseCost('run')` allows 35 SQLite row writes (two for the tally lease), 27 DO requests,
+**HTTP run bound: 47 µ$.** `worstCaseCost('run')` allows 31 SQLite row writes (two for the tally lease), 29 DO requests,
 five Worker invocations, 3,000 row reads, six Queue operations, 20 ms of Worker CPU, 0.2 s of
-DO wall time and 16 KB of retained log storage, which sums to 49.86 µ$ and rounds up to 50.
-At 84 µ$, `84 × 0.92 = 77.28 ≥ 1.5 × (50 + 1)`. The allowance covers the whole schedule, manual,
+DO wall time and 16 KB of retained log storage, which sums to 46.16 µ$ and rounds up to 47.
+At 79 µ$, `79 × 0.92 = 72.68 ≥ 1.5 × (47 + 1)`. The allowance covers the whole schedule, manual,
 action-test and webhook paths: up to six HTTP requests when following redirects, alarms,
 retention deletes, ingress counters, production safety lookups, three Queue redeliveries
 (the production retry count) with separately billed consumer batches, and the bookkeeping
 of a retry refused by its budget, which has no charge of its own. Each paid retry carries
 its own allowance.
 
-**The audit.** `src/durable-objects/run-cost.test.js` counts real storage operations over 456
+**The audit.** `src/durable-objects/run-cost.test.js` counts real storage operations over 570
 paths: every trigger with compact and standalone reservations, compact and oversized money
 summaries, UTC day/month rollovers, full ledger buffers, recent-activity eviction, refused and
 successful retries, and injected failures of settlement, completion, runtime publication and
-lost responses. It fails if any path exceeds the policy's row, request or invocation
+lost responses. Requests are slow and go to six different hosts, and alarms that come due during
+and after the run fire and are counted (since 2026-12-25; before that the audit missed them, and the
+real worst case was 38 writes and 33 requests against an allowance of 35 and 27). It fails if any path exceeds the policy's row, request or invocation
 allowance. Batching separate keys into one storage call would not reduce billed rows, so the
 savings come from sharing rows:
 
@@ -158,6 +160,12 @@ savings come from sharing rows:
   dispatch leaves publishing its advancement to that settlement and rearms once per turn.
 - Retries are reserved before their failed parent finalizes, so no retry outbox is written.
 - Unchanged alarms, settings and repeated refusal pauses are not rewritten.
+- The per-minute limits of all destination hosts share one row, and each write of it admits six
+  requests, so a chain of redirects costs one write instead of six
+  (`src/durable-objects/destination-rates.js`). After a restart the limit may refuse up to five
+  requests to a host early; it never admits more.
+- A run that makes the job's next occurrence certain to be refused (one run a minute) moves the
+  schedule past it in the transaction that queues the run, so the job does not wake for it.
 
 **Reads and changes.** A read is bounded at 12 µ$ plus 1.2 µ$ per job scanned for aggregate
 history (priced 23 µ$ + 2 µ$/job, checked for every job count from 0 to 100); a change at

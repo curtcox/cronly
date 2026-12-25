@@ -84,7 +84,7 @@ export async function guardedFetch(request, env, account, signal, redirects = 0,
   for (let index = 0; ; index++) {
     const url = validateDestination(current.url);
     assert(index < maxRequests, 'subrequest_limit', 'Subrequest limit reached');
-    await doRpc(env, 'ACCOUNTS', account, 'rate-limit', { id: `destination:${destinationHostname(url)}`, limit: 60 });
+    await doRpc(env, 'ACCOUNTS', account, 'destination-request', { host: destinationHostname(url) });
     // Keep the canonical request for destination checks and retries. Only the broker
     // maps its signed outgoing copy to a configured local sibling transport.
     const replayBody = ['GET', 'HEAD'].includes(current.method) ? undefined : await current.clone().arrayBuffer();

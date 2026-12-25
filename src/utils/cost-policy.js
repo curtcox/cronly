@@ -18,10 +18,10 @@ export const COST_POLICY = Object.freeze({
   // Own fixed cost (cronly.org domain, $11.20/year; owner 2026-12-16). Shared Cloudflare plan belongs to tally.
   fixedAnnualMicrodollars: 11200000,
   fixedMonthlyMicrodollars: Math.ceil(11200000 / 12),
-  // Includes redirects, test-job setup, alarms, pruning, refused retries and redelivery.
-  // The tally meter adds its lease row's write on reserve and on commit, and the settlement alarm
-  // when a run opens a settlement window (2026-12-09).
-  runRowWrites: 35, runDoRequests: 27, runWorkerRequests: 5,
+  // Includes redirects, test-job setup, alarms that fire during and after the run, pruning, refused
+  // retries and redelivery. The tally meter adds its lease row's write on reserve and on commit,
+  // and an alarm (2026-12-25, durable-objects/run-cost.test.js).
+  runRowWrites: 31, runDoRequests: 29, runWorkerRequests: 5,
   // tally's cost of one settlement (S, tally docs/PLAN.md §7, with one retry) and the settlement
   // amount that triggers it. Each price carries ceil(price × S / amount) for it (tally T4).
   tallySettlement: 21, tallySettleAmount: 10000,

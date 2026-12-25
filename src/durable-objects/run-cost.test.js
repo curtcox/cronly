@@ -50,22 +50,36 @@ async function seedRecentRuns(job) {
   for (const [key, row] of seeded.get(now)) job.storage.rows.set(key, row);
 }
 
+/** Fire an object's alarm if it is due. The platform clears it first, which is not a billed write. */
+async function fireDueAlarm(object, usage) {
+  const at = object.storage.alarm;
+  if (at === null || at > Date.now()) return;
+  object.storage.alarm = null; usage.requests++;
+  await object.alarm();
+}
+
 for (const activityMode of ['ordinary', 'eviction']) for (const holdMode of ['compact', 'standalone']) for (const summaryMode of ['compact', 'rollover', 'large-periods']) {
   for (const mode of ['schedule', 'manual', 'test', 'hook']) {
     for (const recovery of ['normal', 'settlement', 'runtime', 'settlement-response', 'completion', ...(mode === 'test' ? [] : ['retry', 'retry-dispatch', 'retry-cleanup', 'retry-budget', 'retry-budget-runtime', 'retry-budget-settlement-response'])]) {
-      it(`bounds full ${mode}/${recovery}/${summaryMode}/${holdMode}/${activityMode} bookkeeping with redirects, redelivery, cold history and pruning`, async () => {
+      // A settlement with tally that comes due in the run adds an alarm write; check it on the worst layout.
+      for (const settlementMode of holdMode === 'standalone' && activityMode === 'eviction' ? ['open', 'due'] : ['open'])
+      it(`bounds full ${mode}/${recovery}/${summaryMode}/${holdMode}/${activityMode}/${settlementMode} bookkeeping with redirects, redelivery, cold history and pruning`, async () => {
         vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-30T23:59:00Z'));
-        const usage = { writes: 0, requests: 0, reads: 0, workerRequests: 0 }; const messages = []; let fetches = 0;
+        const usage = { writes: 0, requests: 0, reads: 0, workerRequests: 0 }; const messages = []; let fetches = 0; let job;
         const withRetry = recovery.startsWith('retry'); const refusedRetry = recovery.startsWith('retry-budget');
         const env = {
           ENVIRONMENT: 'local',
           TOKEN_SIGNING_KEY: 'test',
           APP_ORIGIN: 'https://cronly.org',
           RUN_QUEUE: { send: async body => messages.push(body) },
-          OUTBOUND_FETCH: async () =>
-            ++fetches % 6
-              ? new Response(null, { status: 302, headers: { location: `https://example.com/${fetches}` } })
-              : new Response('ok', { status: withRetry && fetches === 6 ? 500 : 200 })
+          OUTBOUND_FETCH: async () => {
+            // Slow hops to six different hosts: alarms that come due during the run fire in it.
+            vi.setSystemTime(Date.now() + 4000);
+            await fireDueAlarm(job, usage); await fireDueAlarm(env.ACCOUNTS.get('a'), usage);
+            return ++fetches % 6
+              ? new Response(null, { status: 302, headers: { location: `https://hop-${fetches % 6}.example.com/` } })
+              : new Response('ok', { status: withRetry && fetches === 6 ? 500 : 200 });
+          }
         };
         env.ACCOUNTS = namespace(AccountDO, env); env.JOBS = namespace(JobDO, env);
         env.SAFETY = namespace(SafetyDO, env);
@@ -112,10 +126,12 @@ for (const activityMode of ['ordinary', 'eviction']) for (const holdMode of ['co
           }
         }
         const name = mode === 'test' ? '_test:ping' : 'j';
-        const job = env.JOBS.get(`a:${name}`);
-        if (mode === 'schedule') {
-          const settings = await job.storage.get('settings'); settings.next_fire = Date.now();
+        job = env.JOBS.get(`a:${name}`);
+        if (mode !== 'test') {
+          // Other triggers come just before an occurrence, which their run makes sure to be refused.
+          const settings = await job.storage.get('settings'); settings.next_fire = Date.now() + (mode === 'schedule' ? 0 : 10000);
           await job.storage.put('settings', settings); await job.publish(settings);
+          job.storage.alarm = settings.next_fire;
         }
         const old = { id: 'old', created_at: Date.now() - 31 * 86400000, status: 'success' };
         await job.storage.put('run:old', old); await job.history(old);
@@ -125,6 +141,16 @@ for (const activityMode of ['ordinary', 'eviction']) for (const holdMode of ['co
         if (activityMode === 'eviction') await accountStorage.put('recent-jobs', { items: Array.from({ length: 100 }, (_, index) => [`old-${index}`, Date.now() - 1000]) });
         // Measure a run on a lease already granted: renewal is one tally call per lease, not per run.
         expect((await env.ACCOUNTS.get('a').meter().ensure('a', 50000)).ok).toBe(true);
+        if (settlementMode === 'due') {
+          const lease = await accountStorage.get('tally:a:a');
+          await accountStorage.put('tally:a:a', { ...lease, consumed: COST_POLICY.tallySettleAmount - 1, count: 1, since: Date.now() });
+          // Each price's ledger term pays for the settlement itself (its rows and tally's work).
+          const meter = env.ACCOUNTS.get('a').meter(); const flush = meter.flush.bind(meter);
+          vi.spyOn(meter, 'flush').mockImplementation(async (...args) => {
+            const { writes, reads, requests } = usage; const flushed = await flush(...args);
+            Object.assign(usage, { writes, reads, requests }); return flushed;
+          });
+        }
         await accountStorage.deleteAlarm(); // Include a fresh hold's expiry alarm.
         usage.writes = 0; usage.requests = 0; usage.reads = 0; usage.workerRequests = 0;
         if (mode === 'schedule') { job.storage.alarm = null; usage.requests++; await job.alarm(); }
@@ -171,6 +197,8 @@ for (const activityMode of ['ordinary', 'eviction']) for (const holdMode of ['co
         }
         const runs = withRetry && !refusedRetry ? 2 : 1;
         expect(messages).toHaveLength(runs); expect(fetches).toBe(6 * runs);
+        // The last hold's expiry alarm still fires after its run settled, and looks for the next one.
+        vi.setSystemTime(Date.now() + 120000); await fireDueAlarm(env.ACCOUNTS.get('a'), usage);
         const measured = { ...usage };
         expect(measured.writes, JSON.stringify(measured)).toBeLessThanOrEqual(runs * (COST_POLICY.runRowWrites - (holdMode === 'compact' ? 2 : 0)) + (mode === 'hook' ? 1 : 0));
         expect(measured.requests, JSON.stringify(measured)).toBeLessThanOrEqual(runs * COST_POLICY.runDoRequests - (mode === 'test' ? 1 : 0));
@@ -178,6 +206,7 @@ for (const activityMode of ['ordinary', 'eviction']) for (const holdMode of ['co
         expect(measured.reads, JSON.stringify(measured)).toBeLessThanOrEqual(runs * 3000);
         expect(await job.storage.get('run:old')).toBeUndefined();
         expect((await account('account')).held_microdollars).toBe(0);
+        if (settlementMode === 'due') expect((await accountStorage.get('tally:a:a')).consumed).toBeLessThan(COST_POLICY.tallySettleAmount - 1);
       });
     }
   }
