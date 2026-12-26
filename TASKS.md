@@ -131,8 +131,10 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 - [x] Stop skipping runs of every-minute jobs when alarms jitter ^minute-jitter who:claude done:2026-12-25
   The one-run-a-minute limit compares start times, so a run whose alarm fires sooner after the minute than the last one did (30 ms, then 50 ms before it) is refused and lost. Reproduced in a unit test on 2026-12-25; enforceRunLimits in src/durable-objects/runs.js.
   Scheduled runs and their retries are compared by scheduled time, every other pair by start time; unit tests replay alarms 0 ms to 45 s late.
-- [ ] Bring the master plan up to date with tally and today's prices ^plan-stale needs:docs
+- [x] Bring the master plan up to date with tally and today's prices ^plan-stale needs:docs done:2026-12-26
   todo/master_plan.md still describes Stripe deposits, the removed POST /api/payments/checkout, token-priced prose, changes at 100 µ$ (71) and reads at 21 µ$ (23). docs/devicebasedauth.md says the job proof costs 20 µ$ (22).
+  Done: The master plan now describes money in tally, prose through the Claude broker at a flat 500 µ$, changes at 71 µ$ and reads at 23 µ$, and no longer lists the checkout route. docs/devicebasedauth.md gives the job proof as 22 µ$. Prices were compared with src/utils/pricing.js by script; unit tests, lint, check:arch and tasklines check passed. Docs only: no new test, and browser tests were not run.
+  commit 350f1ffa055791f224078b3c3c74fcc173fd4cfd
 - [ ] Pass the saved destination write into the JavaScript subrequest price ^js-subrequest-price needs:js,tests
   Since ^S4 one destination write covers six requests, but jsSubrequest still counts one for each (2.3 µ$ cost, 5 µ$ price). Measure it as run-cost.test.js does for HTTP runs.
 
