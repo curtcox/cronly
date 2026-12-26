@@ -289,7 +289,7 @@ margin ceiling (`src/utils/pricing.test.js`); prose is a flat 500 µ$ fee chosen
 
 Public setup routes and the approval UI are not exposed yet. Automatic renewal at two-thirds
 lifetime and bounded retirement queue processing are implemented privately. A broker setup, explicit
-completion, master-key rewrap or renewal prepays one 100 µ$ operation, plus normal incoming
+completion, master-key rewrap or renewal prepays one 102 µ$ operation (`dbaJob`), plus normal incoming
 DBA verification fees. Job and authorizing-key budgets apply. Setup/renewal limits issuer
 retries to three; setup also covers at most five retirement attempts. Unknown approvals retain
 their encrypted key until safe expiry. HTTP waits run outside Durable Objects. Root charges
