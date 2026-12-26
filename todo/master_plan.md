@@ -6,10 +6,13 @@ they run: on a cron schedule, on demand from the web UI, or from a webhook. cron
 logs what happened, and charges the customer's prepaid balance a few micro-dollars per run.
 
 It is a sibling of [hashbin.org](https://hashbin.org) and copies its shape: Cloudflare Workers
-and Durable Objects, Clerk for sign-in, Stripe for deposits into a prepaid balance (no
-subscription; since 2026-12-09 money lives in tally, the shared ledger, and cronly holds none: task L3), integer money, and an API built for scripts and agents. Where hashbin decided
-something already (deposits, card fee wording, local mode, route access table), cronly reuses
-the decision and the code rather than reopening it.
+and Durable Objects, Clerk for sign-in, a prepaid balance (no subscription), integer money, and
+an API built for scripts and agents. Where hashbin decided something already (local mode, route
+access table), cronly reuses the decision and the code rather than reopening it.
+
+Users' money lives in [tally](https://tally.devicebasedauth.org), the shared ledger, since
+2026-12-09 (task L3). A user adds money there and sets aside an allowance for cronly; cronly
+spends from that allowance and never talks to Stripe.
 
 Status of every item lives in [`TASKS.md`](../TASKS.md); this file holds
 the design. Pricing numbers and their derivation live in
@@ -47,7 +50,7 @@ the design. Pricing numbers and their derivation live in
 | **Trigger** | A way to run a job now: "Run now" in the UI, `POST /api/jobs/{name}/run`, or a webhook URL with a trigger token | `https://cronly.org/hook/tk_…` |
 | **Run** | One execution of a job, with its log, outcome and cost | run `r_01J…` at 2026-11-16T09:00Z, 200 OK, 79 µ$ |
 | **Budget** | Limits on what a job may spend: per run, per day, per month | max 1,000 µ$/day |
-| **Balance** | Prepaid credit in micro-dollars, topped up with Stripe | $4.81 |
+| **Balance** | The user's cronly allowance in tally, in micro-dollars, including what is held for runs | $4.81 |
 
 Names are `[a-z0-9-]{1,64}`, unique per account. The API addresses things by name so scripts
 and agents don't have to track IDs; stable IDs exist too.
@@ -99,15 +102,15 @@ Runs start within a few seconds of the scheduled minute; the docs say so plainly
 
 ```
             ┌──────────── cronly.org (main Worker) ────────────┐
- browser ──▶│ static frontend · /api/* · /hook/* · /mcp · Stripe │
- scripts    │ & Clerk webhooks · route access table              │
+ browser ──▶│ static frontend · /api/* · /hook/* · /mcp         │
+ scripts    │ Clerk & DBA webhooks · route access table         │
  agents     └──────┬──────────────────────┬──────────────────────┘
                    │                      │
            ┌───────▼────────┐     ┌───────▼────────┐
            │ AccountDO      │◀───▶│ JobDO (1/job)  │── alarm at next fire
            │ (1/account)    │     │ run history    │
-           │ balance+ledger │     └───────┬────────┘
-           │ holds          │             │ enqueue run (reservation id)
+  tally ◀──│ lease, holds,  │     └───────┬────────┘
+           │ receipts       │             │ enqueue run (reservation id)
            │ actions/vars/  │     ┌───────▼────────┐
            │ secrets/jobs   │     │ Queue: runs    │
            │ API keys       │     └───────┬────────┘
@@ -119,9 +122,14 @@ Runs start within a few seconds of the scheduled minute; the docs say so plainly
 ```
 
 - **AccountDO** (one per account, SQLite-backed) is the source of truth for definitions and
-  money: balance, holds, ledger, actions, variables, encrypted secrets, jobs (with their
-  computed next fire time for the "upcoming" view), API keys and the change audit log. It is
-  the only place that moves money, so reservation and settlement are transactional.
+  metering: the tally lease, holds, receipts, actions, variables, encrypted secrets, jobs (with
+  their computed next fire time for the "upcoming" view), API keys and the change audit log. It is
+  the only place in cronly that spends, so reservation and settlement are transactional.
+- **tally** holds the money. AccountDO charges against a local lease of the user's cronly
+  allowance (the vendored client in `src/vendor/tally/`) inside its own storage transaction. A
+  short lease rolls the transaction back, is renewed from tally outside it, and the operation runs
+  again. Charges settle with tally in batches. When tally can't be reached to renew a lease, paid
+  work is refused with 503 `ledger_unavailable`.
 - **JobDO** (one per job) owns the job's **alarm** and its **run history**. Splitting per job
   keeps a busy account from making one object hot and keeps each job's log storage separate
   (Durable Object storage is capped per object).
@@ -132,8 +140,8 @@ Runs start within a few seconds of the scheduled minute; the docs say so plainly
   only for this run), performs the action, redacts secrets from what it logs, and reports the
   result to the JobDO, which asks the AccountDO to settle.
 - **Cron Triggers are not used for customer schedules** (Cloudflare allows only a few per
-  Worker). Each JobDO's alarm is the schedule. One platform Cron Trigger runs daily
-  housekeeping: cost reconciliation, log pruning checks, Stripe reconciliation.
+  Worker). Each JobDO's alarm is the schedule. One platform Cron Trigger runs the daily
+  cost monitor.
 
 ### 3.1 Life of a scheduled run
 
@@ -144,9 +152,10 @@ Runs start within a few seconds of the scheduled minute; the docs say so plainly
    id not already used. On success it records a hold.
 3. On refusal the JobDO **pauses the job** (`paused: insufficient_balance` or
    `paused: budget_day` / `budget_month`), writes one log entry, and stops scheduling runs while paused.
-   A deposit resumes a balance pause; a budget change or the next budget window
-   (daily/monthly reset alarm) resumes a budget pause. Deposits and cost-brake recovery
-   each persist one bounded, versioned account wake batch, separate from definition
+   Money is added in tally, which does not tell cronly, so a balance pause looks again hourly and
+   ends early when a lease tally had refused is granted, or when the user resumes the job. A budget
+   change or the next budget window (daily/monthly reset alarm) resumes a budget pause. New money
+   and cost-brake recovery each persist one bounded, versioned account wake batch, separate from definition
    edits. Delivery targets its own pause reason, preserves other pauses/schedules and
    retries safely after partial delivery or restart without delaying hold expiry.
    Pausing instead of logging every skipped run keeps a broke account from costing anything.
@@ -160,7 +169,7 @@ Runs start within a few seconds of the scheduled minute; the docs say so plainly
 5. Executor runs the action and posts the result (status, timing, excerpts, CPU used,
    subrequests) to the JobDO.
 6. JobDO stores the run record and asks AccountDO to **settle**: charge actual cost (never more
-   than the hold), release the rest, append a ledger row. The observed result is durable
+   than the hold), release the rest, write a receipt. The observed result is durable
    before settlement; Queue redelivery or the pending alarm can finish a staged completion
    after an outage without repeating external work. Configured retries are reserved
    before their failed parent finalizes, with the original input and key cap, a deterministic
@@ -234,13 +243,17 @@ Three endpoints, all metered and all reserved before the call (§6):
   regenerates the English explanation from the cron itself so the user sees what the cron
   says, not what the model claims it says.
 - Cron → English is free and needs no LLM.
-- Calls use the Anthropic Messages API with structured outputs (`output_config.format`), a
-  frozen cached system prompt, and read-only tools for `ask`. Model id is one constant in
+- Calls go through devicebasedauth.org's Claude broker, never to Anthropic with a cronly key. Each
+  account first sets up **prose access**: a credential the owner approves there for the prose model,
+  three read-only tools and a monthly budget
+  ([setup](../docs/devicebasedauth.md#prose-through-the-claude-broker-dba-b13)). Without it prose
+  answers `409 prose_access_needed` before any hold. Model id is one constant in
   `src/utils/llm-policy.js`. **Default `claude-opus-5-5` at low effort**; `claude-haiku-5-5`
   costs ~40× less per token and may be accurate enough for translation — the owner decides
   (task D3) after an eval of ~100 prose/cron pairs.
-- Bill actual `usage` tokens × model rate × markup, with a minimum (§6). Prompt text from the
-  user is data; tools only read the caller's own account.
+- Cronly charges a flat fee per request (§6). The model is paid by the owner's provider link or
+  devicebasedauth.org balance, and the broker's fee by that balance. Prompt text from the user is
+  data; tools only read the caller's own account.
 
 ## 4. API and agent surface
 
@@ -299,7 +312,6 @@ GET|PUT /api/config                    whole account as one document (§4.4)
 POST /api/cron/explain                 cron → English + next fires, free
 POST /api/prose/to-cron|ask|change     §3.5
 POST /api/changes/{id}/apply
-POST /api/payments/checkout            Stripe deposit
 POST /hook/{trigger-token}             webhook trigger (also accepts GET for dumb clients)
 ```
 
@@ -330,7 +342,7 @@ conventions, including `escapeHtml`).
 
 - **Header on every signed-in page:** balance, and "Actions run until **Dec 3** at the current
   schedule" (or "for more than a year"). Turns amber under 7 days, red under 1 day or when any
-  job is paused for balance. Link to deposit.
+  job is paused for balance. Links to tally to add money.
 - **Dashboard:** next 10 upcoming runs with price; last 10 runs with outcome; spend today /
   this month; projected spend this month; paused jobs and why.
 - **Jobs:** list with cron, plain-English schedule, next run, last outcome, monthly projected
@@ -354,8 +366,9 @@ conventions, including `escapeHtml`).
   before/after diff from the reserved account snapshot, with the explanation, expiry, server
   application quote and an Apply button. Show the prose charge separately; a delayed reply
   must not replace a later Ask visit, and no-op proposals need no Apply button.
-- **Account:** deposits (Stripe Checkout), transaction history, API keys (scopes, spend caps),
-  trigger tokens, data export, and the devicebasedauth.org link (S5). A workspace signed in
+- **Account:** the cronly allowance, links to tally to add money and see the statement, API keys
+  (scopes, spend caps), config export and import, and the devicebasedauth.org link (S5), which is the
+  identity that pays. A workspace signed in
   with a DBA device session hides key and link management.
 - Public pages: home, pricing (with our cost beside each price), docs, API, agents, terms,
   privacy.
@@ -364,12 +377,11 @@ conventions, including `escapeHtml`).
 
 Detailed derivation in [`docs/business/pricing.md`](../docs/business/pricing.md). Summary:
 
-- **Unit:** integer micro-dollars (µ$, $0.000001) everywhere internally. Stripe amounts are
-  cents (1¢ = 10,000 µ$). Every cost computation rounds **up**.
-- **Deposits:** Stripe Checkout, minimum $5, no subscription. The card payment cost is
-  itemized on top, as hashbin decided in its L20 (same wording and Terms language; reuse
-  `grossUp`). Credit never expires while the account exists; refunds of unused balance on
-  request minus the non-refundable card cost.
+- **Unit:** integer micro-dollars (µ$, $0.000001; 1¢ = 10,000 µ$) everywhere. Every cost
+  computation rounds **up**.
+- **Adding money:** in tally, which takes the card payment, its cost and any refunds. The user
+  moves money into a cronly allowance and can withdraw what is unused. Paying needs a linked
+  devicebasedauth.org account (`402 dba_link_required` without one).
 - **Current prices** (audited in [`docs/business/pricing.md`](../docs/business/pricing.md)
   and enforced by price-floor tests):
 
@@ -377,29 +389,34 @@ Detailed derivation in [`docs/business/pricing.md`](../docs/business/pricing.md)
 |-----------|-------|----------------------|
 | HTTP run (scheduled, manual, or retry) | 79 µ$ | 47 µ$ + 1 µ$ tally term |
 | Webhook-triggered run | run price + 5 µ$ | run bound + 2 µ$ |
-| JS run | 79 µ$ + ceil(0.05 µ$ × CPU-ms used, at least 5 µ$) + 5 µ$ per allowed subrequest | HTTP bound + CPU used + counted gateway |
+| JS run | 79 µ$ + ceil(0.05 µ$ × CPU-ms used), at least 5 µ$, + 5 µ$ per allowed subrequest | HTTP bound + CPU used + counted gateway |
 | JS daily activation | 3,300 µ$ per account/action version/UTC execution day | 2,000 µ$ |
-| Change (create/update/delete action, variable, secret, job, key, trigger) | 100 µ$ | 20 µ$ including billing and audit |
-| Prose request | ceil(1.64 × actual Anthropic token cost) + 500 µ$ | token cost + bookkeeping |
-| API reads with an API key | 21 µ$ + 2 µ$ per job scanned for aggregate history | ceil(12 µ$ + 1.2 µ$/job) |
-| Web UI reads, cron explain, quotes, dry runs | free, rate-limited | bounded fixed operating cost |
+| Change (create/update/delete action, variable, secret, job, key, trigger) | 71 µ$ | 42 µ$ (20 µ$ including billing and audit, plus up to six DBA verifications) |
+| Prose request | 500 µ$ flat; the model and the broker's fee are paid separately (§3.5) | ≤ 64 µ$ |
+| API reads with an API key | 23 µ$ + 2 µ$ per job scanned for aggregate history | ceil(12 µ$ + 1.2 µ$/job) |
+| Web UI reads (except run history across all jobs, charged as an API read), cron explain, quotes, dry runs | free, rate-limited | bounded fixed operating cost |
+
+  Prices for devicebasedauth.org callers, linking, job access, one-shot runs and events are in
+  [`docs/business/pricing.md`](../docs/business/pricing.md#current-prices).
 
   HTTP run charges for 30 days are $0.05688 for an hourly job and $3.4128 for a
   minutely job. Changes, API polling, prose and JS activation are additional.
 - **Reservation rule:** an operation runs only after its maximum price is held. Max price is
-  computable up front for every operation (runs: from the action's limits; prose: from
-  `max_tokens` and input size). Settlement charges `min(actual, held)`.
+  computable up front for every operation (runs: from the action's limits; prose: its flat
+  fee). Settlement charges `min(actual, held)`.
 - **Budgets:** per job per day and per month, enforced in the same transaction as the
   reservation. Per API key per day. Account balance is the final budget.
 - **Projection:** for each enabled job, expected runs in the next 30 days (from cron) × max
   run price, capped by its budget; sum per day; runway = (balance − holds) / daily burn,
   shown as a date. Jobs without cron use their trailing 7-day average at the webhook
   maximum, including its surcharge; manual-only activity may cost less.
-- **Fixed costs:** Workers Paid + domain + Clerk; the selected Loader adds no
-  Workers for Platforms subscription. See the current cost model for provider rates.
-  Price-floor tests assert `price × revenueKept ≥ 1.5 × ceil(worst-case cost)`,
-  including the 8% revenue haircut (refunds, disputes), using constants in
-  `src/utils/cost-policy.js`. Deposits itemize the card fee separately.
+- **Fixed costs:** cronly's own is its domain. The shared Workers Paid plan belongs to tally, whose
+  top-up fee recovers both; the selected Loader adds no Workers for Platforms subscription. See
+  the current cost model for provider rates.
+- **Price floor:** tests assert
+  `price × revenueKept ≥ 1.5 × (ceil(worst-case cost) + ledger term)`, where `revenueKept` is 0.92
+  and the ledger term is the price's share of a tally settlement (1 µ$ for most), using constants in
+  `src/utils/cost-policy.js`.
 
 ## 7. Logs and retention
 
@@ -409,7 +426,7 @@ Detailed derivation in [`docs/business/pricing.md`](../docs/business/pricing.md)
 - Kept 30 days or the last 1,000 runs per job, whichever is fewer; pruned by the JobDO alarm.
   Pending runs, which hold their retries' input, survive these limits until recovery finishes;
   completed log bodies and indexes are then pruned atomically.
-  The run price includes this storage. Ledger rows and the change audit log are kept for the
+  The run price includes this storage. Receipts and the change audit log are kept for the
   life of the account (they are small and needed for billing disputes).
 - Export: `GET /api/runs?format=ndjson`.
 
@@ -424,8 +441,7 @@ cronly makes outbound requests on a schedule, so it can be pointed at someone el
   different hosts a minute.
   HTTP actions and JavaScript gateway requests share the same bucket; DNS names
   with a trailing root-label dot use the same bucket as their undotted spelling.
-- New accounts: first deposit cap (like hashbin's `newAccountDepositCapCents`), job limit 10
-  for the first week.
+- New accounts: job limit 10 for the first week. tally caps their top-ups.
 - Blocked destinations: cronly's own hosts (no loops through hooks; use "run now"),
   link-local/private address literals, Cloudflare internal hosts. JS outbound goes through the
   gateway, which applies the same rules.
@@ -443,13 +459,14 @@ cronly makes outbound requests on a schedule, so it can be pointed at someone el
 src/
   index.js              fetch/queue/scheduled handlers, API_ROUTES, DO exports
   platform.js           deployed entry: re-exports index.js plus the OutboundGateway entrypoint for JS
-  api/                  definitions, jobs, reporting, prose, payments, config, mcp, dba link and events
+  api/                  definitions, jobs, reporting, prose, config, mcp, dba link and events
   auth/                 Clerk, API keys, scopes, trigger tokens, local auth, devicebasedauth.org
-  durable-objects/      AccountDO (money, definitions, keys), JobDO (alarm, runs), SafetyDO, DBA link/revocations
+  durable-objects/      AccountDO (metering, definitions, keys), JobDO (alarm, runs), SafetyDO, DBA link/revocations
   executor/             queue consumer, HTTP and JS actions, templates, destinations, redaction, secrets
   services/             cron, reporting/projection, llm client, OpenAPI, cost monitor, config
   utils/                cost-policy.js, pricing.js, llm-policy.js, errors, rpc
   vendor/devicebasedauth/  DBA verifier, vendored unmodified
+  vendor/tally/         tally's metering client, vendored unmodified
 frontend/               static site, no build: js/ css/ docs/ sdk/ vendor/
 tests/                  Playwright browser specs
 test-utils/             in-memory DO storage, fake DBA issuer
@@ -460,15 +477,15 @@ scripts/                deploy, verification, secret rotation, eval, doc and leg
 
 ## 10. Build order
 
-Each step has a task in `TASKS.md`. Later steps depend on earlier ones unless noted.
+Each step has a task in `TASKS.md`. Later steps depend on earlier ones unless noted. The steps are
+as first built, except that L3, L9 and L14 describe money and prose as they work now.
 
 1. **L1 Scaffold:** wrangler config (prod + local), Vitest, ESLint, `dev:local` with LocalDev
    auth and dev deposits, CI running lint and unit tests, `/health`.
 2. **L2 Accounts and auth:** Clerk session auth, Clerk webhook creates AccountDO, API keys with
    scopes and spend caps, `API_ROUTES` with access declarations and its test.
-3. **L3 Money:** µ$ ledger in AccountDO, reserve/settle/expire holds, Stripe Checkout deposit
-   with itemized card cost and webhook, transaction history, `cost-policy.js`, `pricing.js`,
-   price-floor tests, `/api/quote`.
+3. **L3 Money:** µ$ metering in AccountDO against a tally lease, reserve/settle/expire holds,
+   receipts, `cost-policy.js`, `pricing.js`, price-floor tests, `/api/quote`.
 4. **L4 Definitions:** variables, secrets (encryption, write-only, fingerprints), HTTP actions,
    template validation, change billing, audit log, `?dry_run`, `Idempotency-Key`.
 5. **L5 Scheduler:** jobs, croner, JobDO alarms, queue, executor for HTTP actions, redaction,
@@ -477,7 +494,7 @@ Each step has a task in `TASKS.md`. Later steps depend on earlier ones unless no
    `/api/upcoming`, `/api/projection`.
 7. **L7 Triggers:** run now, trigger tokens, `/hook/*`, per-token rate limit, CORS, `{{input.*}}`.
 8. **L8 Web UI:** every page in §5, balance/runway header, Playwright tests.
-9. **L9 Prose:** cron explain (free), Anthropic client, to-cron, ask (read-only tools), change
+9. **L9 Prose:** cron explain (free), Claude broker client, to-cron, ask (read-only tools), change
    proposals and apply, reservation and billing, eval set for to-cron.
 10. **L10 JavaScript actions:** sandbox decision (§3.4), outbound gateway, limits, pricing,
     editor. Can start in parallel with L8/L9 once L5 is done.
@@ -485,8 +502,9 @@ Each step has a task in `TASKS.md`. Later steps depend on earlier ones unless no
     server, `/api/config` import/export, browser snippet.
 12. **L12 Safety:** limits in §8, rate-limit rules, reconciliation and brake, invite-only.
 13. **L13 Legal:** Terms/Privacy, confirmed operator facts and owner/legal approval.
-14. **L14 Production:** cronly.org DNS and Workers custom domain, production Clerk and
-    Stripe, end-to-end production test with a real deposit, `verify:production`.
+14. **L14 Production:** cronly.org DNS and Workers custom domain, production Clerk,
+    tally service key, end-to-end production test with real money added in tally,
+    `verify:production`.
 
 ## 11. What is deliberately left out
 

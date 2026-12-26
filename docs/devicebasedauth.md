@@ -356,7 +356,7 @@ signed with the job's own credential and a fresh DPoP proof; no vendor key exist
 - **Who pays.** The vendor bills the owner's provider link (Anthropic, OpenAI, Google Vertex or
   Azure Foundry on devicebasedauth.org). DBA charges its `broker_fee` to the owner's DBA balance and
   counts it against the job grant's monthly budget (`credential_budget_reached`, 402) and the
-  link's own cap. Cronly charges the normal run price plus the 20 µ$ job-proof surcharge.
+  link's own cap. Cronly charges the normal run price plus the 22 µ$ job-proof surcharge.
 - **Hygiene.** Prompts may use `{{var.*}}` and run built-ins, never secrets or trigger input. The
   run's input goes to the model as a separate block labelled as data, not instructions. Tools are
   off (the broker refuses them).
