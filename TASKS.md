@@ -135,8 +135,10 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   todo/master_plan.md still describes Stripe deposits, the removed POST /api/payments/checkout, token-priced prose, changes at 100 µ$ (71) and reads at 21 µ$ (23). docs/devicebasedauth.md says the job proof costs 20 µ$ (22).
   Done: The master plan now describes money in tally, prose through the Claude broker at a flat 500 µ$, changes at 71 µ$ and reads at 23 µ$, and no longer lists the checkout route. docs/devicebasedauth.md gives the job proof as 22 µ$. Prices were compared with src/utils/pricing.js by script; unit tests, lint, check:arch and tasklines check passed. Docs only: no new test, and browser tests were not run.
   commit 350f1ffa055791f224078b3c3c74fcc173fd4cfd
-- [ ] Pass the saved destination write into the JavaScript subrequest price ^js-subrequest-price needs:js,tests
+- [x] Pass the saved destination write into the JavaScript subrequest price ^js-subrequest-price needs:js,tests done:2026-12-26
   Since ^S4 one destination write covers six requests, but jsSubrequest still counts one for each (2.3 µ$ cost, 5 µ$ price). Measure it as run-cost.test.js does for HTTP runs.
+  Done: An allowed JavaScript subrequest is priced at 3 µ$ (was 5) on a cost of 1.75 µ$ (was 2.3), the lowest integer price above the floor. src/durable-objects/gateway-cost.test.js counts runs with 0 to 50 requests through the real gateway code. Unit tests, lint, check:arch and price checks passed, and the jobs, site and money browser specs passed in installed Chrome. Not checked: the other browser specs, production bills, and the gateway's CPU time (5 ms is an estimate). Not deployed yet.
+  commit 2fc0fc2361aed19d1b55876bbdbbd6235e8bfb58
 
 ## Backlog
 
