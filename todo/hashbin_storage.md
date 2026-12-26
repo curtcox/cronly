@@ -12,22 +12,26 @@ Written to be picked up cold. Nothing is built yet. Status lives in [`TASKS.md`]
 
 ## What hashbin charges
 
-hashbin's new price is live (its task `^upload-price`): 465 µ$ an upload plus 28,500 µ$ a GB-month,
-with no minimum. cronly's price must be at least 1.5 × cost ÷ 0.92, so this decides what a saved
-change costs. The amounts below are for one upload kept ten years, checked against hashbin's quote
-on 2026-12-25. cronly's part is added once per saved change, however many definitions the change
-touches, on top of today's 71 µ$ for each.
+cronly uploads with `include_downloads=false`, which hashbin sells since 2026-12-25 (its task
+`^bare-upload`, asked for by the owner for this): 76 µ$ an upload plus 28,500 µ$ a GB-month, with no
+minimum. An ordinary upload costs 465 µ$, mostly for 100 included downloads cronly would barely use.
+
+cronly's price must be at least 1.5 × cost ÷ 0.92, so this decides what a saved change costs. These
+amounts are for one upload kept ten years. cronly's part is added once per saved change, however many
+definitions the change touches, on top of today's 71 µ$ for each.
 
 | Definitions in the account | hashbin charges | cronly adds |
 |---:|---:|---:|
-| 5 KB | 483 µ$ | 788 µ$ |
-| 50 KB | 636 µ$ | 1,037 µ$ |
-| 1 MB (the most allowed) | 3,885 µ$ | 6,335 µ$ |
+| 5 KB | 94 µ$ | 154 µ$ |
+| 50 KB | 247 µ$ | 403 µ$ |
+| 1 MB (the most allowed) | 3,496 µ$ | 5,700 µ$ |
 
-Most of the 465 µ$ pays for the 100 downloads every upload includes. cronly would use very few of
-them, because a working copy answers reads (step 4 below). An upload without downloads would cost
-hashbin about 45 µ$, a 74 µ$ price, so cronly would add about 150 µ$ for 5 KB. hashbin sells no such
-upload today; offering one is the owner's decision.
+**Reading a file back is not free.** Such a file has almost no downloads of its own, so cronly pays
+as the requester: 3 µ$ a download, but at least 129 µ$ for each lease (hashbin `/v1/prices`,
+`funded_lease_minimum`), so a single read back can cost 129 µ$, or 211 µ$ at cronly's floor. It
+happens when an account comes back after its working copy was dropped (step 4 below). Decide in step 1
+of the work who pays: the run or change that needs the file, or the price of every change. An
+ordinary upload is cheaper only when one version is read back four times or more.
 
 ## Proposed design
 
@@ -68,8 +72,9 @@ and must go through the same path; export must include them.
 
 ## Owner steps
 
-- A hashbin account for cronly with a balance, and an API key limited to `content:write` and a
-  monthly spend, stored as the deploy secret `HASHBIN_API_KEY` (`^hashbin-account`).
+- A hashbin account for cronly with a balance, and an API key limited to `content:write` and
+  `downloads:spend`, with a download budget (account and key) and a monthly spending limit, stored as
+  the deploy secret `HASHBIN_API_KEY` (`^hashbin-account`).
 - Approve naming hashbin.org in the privacy page (`^hashbin-privacy`).
 
 Done means: every definition is stored on hashbin.org and read back after its working copy is dropped, in

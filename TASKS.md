@@ -203,4 +203,6 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
 - [ ] Store all definitions on hashbin and rebill its charge ^hashbin-storage needs:js,tests who:claude after:hashbin-price
   §4.1.4. Owner 2026-12-25 (asked in session): all definitions; cronly pays and rebills; receipts and audit rows stay here. Plan: todo/hashbin_storage.md
   - [ ] Fund a hashbin account for cronly and set the HASHBIN_API_KEY deploy secret ^hashbin-account who:curt needs:secrets,ops
+    The key needs content:write and downloads:spend, plus a download budget on the account and the key: reads of these files are paid by the reader.
   - [ ] Approve naming hashbin.org in the privacy page ^hashbin-privacy who:curt needs:decide
+  hashbin now sells the upload this needs (include_downloads=false, 76 µ$ plus storage). One saved change would add 154 µ$ for 5 KB; reading a file back costs up to 129 µ$ and needs a payer (see the plan).
