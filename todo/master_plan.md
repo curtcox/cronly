@@ -389,7 +389,7 @@ Detailed derivation in [`docs/business/pricing.md`](../docs/business/pricing.md)
 |-----------|-------|----------------------|
 | HTTP run (scheduled, manual, or retry) | 79 µ$ | 47 µ$ + 1 µ$ tally term |
 | Webhook-triggered run | run price + 5 µ$ | run bound + 2 µ$ |
-| JS run | 79 µ$ + ceil(0.05 µ$ × CPU-ms used), at least 5 µ$, + 5 µ$ per allowed subrequest | HTTP bound + CPU used + counted gateway |
+| JS run | 79 µ$ + ceil(0.05 µ$ × CPU-ms used), at least 5 µ$, + 3 µ$ per allowed subrequest | HTTP bound + CPU used + counted gateway |
 | JS daily activation | 3,300 µ$ per account/action version/UTC execution day | 2,000 µ$ |
 | Change (create/update/delete action, variable, secret, job, key, trigger) | 71 µ$ | 42 µ$ (20 µ$ including billing and audit, plus up to six DBA verifications) |
 | Prose request | 500 µ$ flat; the model and the broker's fee are paid separately (§3.5) | ≤ 64 µ$ |

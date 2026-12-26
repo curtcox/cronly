@@ -145,8 +145,8 @@
       "worst_case_cost_microdollars": 42
     },
     "js_subrequest": {
-      "price_microdollars": 5,
-      "worst_case_cost_microdollars": 2.3
+      "price_microdollars": 3,
+      "worst_case_cost_microdollars": 1.75
     }
   }
 }

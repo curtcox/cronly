@@ -5,6 +5,7 @@ import { AccountDO } from './account-do.js';
 import { JobDO } from './job-do.js';
 import { SafetyDO } from './safety-do.js';
 import { namespace } from '../../test-utils/storage.js';
+import { fireDueAlarm, meter } from '../../test-utils/usage.js';
 import { rpc } from '../rpc/rpc.js';
 import { consume } from '../executor/consumer.js';
 import { COST_POLICY } from '../utils/cost-policy.js';
@@ -12,28 +13,6 @@ import { PRICES } from '../utils/pricing.js';
 
 afterEach(() => vi.useRealTimers());
 const queueRetries = Number(readFileSync(new URL('../../wrangler.toml', import.meta.url), 'utf8').match(/max_retries\s*=\s*(\d+)/)[1]);
-
-// Count operations, including deletes and alarm writes, rather than just final rows.
-function meter(ns, usage) {
-  const get = ns.get.bind(ns); const seen = new Set();
-  ns.get = id => {
-    const object = get(id);
-    if (!seen.has(id)) {
-      seen.add(id);
-      const fetch = object.fetch.bind(object);
-      object.fetch = async (...args) => { usage.requests++; return fetch(...args); };
-      const getRow = object.storage.get.bind(object.storage);
-      object.storage.get = async (...args) => { usage.reads++; return getRow(...args); };
-      const list = object.storage.list.bind(object.storage);
-      object.storage.list = async (...args) => { const rows = await list(...args); usage.reads += rows.size; return rows; };
-      for (const method of ['put', 'delete', 'setAlarm', 'deleteAlarm']) {
-        const original = object.storage[method].bind(object.storage);
-        object.storage[method] = async (...args) => { usage.writes++; return original(...args); };
-      }
-    }
-    return object;
-  };
-}
 
 // The clock is fixed, so cases that start at the same time share the same 999 stored runs.
 const seeded = new Map();
@@ -48,14 +27,6 @@ async function seedRecentRuns(job) {
     expect(seeded.get(now)).toHaveLength(1998);
   }
   for (const [key, row] of seeded.get(now)) job.storage.rows.set(key, row);
-}
-
-/** Fire an object's alarm if it is due. The platform clears it first, which is not a billed write. */
-async function fireDueAlarm(object, usage) {
-  const at = object.storage.alarm;
-  if (at === null || at > Date.now()) return;
-  object.storage.alarm = null; usage.requests++;
-  await object.alarm();
 }
 
 for (const activityMode of ['ordinary', 'eviction']) for (const holdMode of ['compact', 'standalone']) for (const summaryMode of ['compact', 'rollover', 'large-periods']) {

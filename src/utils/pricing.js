@@ -12,7 +12,7 @@ export const PRICES = Object.freeze({
   // Held for the 2,000 ms Cloudflare lets a run use past its limit; settlement keeps the measured part.
   jsCpuOverrun: 100,
   jsCpuMinimum: 5,
-  jsSubrequest: 5,
+  jsSubrequest: 3,
   proseBase: 500,
   dbaRequest: 7,
   dbaJob: 102,

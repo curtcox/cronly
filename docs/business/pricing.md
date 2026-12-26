@@ -30,7 +30,7 @@ CI warns on any price above the 50% ceiling (`npm run check:price-ceiling`).
 | devicebasedauth.org linking | 59 µ$ (`dbaLink`): first link pays on verified completion; later links pay at start; unlink free | 35 µ$ (15 µ$ DBA sign-in charge + 20 µ$ base change) |
 | One-shot schedule or cancellation | 58 µ$ (`oneShot`) + 7 µ$ per DBA verification when applicable; execution reserved separately | 34 µ$ (plus DBA verification when applicable) |
 | Single-object session reads (Clerk, DBA sign-in, device session), cron explain, quotes, dry runs | Free, rate-limited | Measured below: 0.34–2.30 µ$ vs. 3.15 µ$ to meter; unfiltered `GET /api/runs` is metered for every session |
-| JavaScript run | 79 µ$ + ceil(0.05 × CPU-ms used), at least 5 µ$, + 5 µ$ × allowed subrequests; holds the CPU limit + 100 µ$ | base + CPU used (at most the limit + 2,100 ms) + 0.83 µ$ to report it + counted gateway |
+| JavaScript run | 79 µ$ + ceil(0.05 × CPU-ms used), at least 5 µ$, + 3 µ$ × allowed subrequests; holds the CPU limit + 100 µ$ | base + CPU used (at most the limit + 2,100 ms) + 0.83 µ$ to report it + counted gateway |
 | JS daily activation | 3,300 µ$ on first invocation of each action version per UTC day | 2,000 µ$ provider activation |
 | Prose | 500 µ$ per request (owner 2026-12-14); the model and devicebasedauth.org's broker fee are paid by the user's provider link or DBA balance | ≤ 64 µ$ (holds, account reads and tool fan-out, up to three signed broker calls, six verifications) |
 | Prose access setup, approval check, renewal | 102 µ$ each (`dbaJob`) | as job access |
@@ -166,6 +166,13 @@ savings come from sharing rows:
   requests to a host early; it never admits more.
 - A run that makes the job's next occurrence certain to be refused (one run a minute) moves the
   schedule past it in the transaction that queues the run, so the job does not wake for it.
+
+**JavaScript gateway requests: 1.75 µ$ each.** `src/durable-objects/gateway-cost.test.js` counts whole
+JavaScript runs that make 0 to 50 requests to different hosts, in turn and together. Each request
+takes one DO request, one row write that counts it on the run's hold and at most five row reads, and
+every six share one destination write. With a Worker request and an allowance of 5 ms of CPU for the
+gateway that is 1.73 µ$. 3 µ$ is the lowest integer price above the floor (since 2026-12-25; it was
+5 µ$ on 2.3 µ$, which counted a destination write for every request).
 
 **Reads and changes.** A read is bounded at 12 µ$ plus 1.2 µ$ per job scanned for aggregate
 history (priced 23 µ$ + 2 µ$/job, checked for every job count from 0 to 100); a change at

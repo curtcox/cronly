@@ -5,7 +5,11 @@ export const COST_POLICY = Object.freeze({
   workerRequest: 0.30, workerCpuMs: 0.02, doRequest: 0.15,
   doSecond: 1.5625, rowWritten: 1, rowRead: 0.001, storageKBMonth: 0.2,
   queueOperation: 0.40, dynamicWorkerDay: 2000,
-  hookOverhead: 2, jsSubrequest: 2.3,
+  hookOverhead: 2,
+  // A request through the JavaScript gateway: a Worker and a DO request, a write to count it, a
+  // sixth of the write that admits six to their hosts, 5 ms of CPU and row reads
+  // (durable-objects/gateway-cost.test.js).
+  jsSubrequest: 1.75,
   // Cloudflare stopped runs up to 2,049 ms past their limit (docs/acceptance/2026-12-25.md).
   jsCpuOverrunMs: 2100,
   changeBase: 20, readBase: 12, readPerJob: 1.2,
