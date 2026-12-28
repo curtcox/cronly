@@ -55,24 +55,14 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 
 ## Launch blockers
 
-- [/] Money: µ$ metering against tally, holds, receipts, `cost-policy.js`, `pricing.js`, price-floor tests, `/api/quote` ^L3 needs:ops,legal who:curt #external
-  2026-12-09: money lives in tally (tally PLAN §8 Phase 2).
-  Each charge is metered inside the account's storage transaction with the vendored `@tally/client` `localMeter`; a short lease rolls back, renews from tally outside the transaction and retries.
-  Settlement is batched by the account alarm.
-  Refusals are 402 with `topup_url` (`deposit_url` alias) or 503 `ledger_unavailable`.
-  Paying needs a DBA link (tally T10); local mode pays as the cronly id.
-  Stripe checkout, webhook, deposits and the transactions API are removed; the statement is tally's.
-  Prices rose to carry tally's settlement term (`ledgerTerm`) and two more row writes per run: run 84, read 23, DBA job 102, proof 22, decision 59, site event 53, account event 71 (`docs/business/pricing.md`).
-  `balance.deposited` is no longer produced; `balance.low` re-arms when cronly next sees money.
-  Tests use `test-utils/fake-tally.js`; browser tests and `test:local` can use `scripts/fake-tally-server.mjs`.
-  Remaining (owner): deploy tally, register cronly (`POST /v1/admin/services`), store `TALLY_KEY` in GitHub's production environment, then switch `TALLY_ORIGIN` to a `[[services]]` binding; delete the old Stripe secrets, vars and webhook; Terms/Privacy (L13) still describe cronly deposits and refunds and need the owner's revision.
-  Pre-tally history: real $5 deposit verified 2026-11-29 ([acceptance](docs/acceptance/2026-11-29.md)).
+- [x] Money: µ$ metering against tally, holds, receipts, `cost-policy.js`, `pricing.js`, price-floor tests, `/api/quote` ^L3 needs:ops,legal who:curt #external done:2026-12-28
+  Money lives in tally: metering, holds and settlement work in production, and the books reconcile (2026-12-13).
+  Evidence and history: [task notes](todo/task_notes.md).
   - [x] Name tally and what it receives in the privacy page ^privacy-tally needs:decide who:curt done:2026-12-27
     §10.1. The privacy page says "Stripe handles card details and deposits" and never mentions tally, which handles money and payments since 2026-12-09.
     Owner approved publishing the prepared Terms/Privacy revision on 2026-12-13. Privacy names tally, the linked account/lease/settlement data exchanged and Stripe as tally’s processor; Terms identify shared credit, allowances and refund handling and disclose the approved first-link exception. Removed the corrected §10.1 deviation. Owner-assigned checkbox remains unticked.
     Owner approved publishing the revision on 2026-12-13, and frontend/privacy.html names tally. Ticked 2026-12-27: Curt asked that decisions he has made be ticked
-  Tally migration follow-ups verified 2026-12-13: legacy Stripe destination disabled and unused Worker/GitHub copies removed; allowance funded by owner-approved reallocation; first DBA link and a normal live HTTP run each settled once. Books and exports reconcile. Evidence: https://github.com/curtcox/tally/blob/main/docs/SERVICE_ACCEPTANCE.md. External owner sign-off and Terms/Privacy revision remain.
-  Owner approved the factual Terms/Privacy update for tally on 2026-12-13; policy text is updated with the verified shared-ledger flow, prepaid credit/refunds and first-link exception. Runtime acceptance and retirement evidence are recorded above; external task remains for owner sign-off.
+  Owner 2026-12-28: signed off
 - [ ] Prose: free cron explain; Claude to-cron, ask, change proposals + apply; holds and billing; to-cron eval ^L9 needs:ops,decide who:curt #external
   Implemented and tested with a fake provider, including stale-checked proposals with before/after diffs and recovery of lost acknowledgements.
   Remaining (owner): Anthropic API key, run `npm run eval:prose` on both models, decide D3. §3.5.
@@ -93,16 +83,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [ ] Configure Cloudflare billing notifications ^billing-alerts needs:ops who:curt #external
     §4.3.1. Still an open owner step in L12.
 - [ ] Production: DNS and custom domain, live Clerk and Stripe, secrets, end-to-end test with a real deposit, `verify:production` ^L14 needs:ops who:curt #external
-  Done: domain, queue and namespaces deployed; production secrets in GitHub's `production` environment (keys backed up in the owner's Keychain); Clerk production instance invite-only with email and Google; Stripe catalog, restricted key and webhook; Deploy production runs `verify:production` and opens the live sign-in form ([2026-11-17 evidence](docs/ops/evidence/production-prelaunch-2026-11-17.json)); fresh healthy cost report verified 2026-11-28.
-  Deposits/HTTP launch can proceed without optional Anthropic configuration; unconfigured prose refuses before any hold.
-  Clerk sign-in and the zero-balance production dashboard/account page verified 2026-11-29; owner approved Checkout and deployment, release `289af72` passed all deployment checks and reached live itemized Stripe Checkout.
-  [Acceptance](docs/acceptance/2026-11-29.md).
-  Real $5 deposit, paid manual and scheduled HTTP 200 runs verified; ledger reconciles to $4.999542 with no holds, and `production-check` remains enabled hourly.
-  Automatic production deployment verified 2026-12-06: pushing documentation commit `cee0340` to main triggered successful Deploy production run `47687291797`; CI and independent public checks passed, and live `/health` matched the pushed SHA.
-  Owner enabled automatic deployments after diagnosing skipped push runs (`CRONLY_DEPLOY_ENABLED=false`).
-  [Deployment acceptance](docs/acceptance/2026-12-06.md).
-  Remaining (owner): publish the Google OAuth app (External / Testing today), Clerk webhook delivery evidence, live JS and the broader HTTP/L9/L12 acceptance checks.
-  [Procedure](docs/ops/launch.md#first-single-user-validation).
+  **Left** (owner): publish the Google OAuth app (External / Testing today), see a Clerk webhook delivered, and the live JS, ^L9 and ^L12 checks. [Procedure](docs/ops/launch.md#first-single-user-validation).
+  Domain, secrets, sign-in, a real $5 deposit, paid runs and automatic deployment are done and verified.
+  Evidence and history: [task notes](todo/task_notes.md).
 - [x] Cover the 2,000 ms of CPU Cloudflare allows past a JavaScript action's limit ^js-cpu-overrun needs:js who:claude done:2026-12-25
   Up to 40 µ$ a run that `worstCaseCost` leaves out: a repeat run with a 10 ms limit costs up to 90.4 µ$ and leaves 78.2 µ$ of its price ([measured](docs/acceptance/2026-12-25.md)). Fix before `CRONLY_JS_LIVE_ACCEPTED` (^L10): raise the price, or hold the extra and charge measured time (^S2).
   Built 2026-12-25: each run holds its limit plus 2,000 ms and settles at the CPU time a tail reports ([how](docs/business/pricing.md)). Live probes confirmed the charge for normal, stopped, unparsable and self-calling code. Open: two runs seconds after the probe's deployment had no time, so they would cost the whole hold. Suspected: the account object restarted and lost its memory. The probe now logs which object instance served each call; rerun `npm run test:sandbox:runtime` (paid) to tell.
@@ -168,7 +151,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Detail and progress moved from STATUS.md: todo/dba_vendor_integrations.md
   2026-12-25: nothing left for an agent. Waits on live vendor connections: a real AI client against production, a real ai link, and DBA's operator apps (its D23, D32, D35).
   Left: check with a real AI client and a real ai link in production
-- [/] Joined accounts with DBA ^B3
+- [ ] Joined accounts with DBA ^B3
   J1: balance-only `account:read`, compact `/api/dba/summary` without job scans, and read-only service token opt-in (no credential/device row).
   Normal read + DBA verification price.
   J8 discovery explicitly advertises deployed service-token support; summary errors also avoid job scans.
@@ -181,6 +164,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [ ] Turn on cronly's site events in production (joined accounts J7) ^B3-events-live who:curt needs:secrets,ops #external
     node scripts/generate-site-event-keys.mjs | gh secret set SITE_EVENT_KEYS --env production --repo curtcox/cronly; set DBA_EVENTS_KEY (DBA key, scope events:issue, cronly.org audience); redeploy; check https://cronly.org/.well-known/jwks.json has a key, then one consented run.finished reaches subetha. docs/ops/site-events.md
     2026-12-24: SITE_EVENT_KEYS is set and the live JWKS has its key. Left: DBA_EVENTS_KEY (not among the production environment's GitHub secrets), then the consented run.finished check. Issue 4 waits on this.
+  Released: only ^B3-events-live is left, for Curt
 - [x] Publish DBA domain proofs for cronly-operated hostnames through REST ^dba-domain-proof needs:js,docs,tests who:claude done:2026-12-18
   Provide operator-authorized REST operations to publish, inspect and remove a DBA proof at /.well-known/devicebasedauth.json on configured cronly hostnames. Bind permissions to the exact hostname and environment so staging credentials cannot publish on production. Evaluate a thin MCP wrapper using the same authorization. Coordinate the contract with curtcox/device-based-auth ^dba-domain-proof.
   Update OpenAPI, the API reference, docs/devicebasedauth.md and the deployment runbook, plus MCP tool docs if exposed. Add an executable DBA verification example and tests for unauthorized writes, host isolation, idempotent retries and cleanup.
