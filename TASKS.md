@@ -30,10 +30,13 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 
 - @curt Owner can:decide,review,release,secrets,ops,legal
 - @claude Coding agent can:js,tests,docs
+- @subetha subetha.us, in ../subetha
+- @dba devicebasedauth.org, in ../device-based-auth
+- @hashbin hashbin.org, in ../hashbin.org
 
 ## Decisions
 
-- [/] Prose model: `claude-opus-5-5` or `claude-haiku-5-5` ^D3 needs:decide who:curt
+- [ ] Prose model: `claude-opus-5-5` or `claude-haiku-5-5` ^D3 needs:decide who:curt after:L9
   Opus is the approved default.
   Final choice per endpoint after the owner runs the 100-case eval on both (L9).
   One constant in `src/utils/llm-policy.js`.
@@ -47,7 +50,8 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
     Owner 2026-12-16 (asked in session): a gist, not a repository; each site pins a revision. Work: ^D7-gist
   - [ ] Adopt the shared profile in hashbin ^D7-hashbin after:D7-gist
     The work is in ../hashbin.org.
-  - [ ] Create the operator gist from owner-confirmed facts, once the LLC exists ^D7-gist needs:legal who:curt #external
+  - [ ] Create the operator gist from owner-confirmed facts, once the LLC exists ^D7-gist needs:legal who:curt #external after:llc-formed
+- [ ] hashbin.org forms the LLC (its ^L21) ^llc-formed who:hashbin #external
 
 ## Launch blockers
 
@@ -63,15 +67,16 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Tests use `test-utils/fake-tally.js`; browser tests and `test:local` can use `scripts/fake-tally-server.mjs`.
   Remaining (owner): deploy tally, register cronly (`POST /v1/admin/services`), store `TALLY_KEY` in GitHub's production environment, then switch `TALLY_ORIGIN` to a `[[services]]` binding; delete the old Stripe secrets, vars and webhook; Terms/Privacy (L13) still describe cronly deposits and refunds and need the owner's revision.
   Pre-tally history: real $5 deposit verified 2026-11-29 ([acceptance](docs/acceptance/2026-11-29.md)).
-  - [ ] Name tally and what it receives in the privacy page ^privacy-tally needs:decide who:curt
+  - [x] Name tally and what it receives in the privacy page ^privacy-tally needs:decide who:curt done:2026-12-27
     §10.1. The privacy page says "Stripe handles card details and deposits" and never mentions tally, which handles money and payments since 2026-12-09.
     Owner approved publishing the prepared Terms/Privacy revision on 2026-12-13. Privacy names tally, the linked account/lease/settlement data exchanged and Stripe as tally’s processor; Terms identify shared credit, allowances and refund handling and disclose the approved first-link exception. Removed the corrected §10.1 deviation. Owner-assigned checkbox remains unticked.
+    Owner approved publishing the revision on 2026-12-13, and frontend/privacy.html names tally. Ticked 2026-12-27: Curt asked that decisions he has made be ticked
   Tally migration follow-ups verified 2026-12-13: legacy Stripe destination disabled and unused Worker/GitHub copies removed; allowance funded by owner-approved reallocation; first DBA link and a normal live HTTP run each settled once. Books and exports reconcile. Evidence: https://github.com/curtcox/tally/blob/main/docs/SERVICE_ACCEPTANCE.md. External owner sign-off and Terms/Privacy revision remain.
   Owner approved the factual Terms/Privacy update for tally on 2026-12-13; policy text is updated with the verified shared-ledger flow, prepaid credit/refunds and first-link exception. Runtime acceptance and retirement evidence are recorded above; external task remains for owner sign-off.
-- [/] Prose: free cron explain; Claude to-cron, ask, change proposals + apply; holds and billing; to-cron eval ^L9 needs:ops,decide who:curt #external
+- [ ] Prose: free cron explain; Claude to-cron, ask, change proposals + apply; holds and billing; to-cron eval ^L9 needs:ops,decide who:curt #external
   Implemented and tested with a fake provider, including stale-checked proposals with before/after diffs and recovery of lost acknowledgements.
   Remaining (owner): Anthropic API key, run `npm run eval:prose` on both models, decide D3. §3.5.
-- [/] JavaScript actions: sandbox, outbound gateway, CPU/subrequest limits and pricing, editor ^L10 needs:ops who:curt #external
+- [ ] JavaScript actions: sandbox, outbound gateway, CPU/subrequest limits and pricing, editor ^L10 needs:ops who:curt #external
   Worker Loader sandbox, counted gateway, daily activation billing and editor implemented; runtime limits verified live 2026-11-16 ([evidence](docs/ops/evidence/sandbox-runtime-2026-11-16.json)).
   Remaining: deployed billing/Queue/gateway acceptance (`npm run test:sandbox:live`), then set `CRONLY_JS_LIVE_ACCEPTED`. §2.2, §3.4.
   ^js-cpu-overrun is done. Before setting `CRONLY_JS_LIVE_ACCEPTED`, rerun `npm run test:sandbox:runtime` (paid): `subrequest-control` failed once in three probes on 2026-12-25 and the cause is not known.
@@ -84,10 +89,10 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   - [x] State a loss budget ^loss-budget needs:js,docs who:claude done:2026-12-20
     §4.3.1. No loss budget is stated anywhere, while production has taken a real deposit.
     Owner 2026-12-16 (asked in session): $300 a year, as for DBA. Left: record it and check the brake fits it
-    Recorded /year loss budget (lossBudgetCentsPerYear: 30000) in src/utils/cost-policy.js and docs/ops/loss-budget.md, lowered projectionBrakeCents from 5000 to 2500 (/30-day window) so 12 months of brake fits the budget, added boundary tests in cost-monitor.test.js, and narrowed AGENTS.md §4.3.1 deviation to ^billing-alerts. Evidence: docs/acceptance/2026-12-20.md.
+    Recorded the $300/year loss budget (lossBudgetCentsPerYear: 30000) in src/utils/cost-policy.js and docs/ops/loss-budget.md, lowered projectionBrakeCents from 5000 to 2500 ($25/30-day window) so 12 months of brake fits the budget, added boundary tests in cost-monitor.test.js, and narrowed AGENTS.md §4.3.1 deviation to ^billing-alerts. Evidence: docs/acceptance/2026-12-20.md.
   - [ ] Configure Cloudflare billing notifications ^billing-alerts needs:ops who:curt #external
     §4.3.1. Still an open owner step in L12.
-- [/] Production: DNS and custom domain, live Clerk and Stripe, secrets, end-to-end test with a real deposit, `verify:production` ^L14 needs:ops who:curt #external
+- [ ] Production: DNS and custom domain, live Clerk and Stripe, secrets, end-to-end test with a real deposit, `verify:production` ^L14 needs:ops who:curt #external
   Done: domain, queue and namespaces deployed; production secrets in GitHub's `production` environment (keys backed up in the owner's Keychain); Clerk production instance invite-only with email and Google; Stripe catalog, restricted key and webhook; Deploy production runs `verify:production` and opens the live sign-in form ([2026-11-17 evidence](docs/ops/evidence/production-prelaunch-2026-11-17.json)); fresh healthy cost report verified 2026-11-28.
   Deposits/HTTP launch can proceed without optional Anthropic configuration; unconfigured prose refuses before any hold.
   Clerk sign-in and the zero-balance production dashboard/account page verified 2026-11-29; owner approved Checkout and deployment, release `289af72` passed all deployment checks and reached live itemized Stripe Checkout.
@@ -120,7 +125,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 - [x] Lower per-run row writes and pass the saving into the price ^S4 who:claude done:2026-12-25
   [Cost model](docs/business/pricing.md#cost-assumptions), [evidence](docs/acceptance/2026-12-25.md).
   Worst-case HTTP run is 31 row writes and 29 DO requests, now counting alarms the audit missed (it was really 38 and 33); run price 79 µ$.
-- [/] devicebasedauth.org integration: device-bound API keys, device sessions, online decisions, account linking over OIDC ^S5 needs:ops who:curt
+- [ ] devicebasedauth.org integration: device-bound API keys, device sessions, online decisions, account linking over OIDC ^S5 needs:ops who:curt start:2027-03-27
   Code done, tested against a fake issuer and deployed (migrations `v3`/`v4`, `DBA_RTT_SECRET` set; DBA's audience record names namespace `cronly` and the callback).
   Operator funded; all six namespaces configured in the live cost monitor and production deployment variable; revocation webhook registered and signed test delivered HTTP 204 (2026-11-27).
   Upstream DBA month-rollover correction raises decision/login costs to 15 µ$; decision price 58 µ$ preserves the required floor.
@@ -128,6 +133,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Left: optional `DBA_API_KEY`, signed-in acceptance explicitly deferred by the owner.
   [Reference](docs/devicebasedauth.md), [plan](todo/dba_integration.md).
   First production DBA link completed on 2026-12-13 with the owner-approved 96-hour window; verified payer charged once before activation (ee2a1e1). HTTP 200 action acceptance and batch settlements passed. No scheduled job was adopted or enabled.
+  Put off by the owner, as noted above. No date was named, so this returns for a look on 2027-03-27
 - [x] Stop skipping runs of every-minute jobs when alarms jitter ^minute-jitter who:claude done:2026-12-25
   The one-run-a-minute limit compares start times, so a run whose alarm fires sooner after the minute than the last one did (30 ms, then 50 ms before it) is refused and lost. Reproduced in a unit test on 2026-12-25; enforceRunLimits in src/durable-objects/runs.js.
   Scheduled runs and their retries are compared by scheduled time, every other pair by start time; unit tests replay alarms 0 ms to 45 s late.
@@ -142,8 +148,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 
 ## Backlog
 
-- [ ] SubEtha releases its diagnostics client (its ^diag-client) ^diag-ready who:subetha #external
+- [x] SubEtha releases its diagnostics client (its ^diag-client) ^diag-ready who:subetha #external done:2026-12-27
   SubEtha's client is on its main and live, 2026-12-23.
+  Finished in subetha as ^diag-client on 2026-12-23 (tasklines audit --fix)
 - [ ] Anything in master plan §11 that customers ask for ^B1 who:curt
   Add a task per request.
 - [x] One-shot, cancellable future runs for P2PMFA ^B5 done:2026-12-24
@@ -157,9 +164,10 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
     Moving the pin needs a passing five-service run (docs/phase2-integration.md there) on clean checkouts of all five repos at the new pins. Not run 2026-12-24: the machine was overloaded.
     P2PMFA 59febbd pins the 2026-12-24 deployed commits; its full five-service browser check passes. It found the app refusing reminders on jobs saved since 2026-12-20, fixed in both repos ([record](docs/acceptance/2026-12-24.md)).
   Both parts done; P2PMFA's joined check passes at current commits ([record](docs/acceptance/2026-12-24.md)).
-- [/] Vendor integrations with DBA (devicebasedauth.org B12 GH4 §8.2, B17) ^B4
+- [ ] Vendor integrations with DBA (devicebasedauth.org B12 GH4 §8.2, B17) ^B4 after:dba-vendors
   Detail and progress moved from STATUS.md: todo/dba_vendor_integrations.md
   2026-12-25: nothing left for an agent. Waits on live vendor connections: a real AI client against production, a real ai link, and DBA's operator apps (its D23, D32, D35).
+  Left: check with a real AI client and a real ai link in production
 - [/] Joined accounts with DBA ^B3
   J1: balance-only `account:read`, compact `/api/dba/summary` without job scans, and read-only service token opt-in (no credential/device row).
   Normal read + DBA verification price.
@@ -181,6 +189,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Policy changes need the owner’s approval (docs/ops/launch.md), so only docs/pages/problem-reports.md discloses reports today. Proposed before turning them on: "If you choose to send a problem report, it goes to us through SubEtha, encrypted so that only we can read it. You see its contents first. It holds the steps, errors and request IDs the workspace recorded and what you write, never your secrets, variables or run data unless you type them, and is deleted after the number of days shown."
 - [ ] Honor DBA named address, area and hours lists in cronly grants ^dba-named-lists needs:js,decide
   Grants naming a list refuse today. The vendored verifier can fetch them; each check then costs fetches that dbaVerification's price must cover.
+- [ ] devicebasedauth.org registers with GitHub, Microsoft and Google (its ^D23, ^D32 and ^D35) ^dba-vendors who:dba #external
 
 ## Ecosystem principles
 
@@ -192,7 +201,7 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   §4.3.3, §4.3.4, §4.3.5. There is no reserve target, no published books and no record of a price review.
   - [x] Decide a reserve model, excluding user balances ^reserve-model needs:js,docs who:claude done:2026-12-20
     Owner 2026-12-16 (asked in session): DBA's model: 12 months of own fixed costs, prepaid obligations and one year's loss budget; chargebacks stay in tally; never user balances. Left: compute and publish the target
-    Implemented DBA-style reserve target (.20 before revenue: .20 domain + prepaid obligations + zsh chargebacks +  loss budget, never user balances) and public books (GET /api/books, /books.html, SafetyDO monthly totals, docs/business/reserve.md, docs/business/reviews.md). Evidence: docs/acceptance/2026-12-20.md.
+    Implemented DBA-style reserve target ($311.20 before revenue: $11.20 domain + prepaid obligations + $0 chargebacks + $300 loss budget, never user balances) and public books (GET /api/books, /books.html, SafetyDO monthly totals, docs/business/reserve.md, docs/business/reviews.md). Evidence: docs/acceptance/2026-12-20.md.
   - [ ] Keep a dated review log ^review-log who:curt after:reserve-model
 - [ ] Set the DBA_DOMAIN_PROOF_KEY deploy secret (random base64url, 32-128 chars, one per environment) ^domain-proof-secret who:curt needs:secrets,ops after:dba-domain-proof
 - [x] Audit the principle sections AGENTS.md lists as not yet audited ^principles-audit needs:js,docs who:claude done:2026-12-25

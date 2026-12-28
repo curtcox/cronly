@@ -135,6 +135,10 @@ reported, work from the list alone: `tl start REF --who claude`, committed on it
 `tl done REF --note "…"` in the commit with the work, or `tl release REF --who claude --note "…"`.
 Say that it is still to be synced.
 
+- When the owner answers a decision task in a session, tick it and quote the answer. "Not now"
+  is an answer too: give the task a `start:` date, or `after:` what it waits for.
+- `[/]` means someone is working on it now. When work stops, release it and say what is left.
+- Put notes in single quotes, or the shell replaces `$` and backquotes.
 - Never finish a task assigned to someone else, or tagged `#external`, in either place; add a note instead.
   Tasks needing dashboards, credentials or legal decisions are `who:curt`: prepare
   everything that can be prepared in code, then say what's left for them.
