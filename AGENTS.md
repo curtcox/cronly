@@ -195,7 +195,12 @@ this repository. Remove an entry when it is fixed.
   hashbin's whole-cent money and Clerk-required sign-in. Read it as applying after
   PRINCIPLES.md.
 
-Every section has been audited (`docs/acceptance/2026-12-25.md`). Two findings wait for the owner's
-decision and are not approved deviations: receipts and audit rows are kept without rent (§4.1.4), and
-the Cloudflare runtime has no adapter (§3.3.2). Task: `^rent-decision`. Definitions also pay no rent yet;
-the owner decided to store them on hashbin.org and rebill the charge. Task: `^hashbin-storage`.
+- **§4.1.4** Curt approved keeping receipts and audit rows in cronly without a storage charge.
+  The measured cost of metering a charge exceeds the storage cost of these small records
+  (`docs/acceptance/2026-12-25.md`). Definitions are tracked separately in `^hashbin-storage`.
+
+- **§3.3.2** Curt approved using Cloudflare Workers, Durable Objects, Queues and Worker Loader directly
+  until cronly has a second runtime to support. This exception covers runtime APIs. Service integrations
+  continue to use their provider adapters.
+
+The full audit is in `docs/acceptance/2026-12-25.md`.

@@ -169,11 +169,14 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Provide operator-authorized REST operations to publish, inspect and remove a DBA proof at /.well-known/devicebasedauth.json on configured cronly hostnames. Bind permissions to the exact hostname and environment so staging credentials cannot publish on production. Evaluate a thin MCP wrapper using the same authorization. Coordinate the contract with curtcox/device-based-auth ^dba-domain-proof.
   Update OpenAPI, the API reference, docs/devicebasedauth.md and the deployment runbook, plus MCP tool docs if exposed. Add an executable DBA verification example and tests for unauthorized writes, host isolation, idempotent retries and cleanup.
   Operator PUT/GET/DELETE publisher + public well-known document; unit tests pass, and DBA's joined check verified REST and MCP publish/cleanup on the local Worker
-- [ ] Decide the privacy policy paragraph on problem reports ^problem-reports-privacy who:curt
+- [x] Decide the privacy policy paragraph on problem reports ^problem-reports-privacy who:curt done:2026-12-29
   Policy changes need the owner’s approval (docs/ops/launch.md), so only docs/pages/problem-reports.md discloses reports today. Proposed before turning them on: "If you choose to send a problem report, it goes to us through SubEtha, encrypted so that only we can read it. You see its contents first. It holds the steps, errors and request IDs the workspace recorded and what you write, never your secrets, variables or run data unless you type them, and is deleted after the number of days shown."
+  Curt chose “Approve that wording and a link to the report guide.” The exact approved paragraph is recorded under ^problem-reports-privacy-copy.
 - [ ] Honor DBA named address, area and hours lists in cronly grants ^dba-named-lists needs:js,decide
   Grants naming a list refuse today. The vendored verifier can fetch them; each check then costs fetches that dbaVerification's price must cover.
 - [ ] devicebasedauth.org registers with GitHub, Microsoft and Google (its ^D23, ^D32 and ^D35) ^dba-vendors who:dba #external
+- [ ] Add the approved problem-report disclosure to the privacy policy ^problem-reports-privacy-copy who:claude needs:docs after:problem-reports-privacy
+  Approved wording: “If you choose to send a problem report, you can review it first. It may include browser details, recent steps, error and request IDs, limited information about a failed run you viewed, and what you write. The report is encrypted on your device for the people who run the deployment and sent through SubEtha. The dialog shows how long the report is kept.” Link to the guide in docs/pages/problem-reports.md.
 
 ## Ecosystem principles
 
@@ -191,9 +194,11 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
 - [x] Audit the principle sections AGENTS.md lists as not yet audited ^principles-audit needs:js,docs who:claude done:2026-12-25
   §3.3.2, §3.3.4, §4.1.3, §4.1.4, §4.3.2, §8.3.3, §8.3.4, §10.2 and §11. A deviation found needs the owner's approval before AGENTS.md declares it.
   All nine sections audited, clear gaps fixed with tests; open questions in ^rent-decision. Evidence: docs/acceptance/2026-12-25.md
-- [ ] Decide whether stored records and definitions pay rent, and whether the runtime needs an adapter ^rent-decision needs:decide who:curt
+- [x] Decide whether stored records and definitions pay rent, and whether the runtime needs an adapter ^rent-decision needs:decide who:curt done:2026-12-29
   §4.1.4, §3.3.2. Numbers and findings: docs/acceptance/2026-12-25.md. An approved deviation goes in AGENTS.md
   Owner 2026-12-25 (asked in session): definitions go to hashbin (^hashbin-storage). Left: approve keeping receipts and audit rows without rent, and the missing runtime adapter, as deviations
+  Curt chose “Keep receipts and audit rows in cronly without a storage charge.” The runtime adapter is a separate open decision.
+  Curt chose “Approve the Cloudflare runtime exception until there is a second runtime to support.” Both approved exceptions are recorded in AGENTS.md.
 - [x] hashbin charges its new upload price, without the 1¢ minimum ^hashbin-price done:2026-12-25
   The work is `^upload-price` in ../hashbin.org.
   Live: 465 µ$ an upload plus 28,500 µ$ a GB-month, no minimum. One saved change would add 788 µ$ for 5 KB of definitions (todo/hashbin_storage.md).
@@ -201,5 +206,7 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   §4.1.4. Owner 2026-12-25 (asked in session): all definitions; cronly pays and rebills; receipts and audit rows stay here. Plan: todo/hashbin_storage.md
   - [ ] Fund a hashbin account for cronly and set the HASHBIN_API_KEY deploy secret ^hashbin-account who:curt needs:secrets,ops
     The key needs content:write and downloads:spend, plus a download budget on the account and the key: reads of these files are paid by the reader.
-  - [ ] Approve naming hashbin.org in the privacy page ^hashbin-privacy who:curt needs:decide
+  - [x] Approve naming hashbin.org in the privacy page ^hashbin-privacy who:curt needs:decide done:2026-12-29
+    Curt chose “Approve naming hashbin.org and explaining encrypted definition storage when the feature ships.”
   hashbin now sells the upload this needs (include_downloads=false, 76 µ$ plus storage). One saved change would add 154 µ$ for 5 KB; reading a file back costs up to 129 µ$ and needs a payer (see the plan).
+  The privacy page may name hashbin.org. During rollout, match the wording on encryption, key custody, and retention to the shipped implementation.
