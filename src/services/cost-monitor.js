@@ -1,5 +1,6 @@
 import { COST_POLICY as C } from '../utils/cost-policy.js';
 import { doRpc } from '../rpc/rpc-client.js';
+import { alertRequest } from './alert-webhook.js';
 import { observedCost } from './providers/cloudflare-usage.js';
 
 async function collectAccountMetrics(env, day) {
@@ -64,12 +65,9 @@ export async function runCostMonitor(env, now = Date.now()) {
   if (report.superseded) return report;
   if (!report.brake) await resumeCostPausedAccounts(env);
   if (report.brake && env.ALERT_WEBHOOK_URL) {
-    await fetch(env.ALERT_WEBHOOK_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: 'cronly cost safety brake is active. Inspect the private safety report.' }),
-      signal: AbortSignal.timeout(10000)
-    });
+    const text = 'cronly cost safety brake is active. Inspect the private safety report.';
+    const [url, init] = alertRequest(env.ALERT_WEBHOOK_URL, { title: 'cronly cost brake', text, priority: 5, json: { text } });
+    await fetch(url, { ...init, signal: AbortSignal.timeout(10000) });
   }
   return report;
 }
