@@ -89,6 +89,7 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
     §4.3.1. Still an open owner step in L12.
     Owner 2026-12-31 (asked in session): send urgent service alerts to one private SubEtha topic that notifies the owner's phone. Agents may set it up, with the owner approving the topic and token at devicebasedauth.org and confirming one test alert on the owner's phone. The account-wide Cloudflare alert ($10 of usage, by email) and three R2 alerts were seen enabled 2026-12-13 (tally docs/LOSS_MONITORING.md); receiving an email was not tested.
   Owner 2026-12-31 (asked in session): send urgent service alerts to one private SubEtha topic that notifies the owner's phone. Agents may set it up, with the owner approving the topic and token at devicebasedauth.org and confirming one test alert on the owner's phone. Billing alerts are done; the WAF and rate-limit rules are left, by API where a token allows it.
+  2026-12-31: the code to post alerts to @curtcox/alerts is live. It waits for the token: ^alert-token in hashbin.org. Until then nothing is posted.
 - [ ] Production: DNS and custom domain, live Clerk and Stripe, secrets, end-to-end test with a real deposit, `verify:production` ^L14 who:claude
   **Left** (owner): publish the Google OAuth app (External / Testing today), see a Clerk webhook delivered, and the live JS, ^L9 and ^L12 checks. [Procedure](docs/ops/launch.md#first-single-user-validation).
   Domain, secrets, sign-in, a real $5 deposit, paid runs and automatic deployment are done and verified.
