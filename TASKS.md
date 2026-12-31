@@ -187,8 +187,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 - [ ] Honor DBA named address, area and hours lists in cronly grants ^dba-named-lists needs:js,decide
   Grants naming a list refuse today. The vendored verifier can fetch them; each check then costs fetches that dbaVerification's price must cover.
 - [ ] devicebasedauth.org registers with GitHub, Microsoft and Google (its ^D23, ^D32 and ^D35) ^dba-vendors who:dba #external
-- [ ] Add the approved problem-report disclosure to the privacy policy ^problem-reports-privacy-copy who:claude needs:docs after:problem-reports-privacy
+- [x] Add the approved problem-report disclosure to the privacy policy ^problem-reports-privacy-copy who:claude needs:docs after:problem-reports-privacy done:2026-12-31
   Approved wording: “If you choose to send a problem report, you can review it first. It may include browser details, recent steps, error and request IDs, limited information about a failed run you viewed, and what you write. The report is encrypted on your device for the people who run the deployment and sent through SubEtha. The dialog shows how long the report is kept.” Link to the guide in docs/pages/problem-reports.md.
+  Done: Done 2026-12-31; see commit ac8b6f4.
 
 ## Ecosystem principles
 
