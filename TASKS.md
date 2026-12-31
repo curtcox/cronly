@@ -36,11 +36,12 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 
 ## Decisions
 
-- [ ] Prose model: `claude-opus-5-5` or `claude-haiku-5-5` ^D3 needs:decide who:curt after:L9
+- [ ] Prose model: `claude-opus-5-5` or `claude-haiku-5-5` ^D3 who:claude after:L9
   Opus is the approved default.
   Final choice per endpoint after the owner runs the 100-case eval on both (L9).
   One constant in `src/utils/llm-policy.js`.
   Owner 2026-12-16 (asked in session): run the 100-case eval, then use the cheapest model that passes. Waits on the owner's run (^L9)
+  Owner 2026-12-31 (asked in session): apply the 2026-12-16 rule, the cheapest model that passes, once ^L9 has the eval's results; no need to ask again.
 - [/] Shared source for operator identity across hashbin, cronly and future apps ^D7
   Offline snapshot, escaped legal-page rendering, drift tests and launch completeness check are in place; support@cronly.org works.
   Owner supplied legal name/address/privacy contact and approved Missouri law/local courts (2026-11-28); snapshot pins interim `docs/operator/operator.json` to `8c83ce4` here.
@@ -50,8 +51,10 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
     Owner 2026-12-16 (asked in session): a gist, not a repository; each site pins a revision. Work: ^D7-gist
   - [ ] Adopt the shared profile in hashbin ^D7-hashbin after:D7-gist
     The work is in ../hashbin.org.
-  - [ ] Create the operator gist from owner-confirmed facts, once the LLC exists ^D7-gist needs:legal who:curt #external after:llc-formed
-- [ ] hashbin.org forms the LLC (its ^L21) ^llc-formed who:hashbin #external
+  - [ ] Create the operator gist from owner-confirmed facts, once the LLC exists ^D7-gist who:claude after:llc-formed
+    Owner 2026-12-31 (asked in session): CONCURRENT VIRTUAL ENTERPRISES LLC is formed; the EIN, the bank account and moving the accounts are still to do. An agent may create the public gist from docs/operator/gist-template and the facts already public in docs/operator/operator.json and profile.json; add nothing else.
+- [x] hashbin.org forms the LLC (its ^L21) ^llc-formed who:hashbin #external done:2026-12-31
+  Owner 2026-12-31 (asked in session): CONCURRENT VIRTUAL ENTERPRISES LLC is formed; the EIN, the bank account and moving the accounts are still to do. Forced past who:hashbin: the owner confirmed it.
 
 ## Launch blockers
 
@@ -63,14 +66,16 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
     Owner approved publishing the prepared Terms/Privacy revision on 2026-12-13. Privacy names tally, the linked account/lease/settlement data exchanged and Stripe as tally’s processor; Terms identify shared credit, allowances and refund handling and disclose the approved first-link exception. Removed the corrected §10.1 deviation. Owner-assigned checkbox remains unticked.
     Owner approved publishing the revision on 2026-12-13, and frontend/privacy.html names tally. Ticked 2026-12-27: Curt asked that decisions he has made be ticked
   Owner 2026-12-28: signed off
-- [ ] Prose: free cron explain; Claude to-cron, ask, change proposals + apply; holds and billing; to-cron eval ^L9 needs:ops,decide who:curt #external
+- [ ] Prose: free cron explain; Claude to-cron, ask, change proposals + apply; holds and billing; to-cron eval ^L9 who:claude
   Implemented and tested with a fake provider, including stale-checked proposals with before/after diffs and recovery of lost acknowledgements.
   Remaining (owner): Anthropic API key, run `npm run eval:prose` on both models, decide D3. §3.5.
-- [ ] JavaScript actions: sandbox, outbound gateway, CPU/subrequest limits and pricing, editor ^L10 needs:ops who:curt #external
+  Owner 2026-12-31 (asked in session): agents may finish this, with the owner signing in or approving each step and making any new token personally. It shares the $25 total agreed for live checks, from credit already there; never add money. The owner puts the Anthropic key in place. Cap the eval at $10. Check which Claude models are current before running it.
+- [ ] JavaScript actions: sandbox, outbound gateway, CPU/subrequest limits and pricing, editor ^L10 who:claude
   Worker Loader sandbox, counted gateway, daily activation billing and editor implemented; runtime limits verified live 2026-11-16 ([evidence](docs/ops/evidence/sandbox-runtime-2026-11-16.json)).
   Remaining: deployed billing/Queue/gateway acceptance (`npm run test:sandbox:live`), then set `CRONLY_JS_LIVE_ACCEPTED`. §2.2, §3.4.
   ^js-cpu-overrun is done. Before setting `CRONLY_JS_LIVE_ACCEPTED`, rerun `npm run test:sandbox:runtime` (paid): `subrequest-control` failed once in three probes on 2026-12-25 and the cause is not known.
-- [/] Abuse and cost safety: limits, destination rules, rate limits, daily cost reconciliation and brake, invite-only sign-up ^L12 needs:ops who:curt #external
+  Owner 2026-12-31 (asked in session): agents may do this, production steps included. Limits: at most $25 in total across all repositories, from credit already there; never add money; no test that trips the emergency brake; the owner approves sign-ins. Hand back what only the owner can do.
+- [/] Abuse and cost safety: limits, destination rules, rate limits, daily cost reconciliation and brake, invite-only sign-up ^L12 who:claude
   Caps, destination rules, native ingress limiter, daily analytics reconciliation with a fail-closed brake and CI-managed emergency stop implemented; Clerk is invite-only.
   Healthy, fresh live report verified 2026-11-28 (266 µ$ observed infrastructure cost, brake off; no customer revenue).
   Deployment preflight checks all namespace coverage; GitHub's stale three-ID variable corrected to six.
@@ -80,12 +85,15 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
     §4.3.1. No loss budget is stated anywhere, while production has taken a real deposit.
     Owner 2026-12-16 (asked in session): $300 a year, as for DBA. Left: record it and check the brake fits it
     Recorded the $300/year loss budget (lossBudgetCentsPerYear: 30000) in src/utils/cost-policy.js and docs/ops/loss-budget.md, lowered projectionBrakeCents from 5000 to 2500 ($25/30-day window) so 12 months of brake fits the budget, added boundary tests in cost-monitor.test.js, and narrowed AGENTS.md §4.3.1 deviation to ^billing-alerts. Evidence: docs/acceptance/2026-12-20.md.
-  - [ ] Configure Cloudflare billing notifications ^billing-alerts needs:ops who:curt #external
+  - [x] Configure Cloudflare billing notifications ^billing-alerts needs:ops who:curt #external done:2026-12-31
     §4.3.1. Still an open owner step in L12.
-- [ ] Production: DNS and custom domain, live Clerk and Stripe, secrets, end-to-end test with a real deposit, `verify:production` ^L14 needs:ops who:curt #external
+    Owner 2026-12-31 (asked in session): send urgent service alerts to one private SubEtha topic that notifies the owner's phone. Agents may set it up, with the owner approving the topic and token at devicebasedauth.org and confirming one test alert on the owner's phone. The account-wide Cloudflare alert ($10 of usage, by email) and three R2 alerts were seen enabled 2026-12-13 (tally docs/LOSS_MONITORING.md); receiving an email was not tested.
+  Owner 2026-12-31 (asked in session): send urgent service alerts to one private SubEtha topic that notifies the owner's phone. Agents may set it up, with the owner approving the topic and token at devicebasedauth.org and confirming one test alert on the owner's phone. Billing alerts are done; the WAF and rate-limit rules are left, by API where a token allows it.
+- [ ] Production: DNS and custom domain, live Clerk and Stripe, secrets, end-to-end test with a real deposit, `verify:production` ^L14 who:claude
   **Left** (owner): publish the Google OAuth app (External / Testing today), see a Clerk webhook delivered, and the live JS, ^L9 and ^L12 checks. [Procedure](docs/ops/launch.md#first-single-user-validation).
   Domain, secrets, sign-in, a real $5 deposit, paid runs and automatic deployment are done and verified.
   Evidence and history: [task notes](todo/task_notes.md).
+  Owner 2026-12-31 (asked in session): agents may run this as a guided session with the owner present. Limits: the owner starts the session, signs in, approves, accepts any terms and makes any key personally; agents never type passwords or add money; it shares the $25 total agreed for live checks. Where an agent can't click (Firefox, Safari), read the steps out and record the results. ^L9 and ^L12 are Claude's now too.
 - [x] Cover the 2,000 ms of CPU Cloudflare allows past a JavaScript action's limit ^js-cpu-overrun needs:js who:claude done:2026-12-25
   Up to 40 µ$ a run that `worstCaseCost` leaves out: a repeat run with a 10 ms limit costs up to 90.4 µ$ and leaves 78.2 µ$ of its price ([measured](docs/acceptance/2026-12-25.md)). Fix before `CRONLY_JS_LIVE_ACCEPTED` (^L10): raise the price, or hold the extra and charge measured time (^S2).
   Built 2026-12-25: each run holds its limit plus 2,000 ms and settles at the CPU time a tail reports ([how](docs/business/pricing.md)). Live probes confirmed the charge for normal, stopped, unparsable and self-calling code. Open: two runs seconds after the probe's deployment had no time, so they would cost the whole hold. Suspected: the account object restarted and lost its memory. The probe now logs which object instance served each call; rerun `npm run test:sandbox:runtime` (paid) to tell.
@@ -101,10 +109,12 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   Done with ^js-cpu-overrun.
 - [ ] Recalibrate prices from a month of real Cloudflare and Anthropic bills ^S3
   `docs/business/pricing.md`.
-  - [ ] Collect a month of real Cloudflare and Anthropic bills ^S3-bills needs:ops who:curt #external
+  - [ ] Collect a month of real Cloudflare and Anthropic bills ^S3-bills who:claude start:2027-01-25
+    Owner 2026-12-31 (asked in session): agents do the monthly bookkeeping from one bill the owner downloads (tally ^monthly-bills, from 2027-01-25). Ask the owner before any price changes. Never commit the bill itself.
   - [ ] Update the cost model and prices from them ^S3-prices after:S3-bills
-  - [ ] Reconcile meters against the invoices monthly, treating any gap as underpricing ^invoice-reconcile needs:ops who:curt #external
+  - [ ] Reconcile meters against the invoices monthly, treating any gap as underpricing ^invoice-reconcile who:claude start:2027-01-25
     §4.1.7. Meters are reconciled daily against Cloudflare analytics only.
+    Owner 2026-12-31 (asked in session): agents do the monthly bookkeeping from one bill the owner downloads (tally ^monthly-bills, from 2027-01-25). Ask the owner before any price changes. Never commit the bill itself.
 - [x] Lower per-run row writes and pass the saving into the price ^S4 who:claude done:2026-12-25
   [Cost model](docs/business/pricing.md#cost-assumptions), [evidence](docs/acceptance/2026-12-25.md).
   Worst-case HTTP run is 31 row writes and 29 DO requests, now counting alarms the audit missed (it was really 38 and 33); run price 79 µ$.
@@ -134,8 +144,9 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
 - [x] SubEtha releases its diagnostics client (its ^diag-client) ^diag-ready who:subetha #external done:2026-12-27
   SubEtha's client is on its main and live, 2026-12-23.
   Finished in subetha as ^diag-client on 2026-12-23 (tasklines audit --fix)
-- [ ] Anything in master plan §11 that customers ask for ^B1 who:curt
+- [-] Anything in master plan §11 that customers ask for ^B1 who:curt
   Add a task per request.
+  Owner 2026-12-31 (asked in session): close it; add a task for each request instead.
 - [x] One-shot, cancellable future runs for P2PMFA ^B5 done:2026-12-24
   Merged to main and deployed to production 2026-12-06 (31c2cd7): bounded UTC scheduling, prepaid cancellation, reviewed definitions/price ceilings, deterministic dispatch and recovery; [contract](docs/one-shot-runs.md), [plan](done/one_shot_runs.md). 1,330 unit/integration and 51 browser tests pass, including real Worker/Queue/alarm and cancellation; P2PMFA's four-Worker joined check passes against merged main ([acceptance](docs/acceptance/2026-12-06.md)).
   Signed run events are built (^B5-events) and go live with ^B3-events-live; P2PMFA uses status readback.
@@ -161,9 +172,10 @@ after launch, `B…` backlog. Work needing dashboards, credentials or legal deci
   J7 producer: signed `events.consent` from DBA, prepaid `site_event` (53 µ$) staged in the run settlement, queued delivery with a DBA publish token (one retry); needs `DBA_EVENTS_KEY`.
   Account events `balance.deposited`, `balance.low` (below $1, re-armed at $1) and `account.link_removed` at `account_event` 71 µ$, each followed by a best-effort DBA event receipt (cache invalidation); no `account.frozen` (cronly never freezes).
   Progress log moved from STATUS.md: todo/joined_accounts_progress.md
-  - [ ] Turn on cronly's site events in production (joined accounts J7) ^B3-events-live who:curt needs:secrets,ops #external
+  - [ ] Turn on cronly's site events in production (joined accounts J7) ^B3-events-live who:claude
     node scripts/generate-site-event-keys.mjs | gh secret set SITE_EVENT_KEYS --env production --repo curtcox/cronly; set DBA_EVENTS_KEY (DBA key, scope events:issue, cronly.org audience); redeploy; check https://cronly.org/.well-known/jwks.json has a key, then one consented run.finished reaches subetha. docs/ops/site-events.md
     2026-12-24: SITE_EVENT_KEYS is set and the live JWKS has its key. Left: DBA_EVENTS_KEY (not among the production environment's GitHub secrets), then the consented run.finished check. Issue 4 waits on this.
+    Owner 2026-12-31 (asked in session): agents may do this, including the production secret and the deploy it needs, with the owner approving each key or setting at devicebasedauth.org. Make the key with `dba keys create` piped straight into the secret, as subetha scripts/dba-key.mjs does; never show or save it. Hand back what cannot be done that way, saying what was tried.
   Released: only ^B3-events-live is left, for Curt
 - [x] Publish DBA domain proofs for cronly-operated hostnames through REST ^dba-domain-proof needs:js,docs,tests who:claude done:2026-12-18
   Provide operator-authorized REST operations to publish, inspect and remove a DBA proof at /.well-known/devicebasedauth.json on configured cronly hostnames. Bind permissions to the exact hostname and environment so staging credentials cannot publish on production. Evaluate a thin MCP wrapper using the same authorization. Coordinate the contract with curtcox/device-based-auth ^dba-domain-proof.
@@ -189,8 +201,10 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   - [x] Decide a reserve model, excluding user balances ^reserve-model needs:js,docs who:claude done:2026-12-20
     Owner 2026-12-16 (asked in session): DBA's model: 12 months of own fixed costs, prepaid obligations and one year's loss budget; chargebacks stay in tally; never user balances. Left: compute and publish the target
     Implemented DBA-style reserve target ($311.20 before revenue: $11.20 domain + prepaid obligations + $0 chargebacks + $300 loss budget, never user balances) and public books (GET /api/books, /books.html, SafetyDO monthly totals, docs/business/reserve.md, docs/business/reviews.md). Evidence: docs/acceptance/2026-12-20.md.
-  - [ ] Keep a dated review log ^review-log who:curt after:reserve-model
-- [ ] Set the DBA_DOMAIN_PROOF_KEY deploy secret (random base64url, 32-128 chars, one per environment) ^domain-proof-secret who:curt needs:secrets,ops after:dba-domain-proof
+  - [ ] Keep a dated review log ^review-log who:claude after:reserve-model start:2027-01-25
+    Owner 2026-12-31 (asked in session): agents do the monthly bookkeeping from one bill the owner downloads (tally ^monthly-bills, from 2027-01-25). Ask the owner before any price changes. Never commit the bill itself.
+- [x] Set the DBA_DOMAIN_PROOF_KEY deploy secret (random base64url, 32-128 chars, one per environment) ^domain-proof-secret who:curt needs:secrets,ops after:dba-domain-proof done:2026-12-31
+  Owner 2026-12-31 (asked in session): tick it. DBA_DOMAIN_PROOF_KEY has been in the production GitHub secrets since 2026-12-18.
 - [x] Audit the principle sections AGENTS.md lists as not yet audited ^principles-audit needs:js,docs who:claude done:2026-12-25
   §3.3.2, §3.3.4, §4.1.3, §4.1.4, §4.3.2, §8.3.3, §8.3.4, §10.2 and §11. A deviation found needs the owner's approval before AGENTS.md declares it.
   All nine sections audited, clear gaps fixed with tests; open questions in ^rent-decision. Evidence: docs/acceptance/2026-12-25.md
@@ -204,8 +218,9 @@ parts: `^privacy-tally` (L3), `^loss-budget` and `^billing-alerts` (L12), `^invo
   Live: 465 µ$ an upload plus 28,500 µ$ a GB-month, no minimum. One saved change would add 788 µ$ for 5 KB of definitions (todo/hashbin_storage.md).
 - [ ] Store all definitions on hashbin and rebill its charge ^hashbin-storage needs:js,tests who:claude after:hashbin-price
   §4.1.4. Owner 2026-12-25 (asked in session): all definitions; cronly pays and rebills; receipts and audit rows stay here. Plan: todo/hashbin_storage.md
-  - [ ] Fund a hashbin account for cronly and set the HASHBIN_API_KEY deploy secret ^hashbin-account who:curt needs:secrets,ops
+  - [ ] Fund a hashbin account for cronly and set the HASHBIN_API_KEY deploy secret ^hashbin-account who:claude
     The key needs content:write and downloads:spend, plus a download budget on the account and the key: reads of these files are paid by the reader.
+    Owner 2026-12-31 (asked in session): agents may finish this, with the owner signing in or approving each step and making any new token personally. It shares the $25 total agreed for live checks, from credit already there; never add money. Give the key a spending limit.
   - [x] Approve naming hashbin.org in the privacy page ^hashbin-privacy who:curt needs:decide done:2026-12-29
     Curt chose “Approve naming hashbin.org and explaining encrypted definition storage when the feature ships.”
   hashbin now sells the upload this needs (include_downloads=false, 76 µ$ plus storage). One saved change would add 154 µ$ for 5 KB; reading a file back costs up to 129 µ$ and needs a payer (see the plan).
