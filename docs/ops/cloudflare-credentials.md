@@ -1,27 +1,27 @@
 # Cloudflare production credentials
 
-Two independent user API tokens, stored in `curtcox/cronly`'s GitHub `production`
-environment. Neither is shared with hashbin.
+Two independent account-owned API tokens, stored in `curtcox/cronly`'s GitHub `production`
+environment, which only `main` may deploy from. Neither is shared with another application.
 
 | Token name | GitHub secret | Permissions / scope |
 |------------|---------------|---------------------|
-| cronly production deploy | `CLOUDFLARE_API_TOKEN` | Workers Scripts Edit, Queues Edit and Account Settings Read on account `3fe46716ab4b27b1a21590ed3a0a7477`; Workers Routes Edit and Zone Read only on `cronly.org` (`d8a630794aadb447bc892168d5f6819a`) |
-| cronly cost monitoring | `CLOUDFLARE_ANALYTICS_TOKEN` | Account Analytics Read on the same account |
+| cronly deploy 2027 | `CLOUDFLARE_API_TOKEN` | Editor on the Worker `cronly` alone; Workers Routes Write on `cronly.org` (`d8a630794aadb447bc892168d5f6819a`); Queues Write on account `3fe46716ab4b27b1a21590ed3a0a7477` |
+| cronly monitor 2027 | `CLOUDFLARE_ANALYTICS_TOKEN` | Account Analytics Read on the same account |
 
-Both expire **February 15, 2027 at 23:59:59 America/Chicago**
-(`2027-02-16T05:59:59Z`). Rotate before expiration and update the corresponding
-GitHub environment secret. The analytics token is deployed to the app Worker by
-CI; rotate that binding by redeploying as well. Expired or missing analytics
-credentials cause the cost monitor to keep the execution brake active.
+Both were made on January 1, 2027 and expire **January 1, 2028 at 15:32 UTC**. Rotate before
+expiration and update the corresponding GitHub environment secret. The analytics token is
+deployed to the app Worker by CI; rotate that binding by redeploying as well. Expired or
+missing analytics credentials cause the cost monitor to keep the execution brake active.
 
-The approved account permissions cover other Workers/Queues or analytics in this
-shared account, including hashbin. Zone permissions are limited to cronly.org.
-The default template's KV/R2 and user-level permissions were removed. Do not use
-these tokens to modify sibling applications.
+The deploy token cannot change or create another Worker. Each deployment sets the consumer of
+`cronly-runs` again, which needs Queues Write, and Cloudflare gives that for the whole account
+only: do not use the token on a sibling application's queues. Analytics also covers the account.
 
 Only credential metadata belongs in the repository; set values with `gh secret set`
-through stdin. The deploy token has deployed the Worker, its custom domain and its
-Durable Object migrations.
+through stdin. The deploy token has deployed the Worker, its custom domain, schedule, queue
+consumer and secrets ([run](https://github.com/curtcox/cronly/actions/runs/53159637921)). A new
+Durable Object class has not been deployed with it yet. The monitor's first run with its new
+token is at 02:00 UTC on January 2, 2027.
 
 ## Cost-monitor query
 
